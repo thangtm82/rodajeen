@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Rodaje.App.Diagnostics;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Settings;
@@ -57,7 +58,15 @@ internal static partial class Program
             }
 
             var settings = new SettingsStore(SettingsStore.DefaultPath);
-            string? settingsWarning = settings.Load();
+            SettingsLoadIssue? settingsIssue = settings.LoadIssue();
+            UiText.Initialize(settings.Current.UiLanguage);
+            string? settingsWarning = settingsIssue switch
+            {
+                { Reason: SettingsLoadReason.Unreadable, Detail: { } detail } => UiText.Current.Format("Settings.Unreadable", detail),
+                { Reason: SettingsLoadReason.Damaged, Detail: { } path } => UiText.Current.Format("Settings.DamagedMoved", path),
+                { Reason: SettingsLoadReason.Damaged } => UiText.Current.Get("Settings.Damaged"),
+                _ => null,
+            };
             Metrics.Milestone("ajustes");
             if (OperatingSystem.IsWindowsVersionAtLeast(7))
             {

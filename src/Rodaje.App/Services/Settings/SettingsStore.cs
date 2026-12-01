@@ -34,7 +34,19 @@ public sealed class SettingsStore
     /// Lee el archivo; sin archivo quedan los de fábrica. Devuelve <c>null</c> si todo fue bien o el aviso en español si
     /// estaba dañado (en ese caso se aparta para no pisarlo).
     /// </summary>
-    public string? Load()
+    public string? Load() => LoadIssue() switch
+    {
+        { Reason: SettingsLoadReason.Unreadable, Detail: { } detail } =>
+            $"No se pudieron leer los ajustes ({detail}); se usan los de fábrica.",
+        { Reason: SettingsLoadReason.Damaged, Detail: { } path } =>
+            $"El archivo de ajustes estaba dañado; se usan los de fábrica y el archivo quedó en {path}.",
+        { Reason: SettingsLoadReason.Damaged } =>
+            "El archivo de ajustes estaba dañado; se usan los de fábrica.",
+        _ => null,
+    };
+
+    // Startup resolves the locale after loading and renders this diagnostic at the UI boundary.
+    internal SettingsLoadIssue? LoadIssue()
     {
         Current = new AppSettings();
         Current.Normalize();
@@ -60,11 +72,11 @@ public sealed class SettingsStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Sin permiso de lectura (UnauthorizedAccessException) la app se cerraba antes de abrir la ventana.
-            return $"No se pudieron leer los ajustes ({ex.Message}); se usan los de fábrica.";
+            return new SettingsLoadIssue(SettingsLoadReason.Unreadable, ex.Message);
         }
 
         string? aside = AppDataPaths.SetAside(Path, ".dañado");
-        return "El archivo de ajustes estaba dañado; se usan los de fábrica" + (aside is null ? "." : $" y el archivo quedó en {aside}.");
+        return new SettingsLoadIssue(SettingsLoadReason.Damaged, aside);
     }
 
     public void Save() => SaveIfChanged(force: true);
@@ -99,6 +111,10 @@ public sealed class SettingsStore
         return true;
     }
 }
+
+internal enum SettingsLoadReason { Unreadable, Damaged }
+
+internal sealed record SettingsLoadIssue(SettingsLoadReason Reason, string? Detail);
 
 // Los convertidores: Rational y Time son structs sin setters (los ajustes de exportación los llevan).
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true,

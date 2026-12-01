@@ -21,7 +21,7 @@ public sealed partial class AppSettings
 
     public int Version { get; set; } = CurrentVersion;
 
-    // Read only by the opt-in localization spike; old settings and normal launches are unaffected.
+    // Interface language for the next launch; missing and unknown tags use English.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? UiLanguage { get; set; }
 

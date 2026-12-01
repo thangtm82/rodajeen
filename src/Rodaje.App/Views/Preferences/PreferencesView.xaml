@@ -6,6 +6,12 @@
     <TabView x:Name="Tabs" IsAddTabButtonVisible="False" Height="600" MinWidth="520">
         <TabViewItem Header="General" IsClosable="False">
             <ScrollViewer><StackPanel Spacing="16" Padding="12">
+                <ComboBox x:Name="UiLanguageBox" Header="{x:Bind UiLanguageLabel}"
+                          AutomationProperties.Name="{x:Bind UiLanguageLabel}">
+                    <ComboBoxItem Content="English" Tag="en" />
+                    <ComboBoxItem Content="Español" Tag="es" />
+                </ComboBox>
+                <TextBlock Text="{x:Bind UiLanguageHint}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                 <TextBlock Text="Traer también el audio de los medios que caigan en estas pistas de video" FontWeight="SemiBold" />
                 <StackPanel x:Name="LinkedAudioTracksPanel" Spacing="4" />
                 <TextBlock Text="Duración por defecto de imágenes fijas" FontWeight="SemiBold" />

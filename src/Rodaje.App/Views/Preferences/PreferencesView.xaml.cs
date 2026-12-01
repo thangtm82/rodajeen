@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Collab;
 using Rodaje.App.Services.Crashes;
@@ -28,6 +29,13 @@ internal sealed partial class PreferencesView : UserControl
     private string? _pendingWorkspaceName;
     private bool _loading;
     private CancellationTokenSource? _relayProbe;
+
+    public string UiLanguageLabel => UiText.Current.Get("Preferences.Language");
+
+    public string UiLanguageHint => UiText.Current.Get("Preferences.LanguageHint");
+
+    internal string SelectedUiLanguage =>
+        UiText.PreferenceLanguage((UiLanguageBox.SelectedItem as ComboBoxItem)?.Tag as string);
 
     public PreferencesView()
     {
@@ -115,6 +123,9 @@ internal sealed partial class PreferencesView : UserControl
         _draft = new PersonalizationDraft(settings, registry);
         _currentWorkspace = currentWorkspace;
         _loading = true;
+        string tag = UiText.PreferenceLanguage(settings.UiLanguage);
+        UiLanguageBox.SelectedItem = UiLanguageBox.Items.OfType<ComboBoxItem>()
+            .First(item => string.Equals(item.Tag as string, tag, StringComparison.Ordinal));
         VideoTracksBox.Value = _model.VideoTracks;
         AudioTracksBox.Value = _model.AudioTracks;
         LinkedAudioTracksPanel.Children.Clear();

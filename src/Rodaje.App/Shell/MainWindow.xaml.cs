@@ -491,6 +491,7 @@ internal sealed partial class MainWindow : Window, IShellHost
 
     private async Task ShowPreferencesAsync()
     {
+        Localization.UiText text = Localization.UiText.Current;
         var view = new PreferencesView { ClearRenderCache = _renderCache.Clear };
         SaveLayout();
         AppSettings current = _settings.Current;
@@ -502,10 +503,10 @@ internal sealed partial class MainWindow : Window, IShellHost
         var dialog = new ContentDialog
         {
             XamlRoot = Root.XamlRoot,
-            Title = "Preferencias",
+            Title = text.Get("Preferences.Title"),
             Content = view,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Preferences.Save"),
+            CloseButtonText = text.Get("Preferences.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary)
@@ -548,7 +549,24 @@ internal sealed partial class MainWindow : Window, IShellHost
         }
 
         ApplyUiScale();
-        _settings.SaveIfChanged();
+        string? previousLanguage = current.UiLanguage;
+        string newLanguage = view.SelectedUiLanguage;
+        if (newLanguage == Localization.UiText.PreferenceLanguage(previousLanguage))
+        {
+            _settings.SaveIfChanged();
+            return;
+        }
+
+        current.UiLanguage = newLanguage;
+        if (_settings.SaveIfChanged(force: true))
+        {
+            Session.Notify(NotificationSeverity.Informational, text.Get("Preferences.Title"), text.Get("Preferences.LanguageSaved"));
+        }
+        else
+        {
+            current.UiLanguage = previousLanguage;
+            Session.Notify(NotificationSeverity.Warning, text.Get("Preferences.Title"), text.Get("Preferences.LanguageSaveFailed"));
+        }
     }
 
     internal nint Hwnd => _hwnd;

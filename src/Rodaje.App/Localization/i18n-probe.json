@@ -3,12 +3,32 @@
     "label": "Localization check",
     "message": "Checked {0} clips.",
     "accessibleName": "Clip speed",
-    "fallback": "English fallback"
+    "fallback": "English fallback",
+    "Preferences.Title": "Preferences",
+    "Preferences.Save": "Save",
+    "Preferences.Cancel": "Cancel",
+    "Preferences.Language": "Interface language",
+    "Preferences.LanguageHint": "Save and reopen Rodaje to apply your language choice. Only some screens are translated so far.",
+    "Preferences.LanguageSaved": "Language saved. Reopen Rodaje to apply it.",
+    "Preferences.LanguageSaveFailed": "The language could not be saved. Your previous language is unchanged.",
+    "Settings.Unreadable": "Could not read settings ({0}). Using defaults.",
+    "Settings.Damaged": "Settings were damaged. Using defaults.",
+    "Settings.DamagedMoved": "Settings were damaged. Using defaults. The original was moved to {0}."
   },
   "es": {
     "label": "Prueba de idioma",
     "message": "Se revisaron {0} clips.",
-    "accessibleName": "Velocidad del clip"
+    "accessibleName": "Velocidad del clip",
+    "Preferences.Title": "Preferencias",
+    "Preferences.Save": "Guardar",
+    "Preferences.Cancel": "Cancelar",
+    "Preferences.Language": "Idioma de la interfaz",
+    "Preferences.LanguageHint": "Guarda y vuelve a abrir Rodaje para aplicar el idioma. Por ahora solo se han traducido algunas pantallas.",
+    "Preferences.LanguageSaved": "Idioma guardado. Vuelve a abrir Rodaje para aplicarlo.",
+    "Preferences.LanguageSaveFailed": "No se pudo guardar el idioma. Se conserva el idioma anterior.",
+    "Settings.Unreadable": "No se pudieron leer los ajustes ({0}); se usan los de fábrica.",
+    "Settings.Damaged": "El archivo de ajustes estaba dañado; se usan los de fábrica.",
+    "Settings.DamagedMoved": "El archivo de ajustes estaba dañado; se usan los de fábrica y el archivo quedó en {0}."
   },
   "vi": {
     "label": "Kiểm tra ngôn ngữ",

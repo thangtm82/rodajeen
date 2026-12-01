@@ -8,13 +8,13 @@ namespace Rodaje.App.Localization;
 
 public sealed partial class LocalizationProbeView : UserControl
 {
-    private readonly ProbeText _text;
+    private readonly UiText _text;
     private const int SampleCount = 3;
     private const double SampleSpeed = 1.5;
 
     internal LocalizationProbeView(string? requestedLanguage)
     {
-        _text = new ProbeText(requestedLanguage);
+        _text = new UiText(requestedLanguage);
         InitializeComponent();
         ProbeMessage.Text = _text.ClipCount(SampleCount);
         ProbeNumber.NumberFormatter = new TypedNumberFormatter(1, _text.NumberFormat);

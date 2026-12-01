@@ -9,6 +9,36 @@ namespace Rodaje.App.Tests.Settings;
 public class SettingsStoreTests
 {
     [Fact]
+    public void UiLanguageSurvivesRestartAndIsOptionalInOldSettings()
+    {
+        using var dir = new TempDirectory();
+        string path = dir.File(SettingsStore.FileName);
+        File.WriteAllText(path, "{}");
+        var store = new SettingsStore(path);
+        Assert.Null(store.LoadIssue());
+        Assert.Null(store.Current.UiLanguage);
+        store.Current.UiLanguage = "es";
+        Assert.True(store.SaveIfChanged());
+
+        var reopened = new SettingsStore(path);
+        Assert.Null(reopened.LoadIssue());
+        Assert.Equal("es", reopened.Current.UiLanguage);
+    }
+
+    [Fact]
+    public void CorruptSettingsProvideATypedStartupIssue()
+    {
+        using var dir = new TempDirectory();
+        string path = dir.File(SettingsStore.FileName);
+        File.WriteAllText(path, "{");
+        var store = new SettingsStore(path);
+        SettingsLoadIssue issue = Assert.IsType<SettingsLoadIssue>(store.LoadIssue());
+        Assert.Equal(SettingsLoadReason.Damaged, issue.Reason);
+        Assert.NotNull(issue.Detail);
+        Assert.Null(store.Current.UiLanguage);
+    }
+
+    [Fact]
     public void GuardarYLeer_ConservaTodo()
     {
         using var dir = new TempDirectory();
