@@ -22,6 +22,11 @@ public sealed record ImportResult(IReadOnlyList<string> MediaIds, IReadOnlyList<
 
 public sealed partial class EditorSession
 {
+    // The editor shell supplies the session language. Headless consumers keep the existing messages.
+    internal Rodaje.App.Localization.UiText? ProjectUiText { get; init; }
+
+    private string ProjectText(string key, string fallback) => ProjectUiText?.Get(key) ?? fallback;
+
     /// <summary>Nombre de archivo que se propone al guardar por primera vez.</summary>
     public string SuggestedFileName => (FilePath is null ? ProjectName : Path.GetFileNameWithoutExtension(FilePath)) + ProjectSerializer.FileExtension;
 
@@ -62,8 +67,8 @@ public sealed partial class EditorSession
         }
 
         using LongActions.LongActionScope? progress = ProgressHost?.TryBegin(
-            "proyecto.abrir", "Abriendo el proyecto", Path.GetFileName(full), showAfter: LongActions.LongActionService.QuickOperationDelay);
-        progress?.Operation.SetPhase(1, 2, "Leyendo el archivo");
+            "proyecto.abrir", ProjectText("Shell.Project.Opening", "Abriendo el proyecto"), Path.GetFileName(full), showAfter: LongActions.LongActionService.QuickOperationDelay);
+        progress?.Operation.SetPhase(1, 2, ProjectText("Shell.Project.Reading", "Leyendo el archivo"));
         BeginBusy();
         Project loaded;
         ClampSummary clamped;
@@ -78,7 +83,7 @@ public sealed partial class EditorSession
         }
         catch (Exception ex) when (ex is ProjectFormatException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            Notify(NotificationSeverity.Error, $"No se pudo abrir «{Path.GetFileName(full)}»", ex.Message);
+            Notify(NotificationSeverity.Error, ProjectUiText?.Format("Shell.Project.OpenFileFailed", Path.GetFileName(full)) ?? $"No se pudo abrir «{Path.GetFileName(full)}»", ex.Message);
             return false;
         }
         finally
@@ -89,7 +94,7 @@ public sealed partial class EditorSession
         Sequence? first = loaded.Sequences.FirstOrDefault();
         if (first is null)
         {
-            Notify(NotificationSeverity.Error, $"No se pudo abrir «{Path.GetFileName(full)}»", "El proyecto no tiene ninguna secuencia.");
+            Notify(NotificationSeverity.Error, ProjectUiText?.Format("Shell.Project.OpenFileFailed", Path.GetFileName(full)) ?? $"No se pudo abrir «{Path.GetFileName(full)}»", ProjectText("Shell.Project.NoSequence", "El proyecto no tiene ninguna secuencia."));
             return false;
         }
 
@@ -173,7 +178,7 @@ public sealed partial class EditorSession
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
         {
-            Notify(NotificationSeverity.Error, "No se pudo guardar", ex.Message);
+            Notify(NotificationSeverity.Error, ProjectText("Shell.Project.SaveFailed", "No se pudo guardar"), ex.Message);
             return false;
         }
 
@@ -236,7 +241,7 @@ public sealed partial class EditorSession
 
         Project target = Project;
         using LongActions.LongActionScope? progress = ProgressHost?.TryBegin(
-            "medios.importar", files.Length == 1 ? "Importando el medio" : "Importando medios", "", canCancel: true,
+            "medios.importar", files.Length == 1 ? ProjectText("Shell.Project.ImportingOne", "Importando el medio") : ProjectText("Shell.Project.Importing", "Importando medios"), "", canCancel: true,
             showAfter: LongActions.LongActionService.QuickOperationDelay);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, progress?.Token ?? default);
         CancellationToken token = linked.Token;
@@ -267,7 +272,7 @@ public sealed partial class EditorSession
         }
         catch (OperationCanceledException) when (progress is { Token.IsCancellationRequested: true } && !cancellationToken.IsCancellationRequested)
         {
-            Notify(NotificationSeverity.Informational, "Importación cancelada", "No se añadió ningún medio.");
+            Notify(NotificationSeverity.Informational, ProjectText("Shell.Project.ImportCancelled", "Importación cancelada"), ProjectText("Shell.Project.NoImport", "No se añadió ningún medio."));
             return ImportResult.Empty;
         }
         finally
@@ -285,7 +290,7 @@ public sealed partial class EditorSession
         }
         catch (OperationCanceledException) when (progress is { Token.IsCancellationRequested: true } && !cancellationToken.IsCancellationRequested)
         {
-            Notify(NotificationSeverity.Informational, "Importación cancelada", "No se añadió ningún medio.");
+            Notify(NotificationSeverity.Informational, ProjectText("Shell.Project.ImportCancelled", "Importación cancelada"), ProjectText("Shell.Project.NoImport", "No se añadió ningún medio."));
             return ImportResult.Empty;
         }
 
@@ -546,7 +551,7 @@ public sealed partial class EditorSession
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProjectFormatException or ArgumentException or NotSupportedException)
         {
-            Notify(NotificationSeverity.Error, "No se pudo guardar", ex.Message);
+            Notify(NotificationSeverity.Error, ProjectText("Shell.Project.SaveFailed", "No se pudo guardar"), ex.Message);
             return false;
         }
 

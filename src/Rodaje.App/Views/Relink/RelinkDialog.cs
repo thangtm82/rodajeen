@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -114,10 +115,10 @@ internal static class RelinkDialog
                 text.Children.Add(new TextBlock { Text = shownPath, FontSize = ThemeResources.Size("BodyFontSize"), Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
             }
 
-            var status = new TextBlock { Text = clips == 1 ? "Falta · en 1 clip" : $"Falta · en {clips} clips", FontSize = ThemeResources.Size("BodyFontSize"), TextWrapping = TextWrapping.Wrap };
+            var status = new TextBlock { Text = clips == 1 ? UiText.Current.Get("Shell.Relink.ClipOne") : UiText.Current.Format("Shell.Relink.ClipMany", clips), FontSize = ThemeResources.Size("BodyFontSize"), TextWrapping = TextWrapping.Wrap };
             text.Children.Add(status);
-            var pick = new Button { Content = "Elegir…", VerticalAlignment = VerticalAlignment.Center };
-            var confirm = new Button { Content = "Confirmar", VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            var pick = new Button { Content = UiText.Current.Get("Shell.Relink.Pick"), VerticalAlignment = VerticalAlignment.Center };
+            var confirm = new Button { Content = UiText.Current.Get("Shell.Relink.Confirm"), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             buttons.Children.Add(confirm);
             buttons.Children.Add(pick);
@@ -129,7 +130,7 @@ internal static class RelinkDialog
         }
 
         panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 320 });
-        var search = new Button { Content = "Buscar en carpeta…" };
+        var search = new Button { Content = UiText.Current.Get("Shell.Relink.Search") };
         var progress = new Views.Shared.OperationProgressView { Width = 360, ShowMessage = false, ShowCancel = false };
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
@@ -141,10 +142,10 @@ internal static class RelinkDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = missing.Count == 1 ? "Falta un medio" : $"Faltan {missing.Count} medios",
+            Title = missing.Count == 1 ? UiText.Current.Get("Shell.Relink.One") : UiText.Current.Format("Shell.Relink.Many", missing.Count),
             Content = panel,
-            PrimaryButtonText = "Volver a enlazar",
-            CloseButtonText = "Más tarde",
+            PrimaryButtonText = UiText.Current.Get("Shell.Relink.Relink"),
+            CloseButtonText = UiText.Current.Get("Shell.Relink.Later"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };
@@ -335,8 +336,8 @@ internal static class RelinkDialog
         }
         else if (applied)
         {
-            session.Notify(NotificationSeverity.Success, "Medios enlazados",
-                pending.Count == 1 ? "Se volvió a enlazar el medio." : $"Se volvieron a enlazar {pending.Count} medios.");
+            session.Notify(NotificationSeverity.Success, UiText.Current.Get("Shell.Relink.Success"),
+                pending.Count == 1 ? UiText.Current.Get("Shell.Relink.SuccessOne") : UiText.Current.Format("Shell.Relink.SuccessMany", pending.Count));
         }
     }
 
@@ -344,7 +345,7 @@ internal static class RelinkDialog
     private static void NotifyRemaining(EditorServices services, nint hwnd, MediaRelinkService relink, IReadOnlyList<MediaRef> missing)
     {
         EditorSession session = services.Session;
-        MediaRelinkService.NotifyMissing(session, missing, new NotificationAction("Volver a enlazar", () => UiTask.Run(ReopenAsync())));
+        MediaRelinkService.NotifyMissing(session, missing, new NotificationAction(UiText.Current.Get("Shell.Relink.Relink"), () => UiTask.Run(ReopenAsync())));
 
         async Task ReopenAsync()
         {

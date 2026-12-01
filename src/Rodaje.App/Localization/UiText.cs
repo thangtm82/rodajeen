@@ -46,6 +46,9 @@ internal sealed class UiText
         return _pseudo ? Pseudo(value) : value;
     }
 
+    internal string GetOr(string key, string fallback) =>
+        _active.ContainsKey(key) || _english.ContainsKey(key) ? Get(key) : fallback;
+
     internal string Format(string key, params object[] arguments) =>
         string.Format(CultureInfo.InvariantCulture, Get(key), arguments);
 

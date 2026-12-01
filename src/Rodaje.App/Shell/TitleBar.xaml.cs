@@ -5,6 +5,7 @@ using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Settings;
@@ -25,6 +26,7 @@ internal sealed partial class TitleBar : UserControl
     public TitleBar()
     {
         InitializeComponent();
+        ApplyShellText();
         // 6 px en vez de los 10 de WinUI (fijados con StaticResource en su plantilla): a media pantalla cabe hasta «Ayuda».
         foreach (MenuBarItem top in Menu.Items)
         {
@@ -67,6 +69,14 @@ internal sealed partial class TitleBar : UserControl
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         Session = services.Session;
+        Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(EditorSession.SaveStateText))
+            {
+                UpdateProjectState();
+            }
+        };
+        UpdateProjectState();
         Session.TransportChanged += (_, _) => UpdateStats();
         Session.HistoryChanged += (_, _) => UpdateUndoText();
         services.ShortcutRegistry.Changed += (_, _) => UpdateAccelerators();
@@ -95,6 +105,15 @@ internal sealed partial class TitleBar : UserControl
         ToolTipService.SetToolTip(StatsText, fullStats.Length == 0 ? null : fullStats);
     }
 
+    private void UpdateProjectState()
+    {
+        if (Session is { } session)
+        {
+            SaveStateLabel.Text = UiText.Current.Get(session.IsDirty ? "Shell.State.Dirty"
+                : session.FilePath is null ? "Shell.State.New" : "Shell.State.Saved");
+        }
+    }
+
     private void UpdateUndoText()
     {
         if (Session is null)
@@ -102,8 +121,11 @@ internal sealed partial class TitleBar : UserControl
             return;
         }
 
-        UndoItem.Text = Session.UndoDescription is { } undo ? $"Deshacer «{undo}»" : "Deshacer";
-        RedoItem.Text = Session.RedoDescription is { } redo ? $"Rehacer «{redo}»" : "Rehacer";
+        UiText text = UiText.Current;
+        UndoItem.Text = Session.UndoDescription is { } undo
+            ? text.Format("Shell.UndoAction", undo) : text.Get("Shell.Menu.Node.UndoItem");
+        RedoItem.Text = Session.RedoDescription is { } redo
+            ? text.Format("Shell.RedoAction", redo) : text.Get("Shell.Menu.Node.RedoItem");
         UndoItem.IsEnabled = Session.CanUndo;
         RedoItem.IsEnabled = Session.CanRedo;
     }
@@ -143,7 +165,7 @@ internal sealed partial class TitleBar : UserControl
     {
         if (sender is FrameworkElement { Tag: string id } && _services is not null && !_services.Shortcuts.Invoke(id))
         {
-            _services.Session.Notify(NotificationSeverity.Informational, "No disponible", "Esta acción no está disponible en este momento.");
+            _services.Session.Notify(NotificationSeverity.Informational, UiText.Current.Get("Shell.Project.Unavailable"), UiText.Current.Get("Shell.Project.UnavailableBody"));
         }
     }
 
@@ -175,7 +197,7 @@ internal sealed partial class TitleBar : UserControl
         }
 
         RecentMenu.Items.Add(new MenuFlyoutSeparator());
-        var clear = new MenuFlyoutItem { Text = "Vaciar la lista" };
+        var clear = new MenuFlyoutItem { Text = UiText.Current.Get("Shell.Recent.Clear") };
         // Vaciar rehace este menú: después del clic de su elemento (tarea 91).
         clear.Click += (_, _) => DispatcherQueue.RunAfterEvent(() =>
         {
@@ -196,7 +218,7 @@ internal sealed partial class TitleBar : UserControl
 
         if (!await Task.Run(() => File.Exists(path)))
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "Ya no está", $"No se encuentra «{path}». Se quita de los recientes.");
+            _services.Session.Notify(NotificationSeverity.Warning, UiText.Current.Get("Shell.Recent.Missing"), UiText.Current.Format("Shell.Recent.MissingBody", path));
             RecentProjectMissing?.Invoke(this, path);
             return;
         }
@@ -210,7 +232,7 @@ internal sealed partial class TitleBar : UserControl
 #pragma warning restore CA1031
         {
             UiTask.Report(ex, notify: false);
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudo abrir el proyecto", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, UiText.Current.Get("Shell.Project.OpenFailed"), ex.Message);
         }
     }
 
@@ -293,7 +315,7 @@ internal sealed partial class TitleBar : UserControl
 #pragma warning restore CA1031
         {
             UiTask.Report(ex, notify: false);
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudo crear el proyecto", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, UiText.Current.Get("Shell.Project.CreateFailed"), ex.Message);
         }
     }
 
@@ -460,9 +482,9 @@ internal sealed partial class TitleBar : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Acerca de Rodaje",
+            Title = UiText.Current.Get("Shell.About"),
             Content = body,
-            CloseButtonText = "Cerrar",
+            CloseButtonText = UiText.Current.Get("Shell.Close"),
             DefaultButton = ContentDialogButton.Close,
         };
         await DialogGate.ShowAsync(dialog);

@@ -18,6 +18,8 @@ function Invoke-LocaleProbe {
         [string]$Message,
         [string]$AccessibleName,
         [string]$Number,
+        [string]$FileMenu,
+        [string]$NewProject,
         [string]$Save
     )
     $report = Join-Path $OutputDirectory "i18n-$Locale.txt"
@@ -43,7 +45,9 @@ function Invoke-LocaleProbe {
             "nota: i18n-probe: message=$Message",
             "nota: i18n-probe: accessibility=$AccessibleName",
             "nota: i18n-probe: number=$Number",
-            'nota: i18n-probe: fallback=English fallback'
+            'nota: i18n-probe: fallback=English fallback',
+            "nota: i18n-shell: file=$FileMenu",
+            "nota: i18n-shell: new=$NewProject"
         )) {
             if ($lines -cnotcontains $expected) {
                 Get-Content -LiteralPath $report -Encoding UTF8 | Write-Host
@@ -58,9 +62,9 @@ function Invoke-LocaleProbe {
 
 try {
     # First run starts without settings; subsequent runs read the previous process's actual SettingsStore save.
-    Invoke-LocaleProbe -Locale en -Label 'Localization check' -Message 'Checked 3 clips.' -AccessibleName 'Clip speed' -Number '1.5' -Save es
-    Invoke-LocaleProbe -Locale es -Label 'Prueba de idioma' -Message 'Se revisaron 3 clips.' -AccessibleName 'Velocidad del clip' -Number '1,5' -Save vi
-    Invoke-LocaleProbe -Locale vi -Label 'Kiểm tra ngôn ngữ' -Message 'Đã kiểm tra 3 clip.' -AccessibleName 'Tốc độ clip' -Number '1,5'
+    Invoke-LocaleProbe -Locale en -Label 'Localization check' -Message 'Checked 3 clips.' -AccessibleName 'Clip speed' -Number '1.5' -FileMenu 'File' -NewProject 'New project' -Save es
+    Invoke-LocaleProbe -Locale es -Label 'Prueba de idioma' -Message 'Se revisaron 3 clips.' -AccessibleName 'Velocidad del clip' -Number '1,5' -FileMenu 'Archivo' -NewProject 'Proyecto nuevo' -Save vi
+    Invoke-LocaleProbe -Locale vi -Label 'Kiểm tra ngôn ngữ' -Message 'Đã kiểm tra 3 clip.' -AccessibleName 'Tốc độ clip' -Number '1,5' -FileMenu 'File' -NewProject 'New project'
 } finally {
     $env:RODAJE_DATOS = $previousData
 }

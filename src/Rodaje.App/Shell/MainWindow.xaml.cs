@@ -130,6 +130,7 @@ internal sealed partial class MainWindow : Window, IShellHost
         {
             LinkedAudioTracks = settings.Current.LinkedAudioTracks,
             NextFrame = OnNextFrame,
+            ProjectUiText = Localization.UiText.Current,
         };
         _visuals = new ClipVisuals(id => session.Project.FindMedia(id)?.Path, new FfmpegVisualsSources(),
             new ClipVisualsOptions { CacheDirectory = ClipVisualsOptions.DefaultCacheDirectory }, SynchronizationContext.Current);
@@ -447,6 +448,8 @@ internal sealed partial class MainWindow : Window, IShellHost
         try
         {
             _localizationProbe.Verify(Program.Metrics);
+            Program.Metrics.Note("i18n-shell: file=" + TitleBar.FileMenuTitle);
+            Program.Metrics.Note("i18n-shell: new=" + TitleBar.NewProjectMenuText);
             if (_options.LocalizationProbeSave is { } tag)
             {
                 _settings.Current.UiLanguage = tag;
@@ -950,7 +953,7 @@ internal sealed partial class MainWindow : Window, IShellHost
         DateTimeOffset now = DateTimeOffset.UtcNow;
         TimeSpan? sinceSave = Session.LastSavedAt is { } saved ? now - saved : null;
         TimeSpan? sinceCopy = _autosave?.LastCopyAt is { } copied ? now - copied : null;
-        string text = SaveAge.Format(sinceSave, sinceCopy, Session.IsDirty);
+        string text = SaveAge.FormatLocalized(sinceSave, sinceCopy, Session.IsDirty, Localization.UiText.Current);
         if (SaveStatusText.Text != text)
         {
             SaveStatusText.Text = text;

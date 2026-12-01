@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Rodaje.App.Services;
@@ -32,7 +33,7 @@ internal sealed partial class MainWindow
         _bindings.Add(_router.Bind(ResetHintsActionId, () =>
         {
             OnboardingGuide.ResetHints(_settings.Current);
-            Session.Notify(NotificationSeverity.Informational, "Pistas", "Las pistas vuelven a aparecer la primera vez que uses cada cosa.");
+            Session.Notify(NotificationSeverity.Informational, UiText.Current.Get("Shell.Tour.Tips"), UiText.Current.Get("Shell.Tour.Reset"));
         }));
         if (_options.IsAutomated)
         {
@@ -91,7 +92,7 @@ internal sealed partial class MainWindow
         {
             _tourTip = new TeachingTip
             {
-                ActionButtonContent = "Siguiente", CloseButtonContent = "Saltar el recorrido", IsLightDismissEnabled = false,
+                ActionButtonContent = UiText.Current.Get("Shell.Tour.Next"), CloseButtonContent = UiText.Current.Get("Shell.Tour.Skip"), IsLightDismissEnabled = false,
                 PreferredPlacement = TeachingTipPlacementMode.Auto,
             };
             _tourTip.ActionButtonClick += (_, _) => ShowTourStep(_tourStep + 1);
@@ -127,9 +128,9 @@ internal sealed partial class MainWindow
             TourTarget.Inspector => Inspector,
             _ => TitleBar.ExportButton,
         };
-        _tourTip.Title = step.Title;
-        _tourTip.Subtitle = step.Text;
-        _tourTip.ActionButtonContent = index == OnboardingGuide.Tour.Count - 1 ? "Empezar" : "Siguiente";
+        _tourTip.Title = UiText.Current.GetOr($"Shell.Tour.{step.Target}.Title", step.Title);
+        _tourTip.Subtitle = UiText.Current.GetOr($"Shell.Tour.{step.Target}.Text", step.Text);
+        _tourTip.ActionButtonContent = index == OnboardingGuide.Tour.Count - 1 ? UiText.Current.Get("Shell.Tour.Start") : UiText.Current.Get("Shell.Tour.Next");
         _tourTip.IsOpen = true;
     }
 
@@ -156,7 +157,7 @@ internal sealed partial class MainWindow
         {
             _hintTip = new TeachingTip
             {
-                PreferredPlacement = TeachingTipPlacementMode.BottomRight, IsLightDismissEnabled = true, CloseButtonContent = "Entendido",
+                PreferredPlacement = TeachingTipPlacementMode.BottomRight, IsLightDismissEnabled = true, CloseButtonContent = UiText.Current.Get("Shell.Tour.GotIt"),
             };
             Root.Children.Add(_hintTip);
             _hintTimer = _dispatcher.CreateTimer();
@@ -165,8 +166,8 @@ internal sealed partial class MainWindow
             _hintTimer.Tick += (_, _) => _hintTip.IsOpen = false;
         }
 
-        _hintTip.Title = hint.Title;
-        _hintTip.Subtitle = hint.Text;
+        _hintTip.Title = UiText.Current.GetOr($"Shell.Hint.{hint.Id}.Title", hint.Title);
+        _hintTip.Subtitle = UiText.Current.GetOr($"Shell.Hint.{hint.Id}.Text", hint.Text);
         _hintTip.IsOpen = true;
         _hintTimer!.Stop();
         _hintTimer.Start();

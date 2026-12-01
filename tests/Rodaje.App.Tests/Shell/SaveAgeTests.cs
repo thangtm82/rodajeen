@@ -44,4 +44,17 @@ public sealed class SaveAgeTests
         Assert.Equal("Guardado hace 10 min", SaveAge.Format(save, null, dirty: true));
         Assert.Equal("Copia automática hace 3 min", SaveAge.Format(null, copy, dirty: true));
     }
+    [Theory]
+    [InlineData("en", "Saved 10 min ago", "Autosaved 3 min ago")]
+    [InlineData("es", "Guardado hace 10 min", "Copia automática hace 3 min")]
+    public void LocalizedStatusKeepsSaveAndCopySelection(string locale, string saved, string copied)
+    {
+        var text = new Rodaje.App.Localization.UiText(locale);
+        TimeSpan save = TimeSpan.FromMinutes(10);
+        TimeSpan copy = TimeSpan.FromMinutes(3);
+        Assert.Equal(saved, SaveAge.FormatLocalized(save, copy, dirty: false, text));
+        Assert.Equal(copied, SaveAge.FormatLocalized(save, copy, dirty: true, text));
+        Assert.Equal("", SaveAge.FormatLocalized(null, null, dirty: true, text));
+    }
+
 }
