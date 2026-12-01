@@ -155,11 +155,16 @@ public sealed partial class AutosaveService : IDisposable
 
         _offered.Add(newest);
         DateTime saved = newest.Latest.SavedAt.ToLocalTime().DateTime;
-        string when = saved.ToString("dd/MM/yyyy 'a las' HH:mm", CultureInfo.InvariantCulture);
-        string more = found.Count > 1 ? $" Hay {found.Count - 1} copia(s) más antiguas; se ofrecerán la próxima vez." : "";
-        var recover = new NotificationAction("Recuperar", () => UiTask.Run(RecoverAsync(newest)));
-        _session.Notify(NotificationSeverity.Warning, "Rodaje se cerró de forma inesperada",
-            $"Hay una copia de «{newest.ProjectName}» del {when} con cambios sin guardar.{more}", recover, also);
+        var text = _session.ProjectUiText;
+        string when = text?.Format("Shell.Recovery.When", saved)
+            ?? saved.ToString("dd/MM/yyyy 'a las' HH:mm", CultureInfo.InvariantCulture);
+        string more = found.Count > 1
+            ? text?.Format("Shell.Recovery.Older", found.Count - 1) ?? $" Hay {found.Count - 1} copia(s) más antiguas; se ofrecerán la próxima vez."
+            : "";
+        var recover = new NotificationAction(text?.Get("Shell.Recovery.Action") ?? "Recuperar", () => UiTask.Run(RecoverAsync(newest)));
+        _session.Notify(NotificationSeverity.Warning, text?.Get("Shell.Recovery.Title") ?? "Rodaje se cerró de forma inesperada",
+            text?.Format("Shell.Recovery.Message", newest.ProjectName, when, more)
+                ?? $"Hay una copia de «{newest.ProjectName}» del {when} con cambios sin guardar.{more}", recover, also);
         return recover;
     }
 
@@ -203,7 +208,7 @@ public sealed partial class AutosaveService : IDisposable
         }
         catch (ProjectFormatException ex)
         {
-            _session.Notify(NotificationSeverity.Error, "No se pudo recuperar", ex.Message);
+            _session.Notify(NotificationSeverity.Error, _session.ProjectUiText?.Get("Shell.Recovery.Failed") ?? "No se pudo recuperar", ex.Message);
             return false;
         }
 

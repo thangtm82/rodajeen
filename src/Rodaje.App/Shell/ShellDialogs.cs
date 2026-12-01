@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Settings;
 
@@ -18,11 +19,11 @@ internal sealed class ShellDialogs(Window window, nint hwnd, SettingsStore setti
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Guardar los cambios?",
-            Content = $"«{projectName}» tiene cambios sin guardar. Si no los guardas, se pierden.",
-            PrimaryButtonText = "Guardar",
-            SecondaryButtonText = "No guardar",
-            CloseButtonText = "Cancelar",
+            Title = UiText.Current.Get("Shell.Project.AskSave"),
+            Content = UiText.Current.Format("Shell.Project.AskSaveBody", projectName),
+            PrimaryButtonText = UiText.Current.Get("Preferences.Save"),
+            SecondaryButtonText = UiText.Current.Get("Shell.Project.Discard"),
+            CloseButtonText = UiText.Current.Get("Preferences.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog) switch
@@ -47,7 +48,7 @@ internal sealed class ShellDialogs(Window window, nint hwnd, SettingsStore setti
             Title = title,
             Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancelar",
+            CloseButtonText = UiText.Current.Get("Preferences.Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;
@@ -55,7 +56,7 @@ internal sealed class ShellDialogs(Window window, nint hwnd, SettingsStore setti
 
     public Task<string?> PickProjectToOpenAsync()
     {
-        IReadOnlyList<string> picked = FileDialogs.Open(hwnd, "Abrir proyecto", multiple: false,
+        IReadOnlyList<string> picked = FileDialogs.Open(hwnd, UiText.Current.Get("Shell.Project.Open"), multiple: false,
             FileDialogFolderPolicy.OpenFolder(settings.Current), FileDialogs.ProjectFilter, FileDialogs.AllFilter);
         string? path = picked.Count > 0 ? picked[0] : null;
         Remember(path, project: true);
@@ -64,7 +65,7 @@ internal sealed class ShellDialogs(Window window, nint hwnd, SettingsStore setti
 
     public Task<string?> PickProjectSavePathAsync(string suggestedFileName)
     {
-        string? path = FileDialogs.Save(hwnd, "Guardar proyecto", suggestedFileName, "rodaje",
+        string? path = FileDialogs.Save(hwnd, UiText.Current.Get("Shell.Project.Save"), suggestedFileName, "rodaje",
             FileDialogFolderPolicy.SaveFolder(settings.Current, SaveDialogKind.Project,
                 currentProjectPath() is { } project ? Path.GetDirectoryName(project) : null), FileDialogs.ProjectFilter);
         return Task.FromResult(path);
@@ -78,7 +79,7 @@ internal sealed class ShellDialogs(Window window, nint hwnd, SettingsStore setti
 
     public Task<IReadOnlyList<string>> PickMediaFilesAsync()
     {
-        IReadOnlyList<string> picked = FileDialogs.Open(hwnd, "Importar medios", multiple: true,
+        IReadOnlyList<string> picked = FileDialogs.Open(hwnd, UiText.Current.Get("Shell.Project.Import"), multiple: true,
             FileDialogFolderPolicy.OpenFolder(settings.Current), FileDialogs.MediaFilter, FileDialogs.AllFilter);
         Remember(picked.Count > 0 ? picked[0] : null, project: false);
         return Task.FromResult(picked);
