@@ -265,8 +265,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "Publicación AOT: $($reloj.Elapsed.TotalSeconds.ToString('F1')) s" >> $env:GITHUB_STEP_SUMMARY
 
+      # Startup + editor smoke can take 180 s; the three locale probes can take another 135 s.
       - name: Autoprueba de arranque (WARP, ventana lista)
-        timeout-minutes: 3
+        timeout-minutes: 6
         shell: pwsh
         env:
           RODAJE_FORZAR_WARP: '1'
