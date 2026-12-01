@@ -132,7 +132,7 @@ public static class ShortcutGuide
     [
         .. registry.Actions
             .Where(a => a.Group == group && registry.GetKeys(a.Id).Count > 0)
-            .Select(a => new CheatSheetEntry(a.Id, text is null ? a.Label : ShortcutDisplay.Label(a.Id, a.Label, text), a.Group, [.. registry.GetKeys(a.Id).Select(k => k.ToString())])),
+            .Select(a => new CheatSheetEntry(a.Id, text is null ? a.Label : ShortcutDisplay.Label(a.Id, a.Label, text), a.Group, [.. registry.GetKeys(a.Id).Select(k => text is null ? k.ToString() : KeyNames.Display(k, text, KeyNames.DisplayLayout))])),
     ];
 
     private static IEnumerable<string> Groups(IEnumerable<ShortcutAction>? actions = null)

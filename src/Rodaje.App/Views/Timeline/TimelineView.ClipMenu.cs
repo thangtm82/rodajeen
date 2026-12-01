@@ -45,17 +45,17 @@ internal sealed partial class TimelineView
         menu.Items.Add(new MenuFlyoutSeparator());
 
         ShortcutRegistry registry = _services!.ShortcutRegistry;
-        var copyClips = new MenuFlyoutItem { Text = "Copiar clips", KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.CopyClips) };
+        var copyClips = new MenuFlyoutItem { Text = "Copiar clips", KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.CopyClips, KeyNames.Display) };
         copyClips.Click += (_, _) => session.CopySelection();
         menu.Items.Add(copyClips);
-        var duplicate = new MenuFlyoutItem { Text = "Duplicar clip", KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.DuplicateClips) };
+        var duplicate = new MenuFlyoutItem { Text = "Duplicar clip", KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.DuplicateClips, KeyNames.Display) };
         duplicate.Click += (_, _) => session.DuplicateSelection();
         menu.Items.Add(duplicate);
         var pasteClips = new MenuFlyoutItem
         {
             Text = "Pegar en el cursor",
             IsEnabled = session.CanPaste,
-            KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.PasteAtCursor),
+            KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.PasteAtCursor, KeyNames.Display),
         };
         pasteClips.Click += (_, _) => UiTask.Run(session.PasteAtPlayheadAsync());
         menu.Items.Add(pasteClips);
@@ -63,7 +63,7 @@ internal sealed partial class TimelineView
         {
             Text = "Pegar insertando",
             IsEnabled = session.CanPaste,
-            KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.PasteInsert),
+            KeyboardAcceleratorTextOverride = registry.GetKeyText(ActionIds.PasteInsert, KeyNames.Display),
         };
         pasteInsert.Click += (_, _) => UiTask.Run(session.PasteAtPlayheadAsync(insert: true));
         menu.Items.Add(pasteInsert);
@@ -75,7 +75,7 @@ internal sealed partial class TimelineView
         {
             Text = "Fundido de entrada hasta el cursor",
             IsEnabled = hasAudio,
-            KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineShortcuts.FadeInToCursor),
+            KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineShortcuts.FadeInToCursor, KeyNames.Display),
         };
         fadeIn.Click += (_, _) => session.FadeToPlayhead(FadeHandle.In);
         menu.Items.Add(fadeIn);
@@ -83,7 +83,7 @@ internal sealed partial class TimelineView
         {
             Text = "Fundido de salida desde el cursor",
             IsEnabled = hasAudio,
-            KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineShortcuts.FadeOutFromCursor),
+            KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineShortcuts.FadeOutFromCursor, KeyNames.Display),
         };
         fadeOut.Click += (_, _) => session.FadeToPlayhead(FadeHandle.Out);
         menu.Items.Add(fadeOut);

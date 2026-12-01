@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>
@@ -25,7 +27,16 @@ public static class KeyboardGeometry
         ShortcutRegistry registry,
         IKeyboardLayout? layout,
         IReadOnlyList<KeyCap>? caps = null,
-        Func<ShortcutAction, bool>? include = null)
+        Func<ShortcutAction, bool>? include = null) =>
+        MapCore(registry, layout, caps, include, null);
+
+    internal static IReadOnlyList<KeyCapState> MapLocalized(
+        ShortcutRegistry registry, IKeyboardLayout? layout, UiText text, Func<ShortcutAction, bool>? include = null) =>
+        MapCore(registry, layout, null, include, text);
+
+    private static List<KeyCapState> MapCore(
+        ShortcutRegistry registry, IKeyboardLayout? layout, IReadOnlyList<KeyCap>? caps,
+        Func<ShortcutAction, bool>? include, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var byKey = new Dictionary<int, List<KeyBinding>>();
@@ -55,7 +66,9 @@ public static class KeyboardGeometry
         foreach (KeyCap cap in caps ?? SpanishIso)
         {
             int vk = VirtualKeyOf(cap, layout);
-            string label = cap.Label ?? (vk == 0 ? "" : KeyNames.KeyName(vk, layout));
+            string label = text is null
+                ? cap.Label ?? (vk == 0 ? "" : KeyNames.KeyName(vk, layout))
+                : DisplayLabel(cap, vk, layout, text);
             IReadOnlyList<KeyBinding> bindings = !cap.IsInert && vk != 0 && byKey.TryGetValue(vk, out List<KeyBinding>? found)
                 ? [.. found.OrderBy(b => BitCount(b.Chord.Modifiers)).ThenBy(b => (int)b.Chord.Modifiers)]
                 : [];
@@ -64,6 +77,17 @@ public static class KeyboardGeometry
 
         return states;
     }
+
+    private static string DisplayLabel(KeyCap cap, int vk, IKeyboardLayout? layout, UiText text) =>
+        cap.ScanCode switch
+        {
+            0x2A or 0x36 => text.Get("Shortcuts.Key.Shift"),
+            0x3A => text.Get("Shortcuts.Key.CapsLock"),
+            0x45 => text.Get("Shortcuts.Key.NumLock"),
+            0xE05D => text.Get("Shortcuts.Key.Menu"),
+            0xE01C => KeyNames.DisplayKey(vk, text, layout),
+            _ => cap.Label ?? (vk == 0 ? "" : KeyNames.DisplayKey(vk, text, layout)),
+        };
 
     /// <summary>La tecla virtual de una tecla dibujada en la distribución dada (sin ella, la estadounidense).</summary>
     public static int VirtualKeyOf(KeyCap cap, IKeyboardLayout? layout)

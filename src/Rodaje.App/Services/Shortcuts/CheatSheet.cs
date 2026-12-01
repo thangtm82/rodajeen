@@ -70,7 +70,7 @@ public static class CheatSheet
     }
 
     internal static IReadOnlyList<CheatSheetEntry> SelectLocalized(ShortcutRegistry registry, UiText text) =>
-        [.. Select(registry).Select(entry => entry with
+        [.. Select(registry, k => KeyNames.Display(k, text, KeyNames.DisplayLayout)).Select(entry => entry with
         {
             Label = ShortcutDisplay.Label(entry.ActionId, entry.Label, text),
         })];

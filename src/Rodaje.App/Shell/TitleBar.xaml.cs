@@ -143,7 +143,7 @@ internal sealed partial class TitleBar : UserControl
             {
                 if (item is MenuFlyoutItem { Tag: string id } entry && !id.Contains(':', StringComparison.Ordinal) && _services.ShortcutRegistry.Find(id) is not null)
                 {
-                    entry.KeyboardAcceleratorTextOverride = _services.ShortcutRegistry.GetKeyText(id);
+                    entry.KeyboardAcceleratorTextOverride = _services.ShortcutRegistry.GetKeyText(id, KeyNames.Display);
                 }
             }
         }

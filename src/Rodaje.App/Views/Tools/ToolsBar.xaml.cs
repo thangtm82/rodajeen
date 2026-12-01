@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Rodaje.App.Services;
 using Rodaje.App.Services.LongActions;
+using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.App.Views.Analysis;
@@ -132,7 +133,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             QuickToolState state = State(tool.ActionId);
             // Atenuado pero pulsable: un botón desactivado no muestra su ayuda, y aquí la ayuda es el porqué.
             button.Opacity = state.Available ? 1 : 0.45;
-            string keys = _services.ShortcutRegistry.GetKeyText(tool.ActionId);
+            string keys = _services.ShortcutRegistry.GetKeyText(tool.ActionId, KeyNames.Display);
             string title = keys.Length == 0 ? tool.Label : $"{tool.Label} ({keys})";
             string tip = state.Available ? $"{title}: {tool.Help}" : $"{title}: {tool.Help}\n{state.Reason}";
             ToolTipService.SetToolTip(button, tip);

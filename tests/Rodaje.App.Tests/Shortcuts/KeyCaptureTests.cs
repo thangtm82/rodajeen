@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 
 namespace Rodaje.App.Tests.Shortcuts;
@@ -8,6 +9,18 @@ public class KeyCaptureTests
     private const int Shift = 0x10;
     private const int Alt = 0x12;
     private const int Esc = 0x1B;
+
+    [Fact]
+    public void EnglishCaptureLocalizesModifierAndReservedReasonWithoutChangingStatus()
+    {
+        var capture = new KeyCapture(new UiText("en"));
+        Assert.Equal("Press the new shortcut… Esc cancels", capture.Message);
+        Assert.Equal("Ctrl+Shift+… (Esc cancels)", capture.KeyDown(Shift, KeyModifiers.Control).Message);
+        CaptureResult reserved = capture.KeyDown(Esc, KeyModifiers.Control | KeyModifiers.Shift);
+        Assert.Equal(CaptureStatus.Rejected, reserved.Status);
+        Assert.Equal("Ctrl+Shift+Esc opens Task Manager. Try another shortcut; Esc cancels.", reserved.Message);
+        Assert.Equal(CaptureStatus.Cancelled, capture.KeyDown(Esc, KeyModifiers.None).Status);
+    }
 
     [Fact]
     public void EmpiezaPidiendoLaCombinacion()

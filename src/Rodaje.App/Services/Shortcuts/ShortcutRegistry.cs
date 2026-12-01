@@ -76,7 +76,10 @@ public sealed class ShortcutRegistry
     }
 
     /// <summary>La primera tecla en español, para menús y botones («Ctrl+Z»), o vacío.</summary>
-    public string GetKeyText(string actionId) => GetKeys(actionId) is [var first, ..] ? first.ToString() : "";
+    public string GetKeyText(string actionId) => GetKeyText(actionId, KeyNames.Format);
+
+    internal string GetKeyText(string actionId, Func<KeyChord, string> format) =>
+        GetKeys(actionId) is [var first, ..] ? format(first) : "";
 
     /// <summary>La persona cambió las teclas de esta acción en el estilo actual.</summary>
     public bool IsCustomized(string actionId) => CurrentOverrides.ContainsKey(actionId);

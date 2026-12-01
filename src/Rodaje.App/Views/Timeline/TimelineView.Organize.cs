@@ -98,11 +98,11 @@ internal sealed partial class TimelineView
 
         menu.Items.Add(color);
         ShortcutRegistry registry = _services!.ShortcutRegistry;
-        var group = new MenuFlyoutItem { Text = "Agrupar", IsEnabled = session.SelectedClipIds.Count > 1, KeyboardAcceleratorTextOverride = registry.GetKeyText(GroupId) };
+        var group = new MenuFlyoutItem { Text = "Agrupar", IsEnabled = session.SelectedClipIds.Count > 1, KeyboardAcceleratorTextOverride = registry.GetKeyText(GroupId, KeyNames.Display) };
         group.Click += (_, _) => session.GroupSelection();
         menu.Items.Add(group);
         bool grouped = session.SelectedClipIds.Any(id => session.Sequence.FindClip(id)?.Clip.GroupId is not null);
-        var ungroup = new MenuFlyoutItem { Text = "Desagrupar", IsEnabled = grouped, KeyboardAcceleratorTextOverride = registry.GetKeyText(UngroupId) };
+        var ungroup = new MenuFlyoutItem { Text = "Desagrupar", IsEnabled = grouped, KeyboardAcceleratorTextOverride = registry.GetKeyText(UngroupId, KeyNames.Display) };
         ungroup.Click += (_, _) => session.UngroupSelection();
         menu.Items.Add(ungroup);
 
@@ -120,7 +120,7 @@ internal sealed partial class TimelineView
             menu.Items.Add(resync);
         }
 
-        var gaps = new MenuFlyoutItem { Text = "Cerrar todos los huecos de la pista", KeyboardAcceleratorTextOverride = registry.GetKeyText(CloseGapsId) };
+        var gaps = new MenuFlyoutItem { Text = "Cerrar todos los huecos de la pista", KeyboardAcceleratorTextOverride = registry.GetKeyText(CloseGapsId, KeyNames.Display) };
         gaps.Click += (_, _) => session.CloseAllGaps();
         menu.Items.Add(gaps);
     }

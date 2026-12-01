@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Theme;
 
@@ -16,7 +17,7 @@ internal sealed partial class KeyboardView : UserControl
     // Las teclas se dibujan algo más altas que anchas para que quepan dos líneas con la acción.
     private const double UnitY = 58;
     private const double Gap = 4;
-    private const string Hint = "Pasa el ratón por una tecla para ver qué hace; haz clic para cambiarla y ver sus acciones en la lista.";
+    private static string Hint => UiText.Current.Get("Shortcuts.Keyboard.Hint");
 
     private readonly List<KeyVisual> _keys = [];
     private KeyModifiers _layer;
@@ -147,7 +148,8 @@ internal sealed partial class KeyboardView : UserControl
 
         key.Label.Text = state.Label;
         key.Label.Foreground = GroupBrushes.Resource(layerKey ? "AccentBrush" : binding is null && state.Bindings.Count == 0 ? "TextMutedBrush" : "TextBrush");
-        key.Action.Text = binding?.Action.ShortLabel ?? "";
+        key.Action.Text = binding is null ? "" : UiText.Current.Language == "es"
+            ? binding.Action.ShortLabel : ActionLabel(binding);
         key.Action.Foreground = binding is null ? GroupBrushes.Resource("TextMutedBrush") : GroupBrushes.For(binding.Action.Group);
         key.Bar.Fill = binding is null ? GroupBrushes.Resource("TransparentBrush") : GroupBrushes.For(binding.Action.Group);
         key.Button.Background = GroupBrushes.Resource(layerKey || selected ? "AccentSubtleBrush" : cap.IsInert ? "BarBrush" : "ControlBrush");
@@ -155,10 +157,10 @@ internal sealed partial class KeyboardView : UserControl
         key.Button.BorderThickness = new Thickness(selected ? 2 : 1);
 
         string name = cap.Modifier != KeyModifiers.None
-            ? $"{state.Label}: {(layerKey ? "quitar" : "ver")} las combinaciones con {state.Label}"
-            : $"{state.Label}: {(binding is null ? "sin acción" : binding.Action.Label)}";
+            ? UiText.Current.Format(layerKey ? "Shortcuts.Keyboard.HideLayer" : "Shortcuts.Keyboard.ShowLayer", state.Label)
+            : $"{state.Label}: {(binding is null ? UiText.Current.Get("Shortcuts.Keyboard.NoAction") : ActionLabel(binding))}";
         AutomationProperties.SetName(key.Button, name);
-        string? tip = state.Bindings.Count == 0 ? null : string.Join("\n", state.Bindings.Select(b => $"{b.Chord}  →  {b.Action.Label}"));
+        string? tip = state.Bindings.Count == 0 ? null : string.Join("\n", state.Bindings.Select(b => $"{KeyNames.Display(b.Chord)}  →  {ActionLabel(b)}"));
         ToolTipService.SetToolTip(key.Button, tip);
     }
 
@@ -181,7 +183,7 @@ internal sealed partial class KeyboardView : UserControl
 
         if (state.Cap.IsInert)
         {
-            InfoText.Text = $"«{state.Label}» no se usa para atajos.";
+            InfoText.Text = UiText.Current.Format("Shortcuts.Keyboard.Inert", state.Label);
             return;
         }
 
@@ -193,22 +195,25 @@ internal sealed partial class KeyboardView : UserControl
         KeyCapState state = key.State;
         if (state.Cap.Modifier != KeyModifiers.None)
         {
-            InfoText.Text = $"Pulsa «{state.Label}» en el dibujo para ver qué hacen las teclas junto con {state.Label}.";
+            InfoText.Text = UiText.Current.Format("Shortcuts.Keyboard.ModifierHint", state.Label);
         }
         else if (state.Bindings.Count == 0)
         {
-            InfoText.Text = $"«{state.Label}»: sin acción.";
+            InfoText.Text = UiText.Current.Format("Shortcuts.Keyboard.Unbound", state.Label);
         }
         else
         {
-            InfoText.Text = string.Join("   ·   ", state.Bindings.Select(b => $"{b.Chord}: {b.Action.Label}"));
+            InfoText.Text = string.Join("   ·   ", state.Bindings.Select(b => $"{KeyNames.Display(b.Chord)}: {ActionLabel(b)}"));
         }
     }
 
     private void UpdateLayerText() =>
         LayerText.Text = _layer == KeyModifiers.None
-            ? "Teclas solas. Pulsa Ctrl, Mayús o Alt en el dibujo para ver sus combinaciones."
-            : $"Mostrando {KeyNames.FormatModifiers(_layer)}tecla. Vuelve a pulsar el modificador para quitarlo.";
+            ? UiText.Current.Get("Shortcuts.Keyboard.LayerNone")
+            : UiText.Current.Format("Shortcuts.Keyboard.LayerActive", KeyNames.FormatModifiers(_layer, UiText.Current));
+
+    private static string ActionLabel(KeyBinding binding) =>
+        ShortcutDisplay.Label(binding.Action.Id, binding.Action.Label, UiText.Current);
 
     private sealed class KeyVisual(Button button, TextBlock label, TextBlock action, Rectangle bar)
     {
