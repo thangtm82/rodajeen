@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>
@@ -57,39 +59,43 @@ public sealed class MouseMap
     public bool IsCustomized(MouseContext context, MouseChord chord) => Current(context).ContainsKey(chord);
 
     /// <summary>Por qué no se puede poner esa acción en esa combinación, o <c>null</c> si se puede.</summary>
-    public string? Reason(MouseContext context, MouseChord chord, string actionId)
+    public string? Reason(MouseContext context, MouseChord chord, string actionId) =>
+        Reason(context, chord, actionId, null);
+
+    internal string? Reason(MouseContext context, MouseChord chord, string actionId, UiText? text)
     {
         if (MouseGestures.Fixed(context, chord) is not null)
         {
-            return MouseGestures.FixedReason(context, chord);
+            return MouseGestures.FixedReason(context, chord, text);
         }
 
         if (chord.Modifiers.HasFlag(KeyModifiers.Windows))
         {
-            return "Las combinaciones con la tecla Windows son del sistema.";
+            return text?.Get("Shortcuts.Capture.Reserved.SystemWindows") ?? "Las combinaciones con la tecla Windows son del sistema.";
         }
 
         if (MouseGestures.Find(actionId) is { } gesture)
         {
+            string Label() => text is null ? gesture.Label : MouseGestures.Label(gesture, text);
             if (!gesture.WorksIn(context))
             {
-                return $"«{gesture.Label}» no funciona en {Where(context)}.";
+                return text is null ? $"«{gesture.Label}» no funciona en {Where(context)}." : text.Format("Shortcuts.Mouse.Reason.WrongContext", Label(), MouseNames.Display(context, text));
             }
 
             return (gesture.Kind, chord.IsAxis) switch
             {
-                (MouseGestureKind.Axis, false) => $"«{gesture.Label}» necesita la rueda: elige la rueda o su inclinación.",
-                (MouseGestureKind.Drag, true) => $"«{gesture.Label}» se hace arrastrando: elige un botón.",
+                (MouseGestureKind.Axis, false) => text is null ? $"«{gesture.Label}» necesita la rueda: elige la rueda o su inclinación." : text.Format("Shortcuts.Mouse.Reason.NeedsWheel", Label()),
+                (MouseGestureKind.Drag, true) => text is null ? $"«{gesture.Label}» se hace arrastrando: elige un botón." : text.Format("Shortcuts.Mouse.Reason.NeedsButton", Label()),
                 _ => null,
             };
         }
 
         if (_registry.Find(actionId) is null)
         {
-            return $"No hay ninguna acción «{actionId}».";
+            return text is null ? $"No hay ninguna acción «{actionId}»." : text.Format("Shortcuts.Mouse.Reason.UnknownAction", actionId);
         }
 
-        return chord.IsAxis ? "La rueda solo hace acciones de rueda (zoom, desplazar, recorrer fotogramas); las demás van en los botones." : null;
+        return chord.IsAxis ? text?.Get("Shortcuts.Mouse.Reason.WheelOnly") ?? "La rueda solo hace acciones de rueda (zoom, desplazar, recorrer fotogramas); las demás van en los botones." : null;
     }
 
     /// <summary>

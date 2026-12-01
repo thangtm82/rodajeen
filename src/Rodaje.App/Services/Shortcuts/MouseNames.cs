@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>Nombres en español de las partes del ratón y de las zonas.</summary>
@@ -30,6 +32,23 @@ public static class MouseNames
         MouseContext.Library => "Biblioteca",
         _ => "Línea de tiempo",
     };
+
+    internal static string Display(MouseChord chord, UiText text) =>
+        KeyNames.FormatModifiers(chord.Modifiers, text) + Display(chord.Input, text);
+
+    internal static string Display(MouseInput input, UiText text) =>
+        text.Get("Shortcuts.Mouse.Input." + input);
+
+    internal static string Display(MouseContext context, UiText text) =>
+        text.Get("Shortcuts.Mouse.Context." + context);
+
+    internal static string Hint(MouseInput input, UiText text) => text.Get(input switch
+    {
+        MouseInput.Wheel => "Shortcuts.Mouse.Hint.Wheel",
+        MouseInput.Tilt => "Shortcuts.Mouse.Hint.Tilt",
+        MouseInput.X1 or MouseInput.X2 => "Shortcuts.Mouse.Hint.Side",
+        _ => "Shortcuts.Mouse.Hint.Button",
+    });
 
     public static string Invariant(MouseContext context) => context switch
     {

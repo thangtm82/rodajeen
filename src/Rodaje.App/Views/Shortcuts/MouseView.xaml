@@ -31,20 +31,19 @@
 
     <StackPanel Spacing="8">
         <StackPanel Orientation="Horizontal" Spacing="4">
-            <StackPanel x:Name="ContextTabs" Orientation="Horizontal" AutomationProperties.Name="Zona del ratón" XYFocusKeyboardNavigation="Enabled">
-                <RadioButton x:Name="TimelineTab" Style="{StaticResource MouseTabStyle}" GroupName="MouseContext" Content="Línea de tiempo"
+            <StackPanel x:Name="ContextTabs" Orientation="Horizontal" XYFocusKeyboardNavigation="Enabled">
+                <RadioButton x:Name="TimelineTab" Style="{StaticResource MouseTabStyle}" GroupName="MouseContext"
                              IsChecked="True" Checked="OnContextChecked" />
-                <RadioButton x:Name="ViewerTab" Style="{StaticResource MouseTabStyle}" GroupName="MouseContext" Content="Visor" Checked="OnContextChecked" />
-                <RadioButton x:Name="LibraryTab" Style="{StaticResource MouseTabStyle}" GroupName="MouseContext" Content="Biblioteca" Checked="OnContextChecked" />
+                <RadioButton x:Name="ViewerTab" Style="{StaticResource MouseTabStyle}" GroupName="MouseContext" Checked="OnContextChecked" />
+                <RadioButton x:Name="LibraryTab" Style="{StaticResource MouseTabStyle}" GroupName="MouseContext" Checked="OnContextChecked" />
             </StackPanel>
             <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" Margin="8,0" />
-            <ToggleButton x:Name="CtrlToggle" Content="Ctrl" MinHeight="26" Padding="8,0" Click="OnModifierClick" ToolTipService.ToolTip="Ver qué hace con Ctrl apretado" />
-            <ToggleButton x:Name="ShiftToggle" Content="Mayús" MinHeight="26" Padding="8,0" Click="OnModifierClick" ToolTipService.ToolTip="Ver qué hace con Mayús apretado" />
-            <ToggleButton x:Name="AltToggle" Content="Alt" MinHeight="26" Padding="8,0" Click="OnModifierClick" ToolTipService.ToolTip="Ver qué hace con Alt apretado" />
+            <ToggleButton x:Name="CtrlToggle" Content="Ctrl" MinHeight="26" Padding="8,0" Click="OnModifierClick" />
+            <ToggleButton x:Name="ShiftToggle" MinHeight="26" Padding="8,0" Click="OnModifierClick" />
+            <ToggleButton x:Name="AltToggle" Content="Alt" MinHeight="26" Padding="8,0" Click="OnModifierClick" />
         </StackPanel>
         <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxWidth="480">
-            <Canvas x:Name="Board" Width="470" Height="270" XYFocusKeyboardNavigation="Enabled" TabFocusNavigation="Once"
-                    AutomationProperties.Name="Ratón: cada botón dice qué acción lanza" />
+            <Canvas x:Name="Board" Width="470" Height="270" XYFocusKeyboardNavigation="Enabled" TabFocusNavigation="Once" />
         </Viewbox>
         <TextBlock x:Name="InfoText" Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap" TextTrimming="None" MinHeight="18"
                    AutomationProperties.LiveSetting="Polite" />

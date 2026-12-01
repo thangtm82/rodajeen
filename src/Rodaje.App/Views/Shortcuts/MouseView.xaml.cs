@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Theme;
 
@@ -10,7 +12,7 @@ namespace Rodaje.App.Views.Shortcuts;
 /// <summary>El ratón dibujado de la página de atajos.</summary>
 internal sealed partial class MouseView : UserControl
 {
-    private const string Hint = "Pasa el ratón por un botón para ver qué hace; haz clic para cambiarlo.";
+    private static string Hint => UiText.Current.Get("Shortcuts.Mouse.Board.Hint");
 
     // Posición de cada parte (x, y, ancho, alto, esquinas) y de su rótulo (x, y, a la izquierda o a la derecha) en el lienzo de 470 × 270.
     private static readonly PartGeometry[] Geometry =
@@ -34,6 +36,7 @@ internal sealed partial class MouseView : UserControl
     public MouseView()
     {
         InitializeComponent();
+        ApplyText();
         Build();
         InfoText.Text = Hint;
     }
@@ -87,6 +90,21 @@ internal sealed partial class MouseView : UserControl
 
     /// <summary>El botón dibujado de una parte (para la autoprueba).</summary>
     internal Button PartButton(MouseInput input) => _parts.First(p => p.Geometry.Input == input).Button;
+
+    private void ApplyText()
+    {
+        UiText text = UiText.Current;
+        TimelineTab.Content = MouseNames.Display(MouseContext.Timeline, text);
+        ViewerTab.Content = MouseNames.Display(MouseContext.Viewer, text);
+        LibraryTab.Content = MouseNames.Display(MouseContext.Library, text);
+        AutomationProperties.SetName(ContextTabs, text.Get("Shortcuts.Mouse.Board.ContextName"));
+        AutomationProperties.SetName(Board, text.Get("Shortcuts.Mouse.Board.Name"));
+        ShiftToggle.Content = text.Get("Shortcuts.Key.Shift");
+        foreach (ToggleButton toggle in new[] { CtrlToggle, ShiftToggle, AltToggle })
+        {
+            ToolTipService.SetToolTip(toggle, text.Format("Shortcuts.Mouse.Board.Modifier", toggle.Content));
+        }
+    }
 
     private void Build()
     {
@@ -174,12 +192,12 @@ internal sealed partial class MouseView : UserControl
     private void Paint(PartVisual part)
     {
         var chord = new MouseChord(part.Geometry.Input, _layer);
-        string? fixedLabel = MouseGestures.Fixed(_context, chord);
+        string? fixedLabel = MouseGestures.Fixed(_context, chord, UiText.Current);
         string? actionId = _registry?.Mouse.Get(_context, chord);
         bool selected = _selected == part.Geometry.Input;
-        string text = fixedLabel ?? (actionId is null || _registry is null ? BindingSlots.NoAction : BindingSlots.ShortLabelOf(_registry, actionId));
+        string text = fixedLabel ?? (actionId is null || _registry is null ? UiText.Current.Get("Shortcuts.Mouse.NoAction") : BindingSlots.LabelOf(_registry, actionId, UiText.Current, compact: true));
 
-        part.Name.Text = KeyNames.FormatModifiers(_layer) + MouseNames.Display(part.Geometry.Input);
+        part.Name.Text = MouseNames.Display(chord, UiText.Current);
         part.Action.Text = text;
         part.Action.Foreground = actionId is not null && _registry is not null
             ? GroupBrushes.For(BindingSlots.GroupOf(_registry, actionId))
@@ -191,22 +209,24 @@ internal sealed partial class MouseView : UserControl
         part.Button.BorderThickness = new Thickness(selected || actionId is not null ? 2 : 1);
         part.Callout.BorderBrush = GroupBrushes.Resource(selected ? "AccentBrush" : "TransparentBrush");
 
-        string name = $"{part.Name.Text} en {MouseNames.Display(_context).ToLowerInvariant()}: {text}";
+        string name = UiText.Current.Format("Shortcuts.Mouse.Board.PartName", part.Name.Text, MouseNames.Display(_context, UiText.Current), text);
         AutomationProperties.SetName(part.Button, name);
         AutomationProperties.SetName(part.Callout, name);
-        ToolTipService.SetToolTip(part.Button, $"{part.Name.Text} ({MouseNames.Hint(part.Geometry.Input)}): {text}");
+        ToolTipService.SetToolTip(part.Button, UiText.Current.Format("Shortcuts.Mouse.Board.PartTip", part.Name.Text, MouseNames.Hint(part.Geometry.Input, UiText.Current), text));
     }
 
     private void Describe(PartVisual part)
     {
         var chord = new MouseChord(part.Geometry.Input, _layer);
-        string? fixedLabel = MouseGestures.Fixed(_context, chord);
+        string? fixedLabel = MouseGestures.Fixed(_context, chord, UiText.Current);
         string? actionId = _registry?.Mouse.Get(_context, chord);
+        string title = MouseNames.Display(chord, UiText.Current);
+        string use = MouseNames.Hint(chord.Input, UiText.Current);
         InfoText.Text = fixedLabel is not null
-            ? $"{chord}: {fixedLabel} (no se cambia)."
+            ? UiText.Current.Format("Shortcuts.Mouse.Board.Fixed", title, fixedLabel)
             : actionId is null || _registry is null
-                ? $"{chord} ({MouseNames.Hint(part.Geometry.Input)}): sin acción en {MouseNames.Display(_context).ToLowerInvariant()}. Haz clic para darle una."
-                : $"{chord} ({MouseNames.Hint(part.Geometry.Input)}): {BindingSlots.LabelOf(_registry, actionId)}.";
+                ? UiText.Current.Format("Shortcuts.Mouse.Board.Unbound", title, use, MouseNames.Display(_context, UiText.Current))
+                : UiText.Current.Format("Shortcuts.Mouse.Board.Assigned", title, use, BindingSlots.LabelOf(_registry, actionId, UiText.Current));
     }
 
     private void OnPartClick(PartVisual part)
