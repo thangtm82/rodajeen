@@ -43,6 +43,7 @@
     <Compile Include="$(App)\**\*.cs" Exclude="$(App)\bin\**;$(App)\obj\**;$(App)\**\*.Windows.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <ApplicationDefinition Include="$(App)\App.xaml" Link="App.xaml" />
     <Page Include="$(App)\**\*.xaml" Exclude="$(App)\App.xaml;$(App)\bin\**;$(App)\obj\**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(App)\Localization\i18n-probe.json" LogicalName="Rodaje.App.i18n-probe.json" />
     <EmbeddedResource Include="$(App)\Services\Packages\catalogo.json" LogicalName="Rodaje.App.catalogo.json" />
     <EmbeddedResource Include="$(App)\Services\Packages\clave-catalogo.txt" LogicalName="Rodaje.App.clave-catalogo.txt" />
     <EmbeddedResource Include="$(App)\Services\SafeZones\Fabrica\*.json" LogicalName="Rodaje.App.zonas.%(Filename).json" />

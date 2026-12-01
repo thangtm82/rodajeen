@@ -35,9 +35,11 @@ public static class TypedNumber
     }
 
     /// <summary>Con coma decimal, como el resto de la app, y siempre con <paramref name="decimals"/> decimales.</summary>
-    public static string Format(double value, int decimals)
+    public static string Format(double value, int decimals) => Format(value, decimals, SpanishNumbers.Format);
+
+    internal static string Format(double value, int decimals, NumberFormatInfo format)
     {
         double rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
-        return (rounded == 0 ? 0 : rounded).ToString("F" + decimals.ToString(CultureInfo.InvariantCulture), SpanishNumbers.Format);
+        return (rounded == 0 ? 0 : rounded).ToString("F" + decimals.ToString(CultureInfo.InvariantCulture), format);
     }
 }

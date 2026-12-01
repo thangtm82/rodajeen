@@ -21,6 +21,9 @@
     <Compile Include="..\..\src\Rodaje.App\Shell\TitleBarDragRegion.cs" Link="Shell\TitleBarDragRegion.cs" />
     <Compile Include="..\..\src\Rodaje.App\Shell\SaveAge.cs" Link="Shell\SaveAge.cs" />
     <Compile Include="..\..\src\Rodaje.App\AppOptions.cs" Link="Shell\AppOptions.cs" />
+    <!-- The opt-in probe shares its non-UI catalog and locale validation with AppOptions. -->
+    <Compile Include="..\..\src\Rodaje.App\Localization\ProbeText.cs" Link="Localization\ProbeText.cs" />
+    <EmbeddedResource Include="..\..\src\Rodaje.App\Localization\i18n-probe.json" LogicalName="Rodaje.App.i18n-probe.json" Link="Localization\i18n-probe.json" />
   </ItemGroup>
 
   <!--

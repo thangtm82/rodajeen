@@ -1,0 +1,18 @@
+{
+  "en": {
+    "label": "Localization check",
+    "message": "Checked {0} clips.",
+    "accessibleName": "Clip speed",
+    "fallback": "English fallback"
+  },
+  "es": {
+    "label": "Prueba de idioma",
+    "message": "Se revisaron {0} clips.",
+    "accessibleName": "Velocidad del clip"
+  },
+  "vi": {
+    "label": "Kiểm tra ngôn ngữ",
+    "message": "Đã kiểm tra {0} clip.",
+    "accessibleName": "Tốc độ clip"
+  }
+}

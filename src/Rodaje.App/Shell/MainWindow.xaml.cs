@@ -75,6 +75,7 @@ internal sealed partial class MainWindow : Window, IShellHost
     private readonly ModuleManager _modules;
     private readonly AutosaveService? _autosave;
     private IDisposable? _pageShortcuts;
+    private readonly Localization.LocalizationProbeView? _localizationProbe;
     private bool _activatedOnce;
     private bool _allowClose;
     private bool _closing;
@@ -90,6 +91,15 @@ internal sealed partial class MainWindow : Window, IShellHost
         ProjectPaths.Mappings = settings.Current.PathMappings;
         Program.Metrics.Milestone("ventana_inicio");
         InitializeComponent();
+        if (options.LocalizationProbe)
+        {
+            var probe = new Localization.LocalizationProbeView(settings.Current.UiLanguage);
+            _localizationProbe = probe;
+            Grid.SetRow(probe, 2);
+            Canvas.SetZIndex(probe, 2);
+            Root.Children.Add(probe);
+        }
+
         NotificationProgress.Children.Add(_progressView);
         _revealTimer.Tick += (_, _) => ShowLongActions();
         Program.Metrics.Milestone("ventana_xaml");
@@ -421,7 +431,36 @@ internal sealed partial class MainWindow : Window, IShellHost
         StartUpdateCheck();
         if (_options.StartupProbe)
         {
-            UiTask.Run(StartupTrace.FinishProbeAsync(Program.Metrics, _options.LogPath, _options.Files.Count > 0, () => _engine.FailureMessage, Close));
+            string? probeFailure = VerifyLocalizationProbe();
+            UiTask.Run(StartupTrace.FinishProbeAsync(Program.Metrics, _options.LogPath, _options.Files.Count > 0,
+                () => probeFailure ?? _engine.FailureMessage, Close));
+        }
+    }
+
+    private string? VerifyLocalizationProbe()
+    {
+        if (_localizationProbe is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            _localizationProbe.Verify(Program.Metrics);
+            if (_options.LocalizationProbeSave is { } tag)
+            {
+                _settings.Current.UiLanguage = tag;
+                if (!_settings.SaveIfChanged(force: true))
+                {
+                    return "Localization probe could not persist the locale.";
+                }
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            return ex.ToString();
         }
     }
 

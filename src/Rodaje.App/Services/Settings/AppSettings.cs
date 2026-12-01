@@ -21,6 +21,10 @@ public sealed partial class AppSettings
 
     public int Version { get; set; } = CurrentVersion;
 
+    // Read only by the opt-in localization spike; old settings and normal launches are unaffected.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UiLanguage { get; set; }
+
     /// <summary>Última carpeta de la que se importaron medios.</summary>
     public string? LastMediaFolder { get; set; }
 

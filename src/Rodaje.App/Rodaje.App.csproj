@@ -61,6 +61,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Localization\i18n-probe.json" LogicalName="Rodaje.App.i18n-probe.json" />
     <EmbeddedResource Include="Services\Packages\catalogo.json" LogicalName="Rodaje.App.catalogo.json" />
     <EmbeddedResource Include="Services\Packages\clave-catalogo.txt" LogicalName="Rodaje.App.clave-catalogo.txt" />
     <!-- Zonas seguras de fábrica: datos en el formato de los paquetes (rodaje.safezones). -->

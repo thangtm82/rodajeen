@@ -34,6 +34,12 @@ internal static partial class Program
         try
         {
             AppOptions options = AppOptions.Parse(args);
+            if (options.LocalizationProbe
+                && string.IsNullOrWhiteSpace(Rodaje.Media.EnvironmentVariables.Read(AppDataPaths.OverrideVariable)))
+            {
+                throw new InvalidOperationException("--i18n-probe requires an isolated RODAJE_DATOS directory.");
+            }
+
             if (options.ChaosSeed is not null)
             {
                 // El caos no deja rastro fuera de su carpeta: sin RODAJE_DATOS escribiría en los datos del usuario.

@@ -26,6 +26,10 @@ internal sealed record AppOptions(IReadOnlyList<string> Files, double? MeasureSe
 
     public bool StartupProbe { get; init; }
 
+    public bool LocalizationProbe { get; init; }
+
+    public string? LocalizationProbeSave { get; init; }
+
     /// <summary>La semilla de <c>--caos</c>; nula fuera del modo caos.</summary>
     public int? ChaosSeed { get; init; }
 
@@ -56,6 +60,8 @@ internal sealed record AppOptions(IReadOnlyList<string> Files, double? MeasureSe
         bool noProxies = false;
         bool selfTest = false;
         bool startup = false;
+        bool localizationProbe = false;
+        string? localizationProbeSave = null;
         bool visible = false;
         int? chaosSeed = null;
         double chaosMinutes = 0;
@@ -91,6 +97,19 @@ internal sealed record AppOptions(IReadOnlyList<string> Files, double? MeasureSe
                 chaosSeed = int.Parse(args[++i], CultureInfo.InvariantCulture);
                 chaosMinutes = double.Parse(args[++i], CultureInfo.InvariantCulture);
             }
+            else if (a.Equals("--i18n-probe", StringComparison.Ordinal))
+            {
+                startup = localizationProbe = true;
+            }
+            else if (a.Equals("--i18n-probe-save", StringComparison.Ordinal))
+            {
+                if (i + 1 >= args.Length || !Localization.ProbeText.IsSupported(args[i + 1]))
+                {
+                    throw new ArgumentException("--i18n-probe-save requires en, es, or vi.");
+                }
+
+                localizationProbeSave = args[++i];
+            }
             else if (a.Equals("--arranque", StringComparison.OrdinalIgnoreCase))
             {
                 startup = true;
@@ -120,12 +139,22 @@ internal sealed record AppOptions(IReadOnlyList<string> Files, double? MeasureSe
             }
         }
 
+        if (localizationProbeSave is not null && !localizationProbe)
+        {
+            throw new ArgumentException("--i18n-probe-save requires --i18n-probe.");
+        }
+
+        if (localizationProbe && (files.Count > 0 || invite is not null || selfTest || measure is not null || chaosSeed is not null))
+        {
+            throw new ArgumentException("--i18n-probe cannot run with files or another automated mode.");
+        }
+
         if ((measure is not null || selfTest) && files.Count == 0 && FindTestClip() is { } clip)
         {
             files.Add(clip);
         }
 
-        return new AppOptions(files, measure, log, audio, uiHz) { Scenario = scenario, NoProxies = noProxies, SelfTest = selfTest, StartupProbe = startup, ChaosSeed = chaosSeed, ChaosMinutes = chaosMinutes, Visible = visible, InviteLink = invite };
+        return new AppOptions(files, measure, log, audio, uiHz) { Scenario = scenario, NoProxies = noProxies, SelfTest = selfTest, StartupProbe = startup, LocalizationProbe = localizationProbe, LocalizationProbeSave = localizationProbeSave, ChaosSeed = chaosSeed, ChaosMinutes = chaosMinutes, Visible = visible, InviteLink = invite };
     }
 
     private static string? FindTestClip()
