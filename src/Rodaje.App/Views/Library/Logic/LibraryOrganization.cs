@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Views.Library;
 
 /// <summary>Una carpeta de la biblioteca: solo organiza la vista, nunca mueve archivos en el disco.</summary>
@@ -156,21 +158,23 @@ public sealed partial class LibraryOrganization
     }
 
     /// <summary>Por qué no se puede usar el nombre, o <c>null</c> si se puede.</summary>
-    public string? NameProblem(string folderId, string? name)
+    public string? NameProblem(string folderId, string? name) => NameProblem(folderId, name, null);
+
+    internal string? NameProblem(string folderId, string? name, UiText? text)
     {
         LibraryFolder? folder = FindFolder(folderId);
         if (folder is null)
         {
-            return "La carpeta ya no existe.";
+            return text?.Get("Library.Folder.NameMissing") ?? "La carpeta ya no existe.";
         }
 
         string clean = Clean(name);
         if (clean.Length == 0)
         {
-            return "Escribe un nombre.";
+            return text?.Get("Library.Folder.NameEmpty") ?? "Escribe un nombre.";
         }
 
-        return NameTaken(ParentOf(folder), clean, folder.Id) ? $"Ya hay una carpeta «{clean}» aquí." : null;
+        return NameTaken(ParentOf(folder), clean, folder.Id) ? text?.Format("Library.Folder.NameTaken", clean) ?? $"Ya hay una carpeta «{clean}» aquí." : null;
     }
 
     /// <summary>Cambia el nombre si es válido (<see cref="NameProblem"/>); devuelve si cambió.</summary>

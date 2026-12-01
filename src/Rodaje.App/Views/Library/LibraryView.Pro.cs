@@ -208,55 +208,55 @@ internal sealed partial class LibraryView
     private void FillFilterMenu(MenuFlyout menu)
     {
         menu.Items.Clear();
-        var kinds = new MenuFlyoutSubItem { Text = "Tipo" };
-        foreach ((LibraryKind kind, string label) in LibraryFilter.Kinds)
+        var kinds = new MenuFlyoutSubItem { Text = _text.Get("Library.Filter.Kind") };
+        foreach ((LibraryKind kind, _) in LibraryFilter.Kinds)
         {
-            kinds.Items.Add(Radio(label, "tipo", kind == _kind, () => _kind = kind));
+            kinds.Items.Add(Radio(LibraryFilter.KindLabel(kind, _text), "tipo", kind == _kind, () => _kind = kind));
         }
 
-        var ratings = new MenuFlyoutSubItem { Text = "Valoración" };
+        var ratings = new MenuFlyoutSubItem { Text = _text.Get("Library.Filter.Rating") };
         for (int stars = 0; stars <= LibraryOrganization.MaxRating; stars++)
         {
             int value = stars;
-            ratings.Items.Add(Radio(stars == 0 ? "Todas" : $"{new string('★', stars)} o más", "estrellas", _minRating == stars, () => _minRating = value));
+            ratings.Items.Add(Radio(stars == 0 ? _text.Get("Library.Filter.Any") : _text.Format("Library.Filter.MinStars", new string('★', stars)), "estrellas", _minRating == stars, () => _minRating = value));
         }
 
-        var marks = new MenuFlyoutSubItem { Text = "Marca" };
-        marks.Items.Add(Radio("Todas", "marca", _mark is null, () => _mark = null));
-        marks.Items.Add(Radio("Favoritos", "marca", _mark == MediaMark.Favorite, () => _mark = MediaMark.Favorite));
-        marks.Items.Add(Radio("Rechazados", "marca", _mark == MediaMark.Rejected, () => _mark = MediaMark.Rejected));
-        marks.Items.Add(Radio("Sin marca", "marca", _mark == MediaMark.None, () => _mark = MediaMark.None));
+        var marks = new MenuFlyoutSubItem { Text = _text.Get("Library.Filter.Mark") };
+        marks.Items.Add(Radio(_text.Get("Library.Filter.Any"), "marca", _mark is null, () => _mark = null));
+        marks.Items.Add(Radio(_text.Get("Library.Filter.Favorite"), "marca", _mark == MediaMark.Favorite, () => _mark = MediaMark.Favorite));
+        marks.Items.Add(Radio(_text.Get("Library.Filter.Rejected"), "marca", _mark == MediaMark.Rejected, () => _mark = MediaMark.Rejected));
+        marks.Items.Add(Radio(_text.Get("Library.Filter.Unmarked"), "marca", _mark == MediaMark.None, () => _mark = MediaMark.None));
 
-        var tags = new MenuFlyoutSubItem { Text = "Etiqueta", IsEnabled = _organization.AllTags().Count > 0 };
-        tags.Items.Add(Radio("Todas", "etiqueta", _tag is null, () => _tag = null));
+        var tags = new MenuFlyoutSubItem { Text = _text.Get("Library.Filter.Tag"), IsEnabled = _organization.AllTags().Count > 0 };
+        tags.Items.Add(Radio(_text.Get("Library.Filter.Any"), "etiqueta", _tag is null, () => _tag = null));
         foreach (string tag in _organization.AllTags())
         {
             tags.Items.Add(Radio(tag, "etiqueta", string.Equals(_tag, tag, StringComparison.Ordinal), () => _tag = tag));
         }
 
-        var hide = new ToggleMenuFlyoutItem { Text = "Esconder rechazados", IsChecked = _hideRejected };
+        var hide = new ToggleMenuFlyoutItem { Text = _text.Get("Library.Filter.HideRejected"), IsChecked = _hideRejected };
         hide.Click += (_, _) =>
         {
             _hideRejected = hide.IsChecked;
             FiltersChanged();
         };
 
-        var collections = new MenuFlyoutSubItem { Text = "Colecciones inteligentes" };
-        collections.Items.Add(Radio("Ninguna", "coleccion", _collectionId is null, () => _collectionId = null));
+        var collections = new MenuFlyoutSubItem { Text = _text.Get("Library.Filter.Collections") };
+        collections.Items.Add(Radio(_text.Get("Library.Filter.NoCollection"), "coleccion", _collectionId is null, () => _collectionId = null));
         foreach (SmartBin bin in _organization.Collections)
         {
             var radio = Radio(bin.Name, "coleccion", bin.Id == _collectionId, () => _collectionId = bin.Id);
-            ToolTipService.SetToolTip(radio, string.Join(bin.MatchAll ? " y " : " o ", bin.Rules.Select(r => r.Describe())));
+            ToolTipService.SetToolTip(radio, string.Join(bin.MatchAll ? _text.Get("Library.Filter.And") : _text.Get("Library.Filter.Or"), bin.Rules.Select(r => r.Describe(_text))));
             collections.Items.Add(radio);
         }
 
         collections.Items.Add(new MenuFlyoutSeparator());
-        var save = new MenuFlyoutItem { Text = "Guardar estos filtros como colección…", IsEnabled = Query().HasFilters || !string.IsNullOrWhiteSpace(SearchBox.Text) };
+        var save = new MenuFlyoutItem { Text = _text.Get("Library.Filter.SaveCollection"), IsEnabled = Query().HasFilters || !string.IsNullOrWhiteSpace(SearchBox.Text) };
         save.Click += (_, _) => UiTask.Run(SaveCollectionAsync());
         collections.Items.Add(save);
         if (_organization.FindCollection(_collectionId) is { } open)
         {
-            var delete = new MenuFlyoutItem { Text = $"Borrar «{open.Name}»" };
+            var delete = new MenuFlyoutItem { Text = _text.Format("Library.Filter.DeleteCollection", open.Name) };
             delete.Click += (_, _) =>
             {
                 _organization.RemoveCollection(open.Id);
@@ -266,7 +266,7 @@ internal sealed partial class LibraryView
             collections.Items.Add(delete);
         }
 
-        var clear = new MenuFlyoutItem { Text = "Quitar todos los filtros", IsEnabled = Query().HasFilters || _collectionId is not null };
+        var clear = new MenuFlyoutItem { Text = _text.Get("Library.Filter.Clear"), IsEnabled = Query().HasFilters || _collectionId is not null };
         clear.Click += (_, _) =>
         {
             (_kind, _minRating, _mark, _tag, _hideRejected, _collectionId) = (LibraryKind.All, 0, null, null, false, null);
@@ -302,15 +302,15 @@ internal sealed partial class LibraryView
         var parts = new List<string>();
         if (collection is not null)
         {
-            parts.Add($"colección «{collection}»");
+            parts.Add(_text.Format("Library.Filter.ActiveCollection", collection));
         }
 
         if (query.HasFilters)
         {
-            parts.Add("filtros activos");
+            parts.Add(_text.Get("Library.Filter.Active"));
         }
 
-        ToolTipService.SetToolTip(KindButton, parts.Count == 0 ? "Filtros y colecciones inteligentes" : "Filtros: " + string.Join(", ", parts));
+        ToolTipService.SetToolTip(KindButton, parts.Count == 0 ? _text.Get("Library.Control.Filters") : _text.Format("Library.Filter.Status", string.Join(", ", parts)));
         KindButton.Foreground = parts.Count == 0 ? (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextBrush"] : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentBrush"];
         ApplyFilter();
     }
@@ -318,7 +318,7 @@ internal sealed partial class LibraryView
     /// <summary>Guarda los filtros y la búsqueda actuales como una colección inteligente con nombre.</summary>
     private async Task SaveCollectionAsync()
     {
-        string? name = await AskTextAsync("Colección inteligente nueva", "Nombre", "Colección", "Guardar");
+        string? name = await AskTextAsync(_text.Get("Library.Filter.CollectionTitle"), _text.Get("Library.Filter.CollectionName"), _text.Get("Library.Filter.CollectionDefault"), _text.Get("Shell.Menu.Action.file.save"));
         if (name is null)
         {
             return;
@@ -404,7 +404,7 @@ internal sealed partial class LibraryView
             Title = title,
             Content = box,
             PrimaryButtonText = accept,
-            CloseButtonText = "Cancelar",
+            CloseButtonText = _text.Get("Preferences.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary ? box.Text : null;

@@ -181,16 +181,16 @@
         </Grid.ColumnDefinitions>
 
         <Border Background="{StaticResource BackgroundBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,0">
-            <StackPanel>
-                <RadioButton x:Name="MediaTab" Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Media" IsChecked="True" Checked="OnCategoryChecked" ToolTipService.ToolTip="Medios" AutomationProperties.Name="Medios" Content="&#xE714;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Audio" Checked="OnCategoryChecked" ToolTipService.ToolTip="Audio" AutomationProperties.Name="Audio" Content="&#xE8D6;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Text" Checked="OnCategoryChecked" ToolTipService.ToolTip="Texto" AutomationProperties.Name="Texto" Content="&#xE8D2;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Effects" Checked="OnCategoryChecked" ToolTipService.ToolTip="Efectos" AutomationProperties.Name="Efectos" Content="&#xE790;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="MotionTemplates" Checked="OnCategoryChecked" ToolTipService.ToolTip="Plantillas" AutomationProperties.Name="Plantillas" Content="&#xE8B2;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Transitions" Checked="OnCategoryChecked" ToolTipService.ToolTip="Transiciones" AutomationProperties.Name="Transiciones" Content="&#xE8AB;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Filters" Checked="OnCategoryChecked" ToolTipService.ToolTip="Filtros" AutomationProperties.Name="Filtros" Content="&#xE71C;" />
-                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Ai" Checked="OnCategoryChecked" ToolTipService.ToolTip="Módulos de IA" AutomationProperties.Name="Módulos de IA" Content="&#xE945;" />
-                <RadioButton x:Name="TranscriptTab" Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Transcript" Checked="OnCategoryChecked" ToolTipService.ToolTip="Transcripción" AutomationProperties.Name="Transcripción" Content="&#xE8A5;" />
+            <StackPanel x:Name="CategoryRail">
+                <RadioButton x:Name="MediaTab" Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Media" IsChecked="True" Checked="OnCategoryChecked" Content="&#xE714;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Audio" Checked="OnCategoryChecked" Content="&#xE8D6;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Text" Checked="OnCategoryChecked" Content="&#xE8D2;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Effects" Checked="OnCategoryChecked" Content="&#xE790;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="MotionTemplates" Checked="OnCategoryChecked" Content="&#xE8B2;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Transitions" Checked="OnCategoryChecked" Content="&#xE8AB;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Filters" Checked="OnCategoryChecked" Content="&#xE71C;" />
+                <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Ai" Checked="OnCategoryChecked" Content="&#xE945;" />
+                <RadioButton x:Name="TranscriptTab" Style="{StaticResource RailButtonStyle}" GroupName="LibraryRail" Tag="Transcript" Checked="OnCategoryChecked" Content="&#xE8A5;" />
 
             </StackPanel>
         </Border>
@@ -207,12 +207,10 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="CategoryTitle" Text="Medios" Style="{StaticResource PanelTitleTextStyle}" />
-                <Button x:Name="ImportButton" Grid.Column="1" Content="Importar" Click="OnImportClick" ToolTipService.ToolTip="Importar videos o audios a la biblioteca" />
-                <Button x:Name="NewFolderButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE8F4;" Click="OnNewFolderClick" AutomationProperties.Name="Nueva carpeta"
-                        ToolTipService.ToolTip="Nueva carpeta en la biblioteca (no mueve archivos en el disco)" />
-                <Button x:Name="PluginsButton" Grid.Column="3" Style="{StaticResource ToolButtonStyle}" Content="&#xEA86;" Click="OnPluginsClick" AutomationProperties.Name="Abrir complementos"
-                        ToolTipService.ToolTip="Complementos: paquetes y módulos de IA" />
+                <TextBlock x:Name="CategoryTitle" Style="{StaticResource PanelTitleTextStyle}" />
+                <Button x:Name="ImportButton" Grid.Column="1" Click="OnImportClick" />
+                <Button x:Name="NewFolderButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE8F4;" Click="OnNewFolderClick" />
+                <Button x:Name="PluginsButton" Grid.Column="3" Style="{StaticResource ToolButtonStyle}" Content="&#xEA86;" Click="OnPluginsClick" />
             </Grid>
 
             <Grid x:Name="MediaPanel" Grid.Row="1" Visibility="Collapsed">
@@ -232,15 +230,11 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="SearchBox" MinWidth="0" Height="28" MinHeight="28" FontSize="{StaticResource BodyFontSize}" PlaceholderText="Buscar"
-                             TextChanged="OnSearchChanged" AutomationProperties.Name="Buscar en la biblioteca"
-                             ToolTipService.ToolTip="Busca por nombre, etiqueta, códec, resolución, fecha o cámara en todas las carpetas (sin mirar mayúsculas ni tildes)" />
-                    <Button x:Name="KindButton" Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Content="&#xE71C;" AutomationProperties.Name="Filtros y colecciones inteligentes"
-                            ToolTipService.ToolTip="Filtros y colecciones inteligentes" />
-                    <ToggleButton x:Name="FavoritesToggle" Grid.Column="2" Style="{StaticResource ToolToggleButtonStyle}" Content="&#xE734;" Click="OnFavoritesToggleClick"
-                                  AutomationProperties.Name="Solo favoritos" ToolTipService.ToolTip="Solo favoritos (de todas las carpetas)" />
-                    <ToggleButton x:Name="DetailsToggle" Grid.Column="3" Style="{StaticResource ToolToggleButtonStyle}" Content="&#xE8FD;" Click="OnDetailsToggleClick"
-                                  AutomationProperties.Name="Lista con datos" ToolTipService.ToolTip="Lista con resolución, duración, fps, códec, fecha y cámara" />
+                    <TextBox x:Name="SearchBox" MinWidth="0" Height="28" MinHeight="28" FontSize="{StaticResource BodyFontSize}"
+                             TextChanged="OnSearchChanged" />
+                    <Button x:Name="KindButton" Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Content="&#xE71C;" />
+                    <ToggleButton x:Name="FavoritesToggle" Grid.Column="2" Style="{StaticResource ToolToggleButtonStyle}" Content="&#xE734;" Click="OnFavoritesToggleClick" />
+                    <ToggleButton x:Name="DetailsToggle" Grid.Column="3" Style="{StaticResource ToolToggleButtonStyle}" Content="&#xE8FD;" Click="OnDetailsToggleClick" />
                 </Grid>
 
                 <!-- Dónde se está; el botón sube a la carpeta de arriba y también recibe medios soltados. -->
@@ -250,8 +244,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Button x:Name="UpButton" Style="{StaticResource ToolButtonStyle}" Content="&#xE74A;" Click="OnUpClick" AllowDrop="True"
-                            DragOver="OnUpDragOver" Drop="OnUpDrop" AutomationProperties.Name="Subir a la carpeta de arriba"
-                            ToolTipService.ToolTip="Subir (suelta medios aquí para sacarlos de esta carpeta)" />
+                            DragOver="OnUpDragOver" Drop="OnUpDrop" />
                     <TextBlock x:Name="FolderPathText" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
                 </Grid>
 
@@ -268,18 +261,18 @@
                         <ColumnDefinition Width="*" MinWidth="52" />
                         <ColumnDefinition Width="*" MinWidth="44" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Resolución" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
-                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Resolución" />
-                    <TextBlock Grid.Column="1" Text="Duración" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
-                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Duración" />
-                    <TextBlock Grid.Column="2" Text="Fps" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
-                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Fps" />
-                    <TextBlock Grid.Column="3" Text="Códec" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
-                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Códec" />
-                    <TextBlock Grid.Column="4" Text="Fecha" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
-                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Fecha" />
-                    <TextBlock Grid.Column="5" Text="Cámara" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
-                               TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="Cámara" />
+                    <TextBlock x:Name="ResolutionHeading" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" x:Name="DurationHeading" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" x:Name="FrameRateHeading" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" x:Name="CodecHeading" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="4" x:Name="DateHeading" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="5" x:Name="CameraHeading" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}"
+                               TextTrimming="CharacterEllipsis" />
                 </Grid>
 
                 <GridView x:Name="MediaGrid" Grid.Row="4" Padding="8" SelectionMode="Extended" IsDoubleTapEnabled="True"
