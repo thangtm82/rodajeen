@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 
 namespace Rodaje.App.Views.Shortcuts;
@@ -35,9 +36,8 @@ internal sealed partial class ShortcutRow : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(action);
         ActionId = action.Id;
-        Label = action.Label;
+        (Label, Description, _) = ShortcutDisplay.Describe(action, UiText.Current);
         Group = action.Group;
-        Description = action.Description;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 
 namespace Rodaje.App.Tests.Shortcuts;
@@ -46,6 +47,41 @@ public class ShortcutSearchTests
     public void UnTexto_BuscaEnNombreExplicacionGrupoYTeclas(string query, string expected)
     {
         Assert.Contains(expected, Find(query));
+    }
+
+    [Theory]
+    [InlineData("en", "edit split at playhead", ActionIds.Split)]
+    [InlineData("en", "edit last undo", ActionIds.Undo)]
+    [InlineData("es", "edicion cortar cursor", ActionIds.Split)]
+    [InlineData("es", "edicion deshacer", ActionIds.Undo)]
+    [InlineData("en", "Ctrl+Mayús+S", ActionIds.SaveAs)]
+    [InlineData("es", "Ctrl+Shift+S", ActionIds.SaveAs)]
+    public void SearchUsesDisplayLanguageWithoutChangingKeyAliases(string locale, string query, string actionId)
+    {
+        Assert.Contains(ShortcutSearch.Filter(Catalog(), query, null, new UiText(locale)), action => action.Id == actionId);
+    }
+
+    [Fact]
+    public void BuiltInActionsHaveCatalogLabelsDescriptionsAndGroupsInBothLanguages()
+    {
+        foreach (string locale in new[] { "en", "es" })
+        {
+            var text = new UiText(locale);
+            foreach (ShortcutAction action in EditorShortcuts.Catalog)
+            {
+                var display = ShortcutDisplay.Describe(action, text);
+                Assert.Equal(text.Raw($"Shortcuts.Action.{action.Id}.Label"), display.Label);
+                Assert.Equal(text.Raw($"Shortcuts.Action.{action.Id}.Description"), display.Description);
+                Assert.False(string.IsNullOrWhiteSpace(display.Group));
+            }
+        }
+    }
+
+    [Fact]
+    public void UnregisteredDisplayTextFallsBackToTheOriginalLabels()
+    {
+        var action = new ShortcutAction("test.custom", "Custom Action", "Custom Group", []) { Description = "Custom description" };
+        Assert.Equal((action.Label, action.Description, action.Group), ShortcutDisplay.Describe(action, new UiText("en")));
     }
 
     [Fact]
