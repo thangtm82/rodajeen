@@ -30,9 +30,11 @@ internal sealed partial class PreferencesView : UserControl
     private bool _loading;
     private CancellationTokenSource? _relayProbe;
 
-    public string UiLanguageLabel => UiText.Current.Get("Preferences.Language");
+    private readonly UiText _uiText = UiText.Current;
 
-    public string UiLanguageHint => UiText.Current.Get("Preferences.LanguageHint");
+    public string UiLanguageLabel => _uiText.Get("Preferences.Language");
+
+    public string UiLanguageHint => _uiText.Get("Preferences.LanguageHint");
 
     internal string SelectedUiLanguage =>
         UiText.PreferenceLanguage((UiLanguageBox.SelectedItem as ComboBoxItem)?.Tag as string);
