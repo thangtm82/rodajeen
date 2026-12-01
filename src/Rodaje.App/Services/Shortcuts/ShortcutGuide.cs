@@ -1,4 +1,5 @@
 using System.Text;
+using Rodaje.App.Localization;
 
 namespace Rodaje.App.Services.Shortcuts;
 
@@ -116,20 +117,22 @@ public static class ShortcutGuide
     /// Todos los atajos con tecla del registro (estilo y cambios actuales), por grupo, en una página HTML sola lista
     /// para imprimir. Las acciones sin tecla no salen.
     /// </summary>
-    public static string ToHtml(ShortcutRegistry registry, string subtitle)
+    public static string ToHtml(ShortcutRegistry registry, string subtitle) => ToHtml(registry, subtitle, null);
+
+    internal static string ToHtml(ShortcutRegistry registry, string subtitle, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(registry);
         IEnumerable<(string? Heading, IReadOnlyList<CheatSheetEntry> Entries)> sections = Groups(registry.Actions)
-            .Select(group => ((string?)group, Entries(registry, group)))
+            .Select(group => ((string?)(text is null ? group : ShortcutDisplay.Group(group, text)), Entries(registry, group, text)))
             .Where(section => section.Item2.Count > 0);
-        return CheatSheet.ToHtml("Atajos de Rodaje", subtitle, sections);
+        return CheatSheet.ToHtml(text?.Get("Shortcuts.Sheet.Title") ?? "Atajos de Rodaje", subtitle, sections, text?.Language ?? "es");
     }
 
-    private static IReadOnlyList<CheatSheetEntry> Entries(ShortcutRegistry registry, string group) =>
+    private static IReadOnlyList<CheatSheetEntry> Entries(ShortcutRegistry registry, string group, UiText? text) =>
     [
         .. registry.Actions
             .Where(a => a.Group == group && registry.GetKeys(a.Id).Count > 0)
-            .Select(a => new CheatSheetEntry(a.Id, a.Label, a.Group, [.. registry.GetKeys(a.Id).Select(k => k.ToString())])),
+            .Select(a => new CheatSheetEntry(a.Id, text is null ? a.Label : ShortcutDisplay.Label(a.Id, a.Label, text), a.Group, [.. registry.GetKeys(a.Id).Select(k => k.ToString())])),
     ];
 
     private static IEnumerable<string> Groups(IEnumerable<ShortcutAction>? actions = null)

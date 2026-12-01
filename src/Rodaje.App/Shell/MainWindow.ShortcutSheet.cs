@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Settings;
 using Rodaje.App.Services.Shortcuts;
@@ -18,15 +19,16 @@ internal sealed partial class MainWindow
 {
     private async Task SaveShortcutSheetAsync()
     {
+        UiText text = UiText.Current;
         string? path;
         try
         {
-            path = FileDialogs.Save(_hwnd, "Guardar la hoja de atajos", SheetFiles.FullSheetName, "html",
-                FileDialogFolderPolicy.SaveFolder(_settings.Current, SaveDialogKind.Shortcuts), SheetFiles.HtmlFilter);
+            path = FileDialogs.Save(_hwnd, text.Get("Shortcuts.Sheet.SaveFullTitle"), SheetFiles.FullSheetName, "html",
+                FileDialogFolderPolicy.SaveFolder(_settings.Current, SaveDialogKind.Shortcuts), (text.Get("Shortcuts.Sheet.FilterHtml"), SheetFiles.HtmlFilter.Spec));
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException)
         {
-            Session.Notify(NotificationSeverity.Warning, "Hoja de atajos", $"No se pudo abrir el diálogo: {ex.Message}");
+            Session.Notify(NotificationSeverity.Warning, text.Get("Shortcuts.Sheet.Title"), text.Format("Shortcuts.Sheet.DialogError", ex.Message));
             return;
         }
 
@@ -37,19 +39,19 @@ internal sealed partial class MainWindow
 
         FileDialogFolderPolicy.RememberSave(_settings.Current, SaveDialogKind.Shortcuts, path);
         ShortcutRegistry registry = _router.Registry;
-        string preset = ShortcutPresetNames.Display(registry.Preset);
-        string html = ShortcutGuide.ToHtml(registry, $"Estilo {preset}, con tus cambios · {DateTime.Now:d}");
+        string preset = ShortcutDisplay.Preset(registry.Preset, text);
+        string html = ShortcutGuide.ToHtml(registry, text.Format("Shortcuts.Sheet.FullSubtitle", preset, DateTime.Now), text);
         try
         {
             await File.WriteAllTextAsync(path, html, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Session.Notify(NotificationSeverity.Error, "No se pudo guardar la hoja", ex.Message);
+            Session.Notify(NotificationSeverity.Error, text.Get("Shortcuts.Sheet.SaveFailed"), ex.Message);
             return;
         }
 
-        var open = new NotificationAction("Abrir", () =>
+        var open = new NotificationAction(text.Get("Shortcuts.Sheet.Open"), () =>
         {
             try
             {
@@ -57,11 +59,11 @@ internal sealed partial class MainWindow
             }
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
             {
-                Session.Notify(NotificationSeverity.Warning, "Hoja de atajos", $"No se pudo abrir «{path}»: {ex.Message}");
+                Session.Notify(NotificationSeverity.Warning, text.Get("Shortcuts.Sheet.Title"), text.Format("Shortcuts.Sheet.OpenError", path, ex.Message));
             }
         });
         string name = Path.GetFileName(path);
         string folder = Path.GetDirectoryName(path) ?? path;
-        Session.Notify(NotificationSeverity.Success, "Hoja de atajos guardada", $"«{name}» está en «{folder}». Ábrela en el navegador e imprímela.", open);
+        Session.Notify(NotificationSeverity.Success, text.Get("Shortcuts.Sheet.FullSaved"), text.Format("Shortcuts.Sheet.FullSavedBody", name, folder), open);
     }
 }

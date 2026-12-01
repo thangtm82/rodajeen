@@ -1,4 +1,5 @@
 using System.Text;
+using Rodaje.App.Localization;
 
 namespace Rodaje.App.Services.Shortcuts;
 
@@ -68,24 +69,35 @@ public static class CheatSheet
         return entries;
     }
 
+    internal static IReadOnlyList<CheatSheetEntry> SelectLocalized(ShortcutRegistry registry, UiText text) =>
+        [.. Select(registry).Select(entry => entry with
+        {
+            Label = ShortcutDisplay.Label(entry.ActionId, entry.Label, text),
+        })];
+
     /// <summary>Una página HTML sola (sin archivos aparte), clara en pantalla y lista para imprimir en una hoja.</summary>
-    public static string ToHtml(IReadOnlyList<CheatSheetEntry> entries, string title, string subtitle)
+    public static string ToHtml(IReadOnlyList<CheatSheetEntry> entries, string title, string subtitle) =>
+        ToHtml(entries, title, subtitle, "es");
+
+    internal static string ToHtml(IReadOnlyList<CheatSheetEntry> entries, string title, string subtitle, string language)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        return ToHtml(title, subtitle, [(null, entries)]);
+        return ToHtml(title, subtitle, [(null, entries)], language);
     }
 
     /// <summary>
     /// La misma página con una sección por grupo: un <c>&lt;h2&gt;</c> con el nombre (si lo tiene) y su lista. La hoja
     /// completa de Ayuda (<see cref="ShortcutGuide.ToHtml"/>) la usa con un grupo por sección.
     /// </summary>
-    public static string ToHtml(string title, string subtitle, IEnumerable<(string? Heading, IReadOnlyList<CheatSheetEntry> Entries)> sections)
+    public static string ToHtml(string title, string subtitle, IEnumerable<(string? Heading, IReadOnlyList<CheatSheetEntry> Entries)> sections) =>
+        ToHtml(title, subtitle, sections, "es");
+
+    internal static string ToHtml(string title, string subtitle, IEnumerable<(string? Heading, IReadOnlyList<CheatSheetEntry> Entries)> sections, string language)
     {
         ArgumentNullException.ThrowIfNull(sections);
         var html = new StringBuilder();
+        html.Append("<!doctype html>\n<html lang=\"").Append(Encode(language)).Append("\">\n");
         html.Append("""
-            <!doctype html>
-            <html lang="es">
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">

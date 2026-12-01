@@ -696,8 +696,10 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             return;
         }
 
-        IReadOnlyList<CheatSheetEntry> entries = CheatSheet.Select(Registry);
-        Sheet.Show(entries, "Atajos esenciales de Rodaje", $"Estilo {ShortcutPresetNames.Display(Registry.Preset)} · los {entries.Count} más útiles");
+        UiText text = UiText.Current;
+        IReadOnlyList<CheatSheetEntry> entries = CheatSheet.SelectLocalized(Registry, text);
+        Sheet.Show(entries, text.Get("Shortcuts.Sheet.QuickTitle"),
+            text.Format("Shortcuts.Sheet.QuickSubtitle", ShortcutDisplay.Preset(Registry.Preset, text), entries.Count), text);
     }
 
     private void SyncPreset()
@@ -804,9 +806,9 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
         try
         {
-            string? path = FileDialogs.Save(Owner(), SheetFiles.DialogTitle(format), SheetFiles.QuickSheetName(format),
+            string? path = FileDialogs.Save(Owner(), UiText.Current.Get(format == SheetFormat.Png ? "Shortcuts.Sheet.SavePngTitle" : "Shortcuts.Sheet.SaveHtmlTitle"), SheetFiles.QuickSheetName(format),
                 SheetFiles.Extension(format).TrimStart('.'),
-                FileDialogFolderPolicy.SaveFolder(_services.Settings.Current, SaveDialogKind.Shortcuts), SheetFiles.Filter(format));
+                FileDialogFolderPolicy.SaveFolder(_services.Settings.Current, SaveDialogKind.Shortcuts), (UiText.Current.Get(format == SheetFormat.Png ? "Shortcuts.Sheet.FilterPng" : "Shortcuts.Sheet.FilterHtml"), SheetFiles.Filter(format).Spec));
             FileDialogFolderPolicy.RememberSave(_services.Settings.Current, SaveDialogKind.Shortcuts, path);
             _services.Settings.SaveIfChanged();
             return path;
@@ -822,11 +824,11 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     {
         if (saved.Path is { } path)
         {
-            ShowNotice($"Hoja guardada en «{System.IO.Path.GetDirectoryName(path)}»: {System.IO.Path.GetFileName(path)}", new NotificationAction("Abrir", () => Open(path)));
+            ShowNotice(UiText.Current.Format("Shortcuts.Sheet.QuickSaved", System.IO.Path.GetDirectoryName(path) ?? path, System.IO.Path.GetFileName(path)), new NotificationAction(UiText.Current.Get("Shortcuts.Sheet.Open"), () => Open(path)));
         }
         else
         {
-            ShowNotice(saved.Error ?? "No se pudo guardar la hoja.", severity: NotificationSeverity.Warning);
+            ShowNotice(saved.Error ?? UiText.Current.Get("Shortcuts.Sheet.SaveFailed"), severity: NotificationSeverity.Warning);
         }
     }
 

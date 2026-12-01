@@ -13,6 +13,13 @@ internal static class ShortcutDisplay
     internal static string Label(string actionId, string fallback, UiText text) =>
         text.GetOr($"Shortcuts.Action.{actionId}.Label", fallback);
 
+    internal static string Preset(ShortcutPreset preset, UiText text) => preset switch
+    {
+        ShortcutPreset.Agile => text.Get("Shortcuts.Controls.Agile"),
+        ShortcutPreset.Classic => text.Get("Shortcuts.Controls.Classic"),
+        _ => ShortcutPresetNames.Display(preset),
+    };
+
     internal static string Group(string group, UiText text) => group switch
     {
         ShortcutGroups.Playback => text.Get("Shortcuts.Group.Playback"),
