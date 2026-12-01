@@ -55,6 +55,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     public ShortcutsView()
     {
         InitializeComponent();
+        ApplyLocalizedControls(UiText.Current);
     }
 
     private static IKeyboardLayout? Layout => KeyNames.DisplayLayout;
@@ -498,7 +499,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
             Grid.SetColumn(keys, 1);
             cell.Children.Add(keys);
-            AutomationProperties.SetName(cell, $"{entry.Label}: {string.Join(" o ", entry.Keys)}");
+            AutomationProperties.SetName(cell, $"{ShortcutDisplay.Label(entry.ActionId, entry.Label, UiText.Current)}: {string.Join(UiText.Current.Get("Shortcuts.Controls.Or"), entry.Keys)}");
             Grid.SetRow(cell, i % rows);
             Grid.SetColumn(cell, i / rows);
             EssentialList.Children.Add(cell);
@@ -605,16 +606,16 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             }
 
             section.VisibleRows = visible;
-            section.Count.Text = visible == section.Rows.Count ? $"{visible}" : $"{visible} de {section.Rows.Count}";
+            section.Count.Text = visible == section.Rows.Count ? $"{visible}" : UiText.Current.Format("Shortcuts.Controls.CountWithin", visible, section.Rows.Count);
             shown += visible;
         }
 
         bool filtering = SearchBox.Text.Trim().Length > 0 || _keyFilter is not null;
-        CountText.Text = filtering ? $"{shown} de {_rows.Count} acciones" : $"{_rows.Count} acciones";
+        CountText.Text = filtering ? UiText.Current.Format("Shortcuts.Controls.CountFiltered", shown, _rows.Count) : UiText.Current.Format(_rows.Count == 1 ? "Shortcuts.Controls.CountOne" : "Shortcuts.Controls.CountAll", _rows.Count);
         EmptyText.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = _keyFilter is { } key && SearchBox.Text.Trim().Length == 0
-            ? $"La tecla «{KeyNames.KeyName(key)}» no lanza ninguna acción en este estilo."
-            : $"Ninguna acción coincide con «{SearchBox.Text.Trim()}». Prueba con otra palabra o con una tecla, como «Ctrl+Z».";
+            ? UiText.Current.Format("Shortcuts.Controls.NoKeyMatches", KeyNames.KeyName(key))
+            : UiText.Current.Format("Shortcuts.Controls.NoSearchMatches", SearchBox.Text.Trim());
         LayoutColumns(force: false);
     }
 
@@ -749,9 +750,9 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     {
         _keyFilter = virtualKey;
         string name = KeyNames.KeyName(virtualKey);
-        KeyFilterText.Text = $"Tecla «{name}»";
-        AutomationProperties.SetName(KeyFilterChip, $"Quitar el filtro por la tecla {name}");
-        ToolTipService.SetToolTip(KeyFilterChip, "Ver todas las acciones otra vez");
+        KeyFilterText.Text = UiText.Current.Format("Shortcuts.Controls.KeyFilter", name);
+        AutomationProperties.SetName(KeyFilterChip, UiText.Current.Format("Shortcuts.Controls.ClearFilter", name));
+        ToolTipService.SetToolTip(KeyFilterChip, UiText.Current.Get("Shortcuts.Controls.ClearFilterTip"));
         KeyFilterChip.Visibility = Visibility.Visible;
         Keyboard.Select(virtualKey);
         ApplyFilter();

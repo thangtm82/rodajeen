@@ -62,6 +62,16 @@ public class LocalizationProbeTests
         }
     }
 
+    [Theory]
+    [InlineData("en", "2 of 63 actions", "No actions match “xyz”.")]
+    [InlineData("es", "2 de 63 acciones", "Ninguna acción coincide con «xyz».")]
+    public void ShortcutSearchFeedbackUsesTheDisplayLanguage(string tag, string count, string noMatches)
+    {
+        var text = new UiText(tag);
+        Assert.Equal(count, text.Format("Shortcuts.Controls.CountFiltered", 2, 63));
+        Assert.StartsWith(noMatches, text.Format("Shortcuts.Controls.NoSearchMatches", "xyz"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PseudoLocalePreservesPlaceholdersAndExtendsLabels()
     {
