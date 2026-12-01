@@ -148,7 +148,7 @@ Titulo 'Rodaje'
 $hayCambios = $Publicar -or -not (Test-Path -LiteralPath $Exe) -or -not (Test-Path -LiteralPath $Lanzador)
 if (-not $hayCambios) {
     $fechaExe = (Get-Item -LiteralPath $Exe).LastWriteTimeUtc
-    $hayCambios = [bool](Get-ChildItem -LiteralPath (Join-Path $Raiz 'src') -Recurse -File -Include *.cs, *.csproj, *.xaml, *.hlsl, *.manifest |
+    $hayCambios = [bool](Get-ChildItem -LiteralPath (Join-Path $Raiz 'src') -Recurse -File -Include *.cs, *.csproj, *.xaml, *.hlsl, *.manifest, i18n-probe.json |
         Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' -and $_.LastWriteTimeUtc -gt $fechaExe } | Select-Object -First 1)
     # La versión vive en Directory.Build.props: subirla también obliga a recompilar.
     $hayCambios = $hayCambios -or [bool](Get-ChildItem -LiteralPath $Raiz -File -Filter 'Directory.Build.*' | Where-Object { $_.LastWriteTimeUtc -gt $fechaExe })
@@ -208,6 +208,7 @@ if ($Autoprueba) {
     $p.Refresh()
     Confirmar-Autoprueba -Codigo $p.ExitCode -ErrorTxt $errorTxt -Fallos $fallos
     $p.Dispose()
+    & (Join-Path $PSScriptRoot 'i18n-probe.ps1') -Exe $Exe -OutputDirectory $env:RODAJE_DATOS
     # La versión de los informes de fallo: si sale «?», la app lo deja en rodaje-error.txt y falla arriba.
     Bien ("El exe de Native AOT arrancó, abrió todas las pestañas del inspector, reprodujo y cerró en {0:0.0} s (con la versión en los informes de fallo)." -f $reloj.Elapsed.TotalSeconds)
     exit 0

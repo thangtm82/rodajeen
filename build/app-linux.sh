@@ -62,6 +62,9 @@ if [ "$estado" -eq 0 ]; then
   done
   echo "interfaz usable en caliente (ms): $(grep -h 'interfaz_usable_ms' "$salida"/arranque-*.txt | sed 's/.*: //' | sort -n | tr '\n' ' ')"
 fi
+if [ "$estado" -eq 0 ]; then
+  pwsh -NoProfile -File "$raiz/build/i18n-probe.ps1" -Exe "$salida/app/rodaje" -OutputDirectory "$salida" || estado=1
+fi
 grep -E 'autoprueba:|ventana_lista|interfaz_usable|primer_cuadro|cadena' "$salida/autoprueba.txt" "$salida/registro.txt" 2>/dev/null | head -n 40
 if [ "$estado" -ne 0 ]; then
   tail -n 60 "$salida/app.log"

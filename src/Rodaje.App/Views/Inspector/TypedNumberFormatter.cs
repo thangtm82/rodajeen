@@ -1,3 +1,5 @@
+using System.Globalization;
+using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Windows.Globalization.NumberFormatting;
 
@@ -7,13 +9,13 @@ namespace Rodaje.App.Views.Inspector;
 /// Formato de los <c>NumberBox</c>: coma decimal como el resto de la app y lectura de «29,97» y «29.97» en cualquier idioma
 /// de Windows (<see cref="TypedNumber.Parse"/>).
 /// </summary>
-internal sealed partial class TypedNumberFormatter(int decimals) : INumberFormatter2, INumberParser
+internal sealed partial class TypedNumberFormatter(int decimals, NumberFormatInfo? format = null) : INumberFormatter2, INumberParser
 {
-    public string FormatDouble(double value) => TypedNumber.Format(value, decimals);
+    public string FormatDouble(double value) => TypedNumber.Format(value, decimals, format ?? SpanishNumbers.Format);
 
-    public string FormatInt(long value) => TypedNumber.Format(value, decimals);
+    public string FormatInt(long value) => TypedNumber.Format(value, decimals, format ?? SpanishNumbers.Format);
 
-    public string FormatUInt(ulong value) => TypedNumber.Format(value, decimals);
+    public string FormatUInt(ulong value) => TypedNumber.Format(value, decimals, format ?? SpanishNumbers.Format);
 
     public double? ParseDouble(string text) => TypedNumber.Parse(text);
 

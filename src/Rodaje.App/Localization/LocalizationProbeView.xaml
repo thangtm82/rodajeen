@@ -1,0 +1,12 @@
+<UserControl
+    x:Class="Rodaje.App.Localization.LocalizationProbeView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{StaticResource BackgroundBrush}" Padding="16">
+        <StackPanel Spacing="8">
+            <TextBlock x:Name="ProbeLabel" Text="{x:Bind ProbeLabelText}" />
+            <TextBlock x:Name="ProbeMessage" />
+            <NumberBox x:Name="ProbeNumber" AutomationProperties.Name="{x:Bind ProbeNumberName}" />
+        </StackPanel>
+    </Border>
+</UserControl>
