@@ -33,7 +33,7 @@ public static class BindingSlots
                 action?.Group,
                 owner != factory,
                 locked,
-                ReservedKeys.Warning(chord)));
+                ReservedKeys.Warning(chord, text)));
         }
 
         return slots;

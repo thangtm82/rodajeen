@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Rodaje.App.Localization;
 
 namespace Rodaje.App.Services.Shortcuts;
 
@@ -30,7 +31,9 @@ public sealed class ShortcutStore
     /// Lee los cambios guardados en el registro. Devuelve <c>null</c> si todo fue bien (o no había archivo); si el
     /// archivo estaba dañado, lo aparta y devuelve el aviso en español.
     /// </summary>
-    public string? Load(ShortcutRegistry registry)
+    public string? Load(ShortcutRegistry registry) => Load(registry, ShortcutDisplay.LegacySpanish);
+
+    internal string? Load(ShortcutRegistry registry, UiText uiText)
     {
         ArgumentNullException.ThrowIfNull(registry);
         if (!File.Exists(Path))
@@ -48,14 +51,13 @@ public sealed class ShortcutStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Sin permiso de lectura (UnauthorizedAccessException) la ventana principal no llegaba a abrirse.
-            return $"No se pudieron leer los atajos personalizados ({ex.Message}); se usan los de fábrica.";
+            return uiText.Format("Shortcuts.Profile.LoadError", ex.Message);
         }
 
         if (file is null)
         {
             string? aside = AppDataPaths.SetAside(Path, ".dañado");
-            return "El archivo de atajos personalizados estaba dañado; se usan los de fábrica"
-                + (aside is null ? "." : $" y el archivo quedó en {aside}.");
+            return aside is null ? uiText.Get("Shortcuts.Profile.LoadInvalid") : uiText.Format("Shortcuts.Profile.LoadQuarantined", aside);
         }
 
         Apply(registry, file, replaceAll: false);
@@ -88,7 +90,9 @@ public sealed class ShortcutStore
     /// Reemplaza los cambios de todos los estilos por los de un mapa exportado. Devuelve <c>null</c> si se importó o el
     /// motivo en español si no; en ese caso no cambia nada.
     /// </summary>
-    public static string? Import(ShortcutRegistry registry, string path)
+    public static string? Import(ShortcutRegistry registry, string path) => Import(registry, path, ShortcutDisplay.LegacySpanish);
+
+    internal static string? Import(ShortcutRegistry registry, string path, UiText uiText)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ShortcutFile? file;
@@ -98,12 +102,12 @@ public sealed class ShortcutStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"No se pudo leer {System.IO.Path.GetFileName(path)}: {ex.Message}";
+            return uiText.Format("Shortcuts.Profile.ReadError", System.IO.Path.GetFileName(path), ex.Message);
         }
 
         if (file is null)
         {
-            return $"{System.IO.Path.GetFileName(path)} no es un mapa de atajos de Rodaje.";
+            return uiText.Format("Shortcuts.Profile.Invalid", System.IO.Path.GetFileName(path));
         }
 
         Apply(registry, file, replaceAll: true);

@@ -118,7 +118,7 @@ internal sealed partial class MainWindow : Window, IShellHost
         registry.RegisterRange(EditorShortcuts.Catalog);
         registry.Preset = settings.Current.ShortcutPreset;
         _shortcutStore = new ShortcutStore(ShortcutStore.DefaultPath);
-        string? shortcutsWarning = _shortcutStore.Load(registry);
+        string? shortcutsWarning = _shortcutStore.Load(registry, Localization.UiText.Current);
         _router = new ShortcutRouter(registry);
         Program.Metrics.Milestone("atajos");
 
@@ -385,12 +385,14 @@ internal sealed partial class MainWindow : Window, IShellHost
         Closed += OnClosed;
 
         settings.SaveFailed += warning => _dispatcher.RunLater(() => session.Notify(NotificationSeverity.Warning, "Ajustes", warning));
-        foreach (string? warning in new[] { settingsWarning, shortcutsWarning })
+        if (settingsWarning is not null)
         {
-            if (warning is not null)
-            {
-                session.Notify(NotificationSeverity.Warning, "Ajustes", warning);
-            }
+            session.Notify(NotificationSeverity.Warning, "Ajustes", settingsWarning);
+        }
+
+        if (shortcutsWarning is not null)
+        {
+            session.Notify(NotificationSeverity.Warning, Localization.UiText.Current.Get("Shortcuts.Notice.Title"), shortcutsWarning);
         }
 
         if (options.Files.Count > 0 || options.SelfTest || options.ChaosSeed is not null)
@@ -620,7 +622,7 @@ internal sealed partial class MainWindow : Window, IShellHost
             }
 
             view = _shortcutsView;
-            ModalTitle.Text = "Atajos de teclado y ratón";
+            ModalTitle.Text = Localization.UiText.Current.Get("Shortcuts.Notice.PageTitle");
         }
         else if (page == ShellPage.Export)
         {
@@ -976,13 +978,10 @@ internal sealed partial class MainWindow : Window, IShellHost
         {
             _shortcutStore.Save(_router.Registry);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Session.Notify(NotificationSeverity.Warning, "Atajos", "No se pudieron guardar los atajos: " + ex.Message);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            Session.Notify(NotificationSeverity.Warning, "Atajos", "No se pudieron guardar los atajos: " + ex.Message);
+            var text = Localization.UiText.Current;
+            Session.Notify(NotificationSeverity.Warning, text.Get("Shortcuts.Notice.Title"), text.Format("Shortcuts.Profile.SaveError", ex.Message));
         }
     }
 
