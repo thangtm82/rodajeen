@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>
@@ -12,9 +14,16 @@ public sealed class ShortcutSearch
     private readonly KeyChord? _chord;
     private bool _keysOnly;
     private readonly IKeyboardLayout? _layout;
+    private readonly UiText? _displayText;
 
     public ShortcutSearch(string? query, IKeyboardLayout? layout)
+        : this(query, layout, null)
     {
+    }
+
+    private ShortcutSearch(string? query, IKeyboardLayout? layout, UiText? displayText)
+    {
+        _displayText = displayText;
         _layout = layout;
         string text = (query ?? "").Trim();
         _words = KeyNames.Fold(text).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -50,15 +59,21 @@ public sealed class ShortcutSearch
         }
 
         string keyText = string.Join(' ', keys.Select(k => KeyNames.Format(k, _layout)));
-        string haystack = KeyNames.Fold($"{action.Label} {action.Description} {action.Group} {keyText}");
+        (string label, string description, string group) = _displayText is { } text
+            ? ShortcutDisplay.Describe(action, text)
+            : (action.Label, action.Description, action.Group);
+        string haystack = KeyNames.Fold($"{label} {description} {group} {keyText}");
         return _words.All(w => haystack.Contains(w, StringComparison.Ordinal));
     }
 
     /// <summary>Las acciones del registro que coinciden, en su orden.</summary>
-    public static IReadOnlyList<ShortcutAction> Filter(ShortcutRegistry registry, string? query, IKeyboardLayout? layout)
+    public static IReadOnlyList<ShortcutAction> Filter(ShortcutRegistry registry, string? query, IKeyboardLayout? layout) =>
+        Filter(registry, query, layout, null);
+
+    internal static IReadOnlyList<ShortcutAction> Filter(ShortcutRegistry registry, string? query, IKeyboardLayout? layout, UiText? displayText)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        var search = new ShortcutSearch(query, layout);
+        var search = new ShortcutSearch(query, layout, displayText);
         List<ShortcutAction> found = [.. registry.Actions.Where(a => search.Matches(a, registry.GetKeys(a.Id)))];
         if (found.Count == 0 && search._keysOnly)
         {

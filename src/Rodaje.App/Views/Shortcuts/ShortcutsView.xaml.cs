@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Shapes;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Services.Settings;
 using Rodaje.App.Shell;
@@ -474,7 +475,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             cell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             cell.Children.Add(new TextBlock
             {
-                Text = entry.Label,
+                Text = ShortcutDisplay.Label(entry.ActionId, entry.Label, UiText.Current),
                 Style = (Style)Application.Current.Resources["BodyTextStyle"],
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.None,
@@ -546,7 +547,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     private GroupSection AddGroup(string name)
     {
         var dot = new Rectangle { Width = 10, Height = 10, RadiusX = 2, RadiusY = 2, Fill = GroupBrushes.For(name), VerticalAlignment = VerticalAlignment.Center };
-        var title = new TextBlock { Text = name, Style = (Style)Application.Current.Resources["PanelTitleTextStyle"] };
+        var title = new TextBlock { Text = ShortcutDisplay.Group(name, UiText.Current), Style = (Style)Application.Current.Resources["PanelTitleTextStyle"] };
         var count = new TextBlock { Style = (Style)Application.Current.Resources["CaptionTextStyle"] };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 4) };
         header.Children.Add(dot);
@@ -574,7 +575,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
                 foreach (string other in conflict.ActionIds)
                 {
-                    string label = Registry.Find(other)?.Label ?? other;
+                    string label = ShortcutDisplay.Label(other, Registry.Find(other)?.Label ?? other, UiText.Current);
                     if (other != id && !others.Contains(label))
                     {
                         others.Add(label);
@@ -591,7 +592,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
     private void ApplyFilter()
     {
-        var matches = new HashSet<string>(ShortcutSearch.Filter(Registry, SearchBox.Text, Layout).Select(a => a.Id), StringComparer.Ordinal);
+        var matches = new HashSet<string>(ShortcutSearch.Filter(Registry, SearchBox.Text, Layout, UiText.Current).Select(a => a.Id), StringComparer.Ordinal);
         int shown = 0;
         foreach (GroupSection section in _groups)
         {
