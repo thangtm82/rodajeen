@@ -42,16 +42,17 @@ public class CheatSheetTests
     }
 
     [Theory]
-    [InlineData("en", "Play or pause", "Playback", "Rodaje shortcuts")]
-    [InlineData("es", "Reproducir o pausar", "Reproducción", "Atajos de Rodaje")]
-    public void ExportUsesDisplayCatalogWithoutChangingKeys(string language, string action, string group, string title)
+    [InlineData("en", "Play or pause", "Playback", "Rodaje shortcuts", "Space")]
+    [InlineData("es", "Reproducir o pausar", "Reproducción", "Atajos de Rodaje", "Espacio")]
+    public void ExportUsesLocalizedActionsAndKeyNames(string language, string action, string group, string title, string keyName)
     {
         var text = new UiText(language);
         ShortcutRegistry registry = Catalog(ShortcutPreset.Classic);
         IReadOnlyList<CheatSheetEntry> localized = CheatSheet.SelectLocalized(registry, text);
         IReadOnlyList<CheatSheetEntry> original = CheatSheet.Select(registry);
         Assert.Equal(original.Select(e => e.ActionId), localized.Select(e => e.ActionId));
-        Assert.Equal(original[0].Keys, localized[0].Keys);
+        Assert.Equal([keyName], localized[0].Keys);
+        Assert.Equal("Space", registry.GetKeys(ActionIds.TogglePlay)[0].ToInvariantString());
         Assert.Equal(action, localized[0].Label);
 
         string quick = CheatSheet.ToHtml(localized, title, "<draft>", language);
@@ -60,6 +61,7 @@ public class CheatSheetTests
         {
             Assert.Contains($"<html lang=\"{language}\">", html, StringComparison.Ordinal);
             Assert.Contains(action, html, StringComparison.Ordinal);
+            Assert.Contains($"<kbd>{keyName}</kbd>", html, StringComparison.Ordinal);
             Assert.Contains("&lt;draft&gt;", html, StringComparison.Ordinal);
         });
         Assert.Contains($"<h2>{group}</h2>", full, StringComparison.Ordinal);

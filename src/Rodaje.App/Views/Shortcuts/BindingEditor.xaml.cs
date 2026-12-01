@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Theme;
@@ -92,13 +93,13 @@ internal sealed partial class BindingEditor : UserControl
         IReadOnlyList<BindingSlot> slots;
         if (_key is { } vk)
         {
-            string name = KeyNames.KeyName(vk);
+            string name = KeyNames.DisplayKey(vk);
             TitleText.Text = $"Tecla «{name}»";
             SubtitleText.Text = $"En todo el editor, estilo {ShortcutPresetNames.Display(registry.Preset)}. Elige otra acción para una combinación, graba otra combinación para su acción o quítala.";
             ResetPartButton.Content = "Restablecer tecla";
             ToolTipService.SetToolTip(ResetPartButton, $"«{name}» vuelve a sus acciones de fábrica con todos los modificadores");
             ResetContextButton.Visibility = Visibility.Collapsed;
-            slots = BindingSlots.ForKey(registry, vk);
+            slots = BindingSlots.ForKey(registry, vk, KeyNames.Display);
         }
         else if (_mouse is { } input)
         {
@@ -352,7 +353,7 @@ internal sealed partial class BindingEditor : UserControl
         if (_key is { } vk)
         {
             _keyCapture = true;
-            CaptureText.Text = $"En lugar de «{slot.Text}», pulsa la combinación nueva para «{label}»… Esc cancela";
+            CaptureText.Text = UiText.Current.Format("Shortcuts.Capture.ReplaceAction", slot.Text, label);
             _host.BeginKeyCapture(this, actionId, new KeyChord(vk, slot.Modifiers));
         }
         else if (_mouse is { } input)

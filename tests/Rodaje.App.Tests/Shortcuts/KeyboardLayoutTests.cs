@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 
 namespace Rodaje.App.Tests.Shortcuts;
@@ -33,6 +34,42 @@ public class KeyboardLayoutTests
     public void Format_ConDistribucionEspañola_DaLoImpresoEnLaTecla(string catalogText, string shown)
     {
         Assert.Equal(shown, KeyNames.Format(K(catalogText), Es));
+    }
+
+    [Theory]
+    [InlineData("Ctrl+Mayús+`", "Ctrl+Shift+Ñ", "Ctrl+Mayús+Ñ", "Ctrl+Shift+OemTilde")]
+    [InlineData("Alt+[", "Alt+'", "Alt+'", "Alt+OemOpenBracket")]
+    [InlineData("/", "Ç", "Ç", "OemSlash")]
+    [InlineData("Espacio", "Space", "Espacio", "Space")]
+    [InlineData("Supr", "Delete", "Supr", "Delete")]
+    [InlineData("RePág", "Page Up", "RePág", "PageUp")]
+    public void DisplayFollowsUiLanguageAndPreservesPhysicalLayoutAndFileToken(
+        string input, string english, string spanish, string invariant)
+    {
+        KeyChord chord = K(input);
+        Assert.Equal(english, KeyNames.Display(chord, new UiText("en"), Es));
+        Assert.Equal(spanish, KeyNames.Display(chord, new UiText("es"), Es));
+        Assert.Equal(invariant, chord.ToInvariantString());
+        Assert.True(KeyNames.TryParse(english, Es, out KeyChord parsed));
+        Assert.Equal(chord, parsed);
+        Assert.True(KeyNames.TryParse(spanish, Es, out parsed));
+        Assert.Equal(chord, parsed);
+    }
+
+    [Fact]
+    public void EnglishBoardAndKeySearchKeepSpanishPhysicalLayout()
+    {
+        var text = new UiText("en");
+        ShortcutRegistry registry = Catalog(ShortcutPreset.Classic);
+        IReadOnlyList<KeyCapState> keys = KeyboardGeometry.MapLocalized(registry, Es, text);
+        Assert.Equal("Ñ", ByScan(keys, 0x27).Label);
+        Assert.Equal("Ç", ByScan(keys, 0x2B).Label);
+        Assert.Equal("Space", ByScan(keys, 0x39).Label);
+        Assert.Equal("Shift", ByScan(keys, 0x2A).Label);
+        Assert.Equal("Caps Lock", ByScan(keys, 0x3A).Label);
+        Assert.Equal(ActionIds.TrimStart, ByScan(keys, 0x0C).For(KeyModifiers.Alt)?.Action.Id);
+        Assert.Contains(ShortcutSearch.Filter(registry, "Alt+'", Es, text), a => a.Id == ActionIds.TrimStart);
+        Assert.Contains(ShortcutSearch.Filter(registry, "play space", Es, text), a => a.Id == ActionIds.TogglePlay);
     }
 
     [Fact]

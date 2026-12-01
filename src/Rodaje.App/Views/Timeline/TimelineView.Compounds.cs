@@ -35,7 +35,7 @@ internal sealed partial class TimelineView
         {
             Text = "Crear clip compuesto",
             IsEnabled = session.CanCreateCompound,
-            KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.CreateCompound),
+            KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.CreateCompound, KeyNames.Display),
         };
         create.Click += (_, _) => session.CreateCompoundFromSelection();
         menu.Items.Add(create);
@@ -44,7 +44,7 @@ internal sealed partial class TimelineView
             var open = new MenuFlyoutItem { Text = "Abrir clip compuesto" };
             open.Click += (_, _) => session.EnterCompound(compound);
             menu.Items.Add(open);
-            var decompose = new MenuFlyoutItem { Text = "Descomponer clip compuesto", KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.DecomposeCompound) };
+            var decompose = new MenuFlyoutItem { Text = "Descomponer clip compuesto", KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.DecomposeCompound, KeyNames.Display) };
             decompose.Click += (_, _) => session.DecomposeCompound(compound);
             menu.Items.Add(decompose);
         }

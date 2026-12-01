@@ -120,7 +120,7 @@ public sealed class ShortcutCustomizer
     /// </summary>
     public ShortcutChange ResetKey(int virtualKey)
     {
-        string name = KeyNames.KeyName(virtualKey);
+        string name = _keyText(new KeyChord(virtualKey, KeyModifiers.None));
         var changes = new List<(string Id, List<KeyChord> Keys)>();
         foreach (ShortcutAction action in _registry.Actions)
         {

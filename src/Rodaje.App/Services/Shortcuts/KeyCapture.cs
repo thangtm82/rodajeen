@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>
@@ -8,10 +10,21 @@ public sealed class KeyCapture
 {
     public const string Prompt = "Pulsa la nueva combinación… Esc cancela";
 
+    private readonly UiText? _text;
     private bool _rejected;
 
     /// <summary>Lo que se muestra en este momento.</summary>
-    public string Message { get; private set; } = Prompt;
+    public string Message { get; private set; }
+
+    public KeyCapture() : this(null)
+    {
+    }
+
+    internal KeyCapture(UiText? text)
+    {
+        _text = text;
+        Message = text?.Get("Shortcuts.Capture.Prompt") ?? Prompt;
+    }
 
     public CaptureResult KeyDown(int key, KeyModifiers modifiers)
     {
@@ -19,7 +32,8 @@ public sealed class KeyCapture
         if (modifiers.HasFlag(KeyModifiers.Windows))
         {
             // La tecla Windows sola ya abre Inicio: se avisa en cuanto baja, sin esperar a la otra tecla.
-            return Show(CaptureStatus.Rejected, new KeyChord(key, modifiers), $"{ReservedKeys.Reason(new KeyChord(key, modifiers))} Prueba otra combinación; Esc cancela.");
+            var windowsChord = new KeyChord(key, modifiers);
+            return Show(CaptureStatus.Rejected, windowsChord, Retry(ReservedKeys.Reason(windowsChord, _text)!));
         }
 
         if (KeyChord.IsModifierKey(key))
@@ -33,9 +47,9 @@ public sealed class KeyCapture
         }
 
         var chord = new KeyChord(key, modifiers);
-        if (ReservedKeys.Reason(chord) is { } reason)
+        if (ReservedKeys.Reason(chord, _text) is { } reason)
         {
-            return Show(CaptureStatus.Rejected, chord, $"{reason} Prueba otra combinación; Esc cancela.");
+            return Show(CaptureStatus.Rejected, chord, Retry(reason));
         }
 
         return Show(CaptureStatus.Accepted, chord, "");
@@ -65,8 +79,13 @@ public sealed class KeyCapture
         _ => KeyModifiers.None,
     };
 
-    private static string Holding(KeyModifiers modifiers) =>
-        modifiers == KeyModifiers.None ? Prompt : KeyNames.FormatModifiers(modifiers) + "… (Esc cancela)";
+    private string Holding(KeyModifiers modifiers) =>
+        modifiers == KeyModifiers.None ? _text?.Get("Shortcuts.Capture.Prompt") ?? Prompt
+        : _text?.Format("Shortcuts.Capture.Holding", KeyNames.FormatModifiers(modifiers, _text))
+            ?? KeyNames.FormatModifiers(modifiers) + "… (Esc cancela)";
+
+    private string Retry(string reason) =>
+        _text?.Format("Shortcuts.Capture.Retry", reason) ?? $"{reason} Prueba otra combinación; Esc cancela.";
 
     private CaptureResult Show(CaptureStatus status, KeyChord chord, string message)
     {

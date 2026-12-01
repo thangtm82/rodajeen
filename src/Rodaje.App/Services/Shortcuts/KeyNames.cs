@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Rodaje.App.Localization;
 
 namespace Rodaje.App.Services.Shortcuts;
 
@@ -20,8 +21,8 @@ public static class KeyNames
         new NamedKey(0x13, "Pausa", "Pause"),
         new NamedKey(0x1B, "Esc", "Escape"),
         new NamedKey(0x20, "Espacio", "Space"),
-        new NamedKey(0x21, "RePág", "PageUp", "RePag"),
-        new NamedKey(0x22, "AvPág", "PageDown", "AvPag"),
+        new NamedKey(0x21, "RePág", "PageUp", "RePag", "Page Up"),
+        new NamedKey(0x22, "AvPág", "PageDown", "AvPag", "Page Down"),
         new NamedKey(0x23, "Fin", "End"),
         new NamedKey(0x24, "Inicio", "Home"),
         new NamedKey(0x25, "←", "Left", "Izquierda", "Flecha izquierda"),
@@ -81,18 +82,31 @@ public static class KeyNames
     /// <summary>Nombre de la tecla sola, en español, con los signos de <paramref name="layout"/>.</summary>
     public static string KeyName(int key, IKeyboardLayout? layout) => Name(key, invariant: false, layout);
 
+    // Presentation follows the app language; OEM glyphs still follow the physical keyboard.
+    internal static string Display(KeyChord chord, UiText text, IKeyboardLayout? layout) =>
+        Compose(chord, invariant: false, layout, text);
+
+    internal static string Display(KeyChord chord) => Display(chord, UiText.Current, DisplayLayout);
+
+    internal static string DisplayKey(int key, UiText text, IKeyboardLayout? layout) =>
+        Name(key, invariant: false, layout, text);
+
+    internal static string DisplayKey(int key) => DisplayKey(key, UiText.Current, DisplayLayout);
+
     /// <summary>Teclas de signos: su carácter depende de la distribución del teclado.</summary>
     public static bool IsLayoutDependent(int key) => key is (>= 0xBA and <= 0xC0) or (>= 0xDB and <= 0xDF) or 0xE1 or 0xE2;
 
     /// <summary>Los modificadores solos, como se ven mientras se captura una tecla: «Ctrl+Mayús+».</summary>
-    public static string FormatModifiers(KeyModifiers modifiers)
+    public static string FormatModifiers(KeyModifiers modifiers) => FormatModifiers(modifiers, null);
+
+    internal static string FormatModifiers(KeyModifiers modifiers, UiText? uiText)
     {
         var text = new StringBuilder();
-        foreach ((KeyModifiers mod, string display, _, _) in ModifierNames)
+        foreach ((KeyModifiers mod, string display, string invariant, _) in ModifierNames)
         {
             if (modifiers.HasFlag(mod))
             {
-                text.Append(display).Append('+');
+                text.Append(uiText?.GetOr("Shortcuts.Key." + invariant, display) ?? display).Append('+');
             }
         }
 
@@ -205,21 +219,21 @@ public static class KeyNames
         return null;
     }
 
-    private static string Compose(KeyChord chord, bool invariant, IKeyboardLayout? layout)
+    private static string Compose(KeyChord chord, bool invariant, IKeyboardLayout? layout, UiText? uiText = null)
     {
         var text = new StringBuilder();
         foreach ((KeyModifiers mod, string display, string inv, _) in ModifierNames)
         {
             if (chord.Modifiers.HasFlag(mod))
             {
-                text.Append(invariant ? inv : display).Append('+');
+                text.Append(invariant ? inv : uiText?.GetOr("Shortcuts.Key." + inv, display) ?? display).Append('+');
             }
         }
 
-        return text.Append(Name(chord.Key, invariant, layout)).ToString();
+        return text.Append(Name(chord.Key, invariant, layout, uiText)).ToString();
     }
 
-    private static string Name(int key, bool invariant, IKeyboardLayout? layout)
+    private static string Name(int key, bool invariant, IKeyboardLayout? layout, UiText? uiText = null)
     {
         if (!invariant && layout is not null && IsLayoutDependent(key) && LayoutCharacter(key, layout) is { } printed)
         {
@@ -243,7 +257,7 @@ public static class KeyNames
 
         if (ByKey.TryGetValue(key, out NamedKey? name))
         {
-            return invariant ? name.Invariant : name.Display;
+            return invariant ? name.Invariant : uiText?.GetOr("Shortcuts.Key." + name.Invariant, name.Display) ?? name.Display;
         }
 
         return "VK" + key.ToString("X2", CultureInfo.InvariantCulture);

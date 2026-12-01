@@ -58,7 +58,7 @@ public sealed class ShortcutSearch
             return false;
         }
 
-        string keyText = string.Join(' ', keys.Select(k => KeyNames.Format(k, _layout)));
+        string keyText = string.Join(' ', keys.Select(k => _displayText is { } ui ? KeyNames.Display(k, ui, _layout) : KeyNames.Format(k, _layout)));
         (string label, string description, string group) = _displayText is { } text
             ? ShortcutDisplay.Describe(action, text)
             : (action.Label, action.Description, action.Group);

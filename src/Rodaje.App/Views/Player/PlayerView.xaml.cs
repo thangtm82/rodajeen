@@ -257,7 +257,7 @@ internal sealed partial class PlayerView : UserControl, IEditorView
 
     private void SetToolTip(FrameworkElement element, string label, string actionId)
     {
-        string keys = _shortcuts!.Registry.GetKeyText(actionId);
+        string keys = _shortcuts!.Registry.GetKeyText(actionId, KeyNames.Display);
         ToolTipService.SetToolTip(element, keys.Length == 0 ? label : $"{label} ({keys})");
     }
 

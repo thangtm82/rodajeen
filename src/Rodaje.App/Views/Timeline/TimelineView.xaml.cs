@@ -1063,7 +1063,7 @@ internal sealed partial class TimelineView : UserControl, IEditorView
     private static string Tip(ShortcutRegistry registry, string actionId)
     {
         string label = registry.Find(actionId)?.Label ?? actionId;
-        string key = registry.GetKeyText(actionId);
+        string key = registry.GetKeyText(actionId, KeyNames.Display);
         return key.Length == 0 ? label : $"{label} ({key})";
     }
 }

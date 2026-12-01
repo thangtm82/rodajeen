@@ -1,30 +1,34 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>Combinaciones que Windows o la navegación con teclado ya usan y que no se pueden asignar.</summary>
 public static class ReservedKeys
 {
     /// <summary>Por qué no se puede usar la combinación, en español sencillo, o <c>null</c> si se puede.</summary>
-    public static string? Reason(KeyChord chord)
+    public static string? Reason(KeyChord chord) => Reason(chord, null);
+
+    internal static string? Reason(KeyChord chord, UiText? uiText)
     {
         KeyModifiers mods = chord.Modifiers;
         if (mods.HasFlag(KeyModifiers.Windows) || chord.Key is 0x5B or 0x5C)
         {
-            return "Las combinaciones con la tecla Windows son del sistema.";
+            return uiText?.Get("Shortcuts.Capture.Reserved.SystemWindows") ?? "Las combinaciones con la tecla Windows son del sistema.";
         }
 
         return (chord.Key, mods) switch
         {
-            (0x73, KeyModifiers.Alt) => "Alt+F4 cierra la ventana.",
-            (0x09, KeyModifiers.Alt) or (0x09, KeyModifiers.Alt | KeyModifiers.Shift) => "Alt+Tab cambia de ventana.",
-            (0x09, KeyModifiers.None) or (0x09, KeyModifiers.Shift) => "Tab mueve el foco entre botones; se deja libre para poder usar Rodaje sin ratón.",
-            (0x1B, KeyModifiers.Control) or (0x1B, KeyModifiers.Alt) => "Windows usa esa combinación para el menú Inicio y para cambiar de ventana.",
-            (0x1B, KeyModifiers.Control | KeyModifiers.Shift) => "Ctrl+Mayús+Esc abre el Administrador de tareas.",
-            (0x2E, KeyModifiers.Control | KeyModifiers.Alt) => "Ctrl+Alt+Supr es de Windows.",
-            (0x20, KeyModifiers.Alt) => "Alt+Espacio abre el menú de la ventana.",
-            (0x79, KeyModifiers.Shift) or (0x5D, _) => "Abre el menú contextual del control con el foco.",
-            (0x2C, _) => "Impr Pant es de Windows (capturas de pantalla).",
-            (0x14 or 0x90 or 0x91, _) => "Las teclas de bloqueo cambian el estado del teclado.",
-            (0 or 0xE5 or 0xE7 or 0xFF, _) => "No se reconoce esa tecla.",
+            (0x73, KeyModifiers.Alt) => uiText?.Get("Shortcuts.Capture.Reserved.CloseWindow") ?? "Alt+F4 cierra la ventana.",
+            (0x09, KeyModifiers.Alt) or (0x09, KeyModifiers.Alt | KeyModifiers.Shift) => uiText?.Get("Shortcuts.Capture.Reserved.SwitchWindow") ?? "Alt+Tab cambia de ventana.",
+            (0x09, KeyModifiers.None) or (0x09, KeyModifiers.Shift) => uiText?.Get("Shortcuts.Capture.Reserved.TabFocus") ?? "Tab mueve el foco entre botones; se deja libre para poder usar Rodaje sin ratón.",
+            (0x1B, KeyModifiers.Control) or (0x1B, KeyModifiers.Alt) => uiText?.Get("Shortcuts.Capture.Reserved.SystemEscape") ?? "Windows usa esa combinación para el menú Inicio y para cambiar de ventana.",
+            (0x1B, KeyModifiers.Control | KeyModifiers.Shift) => uiText?.Get("Shortcuts.Capture.Reserved.TaskManager") ?? "Ctrl+Mayús+Esc abre el Administrador de tareas.",
+            (0x2E, KeyModifiers.Control | KeyModifiers.Alt) => uiText?.Get("Shortcuts.Capture.Reserved.SecurityScreen") ?? "Ctrl+Alt+Supr es de Windows.",
+            (0x20, KeyModifiers.Alt) => uiText?.Get("Shortcuts.Capture.Reserved.WindowMenu") ?? "Alt+Espacio abre el menú de la ventana.",
+            (0x79, KeyModifiers.Shift) or (0x5D, _) => uiText?.Get("Shortcuts.Capture.Reserved.ContextMenu") ?? "Abre el menú contextual del control con el foco.",
+            (0x2C, _) => uiText?.Get("Shortcuts.Capture.Reserved.PrintScreen") ?? "Impr Pant es de Windows (capturas de pantalla).",
+            (0x14 or 0x90 or 0x91, _) => uiText?.Get("Shortcuts.Capture.Reserved.LockKeys") ?? "Las teclas de bloqueo cambian el estado del teclado.",
+            (0 or 0xE5 or 0xE7 or 0xFF, _) => uiText?.Get("Shortcuts.Capture.Reserved.UnknownKey") ?? "No se reconoce esa tecla.",
             _ => null,
         };
     }

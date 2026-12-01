@@ -80,7 +80,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         _registry = services.ShortcutRegistry;
-        _customizer = new ShortcutCustomizer(_registry);
+        _customizer = new ShortcutCustomizer(_registry, KeyNames.Display);
         _registry.Changed += (_, _) => OnRegistryChanged();
         Keyboard.KeySelected += (_, vk) => OpenKey(vk);
         Keyboard.LayerChanged += (_, layer) => MouseDrawing.SetLayer(layer);
@@ -123,7 +123,9 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         _captureView = view;
         _captureAction = view.Row.ActionId;
         _captureReplacing = replacing;
-        string prompt = replacing is { } old ? $"En lugar de «{old}», pulsa la nueva combinación… Esc cancela" : KeyCapture.Prompt;
+        string prompt = replacing is { } old
+            ? UiText.Current.Format("Shortcuts.Capture.Replace", KeyNames.Display(old))
+            : UiText.Current.Get("Shortcuts.Capture.Prompt");
         view.Row.BeginCapture(prompt);
     }
 
@@ -166,7 +168,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         if (ReservedKeys.Reason(chord) is null && Customizer.OwnerOf(chord, actionId) is { } owner)
         {
             bool canSwap = toSlot ? Registry.GetKeys(actionId).Count > 0 : replacing is not null;
-            if (await AskConflictAsync(KeyNames.Format(chord), Customizer.LabelOf(owner), Customizer.LabelOf(actionId), canSwap) is not { } answer)
+            if (await AskConflictAsync(KeyNames.Display(chord), Customizer.LabelOf(owner), Customizer.LabelOf(actionId), canSwap) is not { } answer)
             {
                 return;
             }
@@ -228,7 +230,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
     private void StartCapture()
     {
-        _capture = new KeyCapture();
+        _capture = new KeyCapture(UiText.Current);
         _releaseTimer?.Stop();
         _suspension ??= _services?.Shortcuts.Suspend();
     }
@@ -437,9 +439,9 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             return;
         }
 
-        IReadOnlyList<CheatSheetEntry> entries = EssentialShortcuts.Select(Registry);
+        IReadOnlyList<CheatSheetEntry> entries = EssentialShortcuts.Select(Registry, KeyNames.Display);
         EssentialKeyboard.Show(
-            KeyboardGeometry.Map(Registry, Layout, include: EssentialShortcuts.Contains),
+            KeyboardGeometry.MapLocalized(Registry, Layout, UiText.Current, include: EssentialShortcuts.Contains),
             _groups.Select(g => g.Name).Where(g => entries.Any(e => e.Group == g)));
         EssentialMouse.Show(Registry);
         BuildEssentialList(entries);
@@ -512,7 +514,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         if (columns != _essentialColumns && _registry is not null)
         {
             _essentialColumns = columns;
-            BuildEssentialList(EssentialShortcuts.Select(Registry));
+            BuildEssentialList(EssentialShortcuts.Select(Registry, KeyNames.Display));
         }
     }
 
@@ -587,7 +589,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
         foreach ((string id, ShortcutRowView view) in _rows)
         {
-            view.Row.Update(Registry.GetKeys(id), Registry.IsCustomized(id), conflicts.GetValueOrDefault(id) ?? [], KeyNames.Format);
+            view.Row.Update(Registry.GetKeys(id), Registry.IsCustomized(id), conflicts.GetValueOrDefault(id) ?? [], KeyNames.Display);
         }
     }
 
@@ -614,7 +616,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         CountText.Text = filtering ? UiText.Current.Format("Shortcuts.Controls.CountFiltered", shown, _rows.Count) : UiText.Current.Format(_rows.Count == 1 ? "Shortcuts.Controls.CountOne" : "Shortcuts.Controls.CountAll", _rows.Count);
         EmptyText.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = _keyFilter is { } key && SearchBox.Text.Trim().Length == 0
-            ? UiText.Current.Format("Shortcuts.Controls.NoKeyMatches", KeyNames.KeyName(key))
+            ? UiText.Current.Format("Shortcuts.Controls.NoKeyMatches", KeyNames.DisplayKey(key))
             : UiText.Current.Format("Shortcuts.Controls.NoSearchMatches", SearchBox.Text.Trim());
         LayoutColumns(force: false);
     }
@@ -680,7 +682,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             return;
         }
 
-        Keyboard.Show(KeyboardGeometry.Map(Registry, Layout), _groups.Select(g => g.Name));
+        Keyboard.Show(KeyboardGeometry.MapLocalized(Registry, Layout, UiText.Current), _groups.Select(g => g.Name));
         Keyboard.Select(Editor.MousePart is null ? _keyFilter : null);
         MouseDrawing.Show(Registry);
         if (Editor.Visibility == Visibility.Visible && !Editor.IsCapturing)
@@ -751,7 +753,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     private void SetKeyFilter(int virtualKey)
     {
         _keyFilter = virtualKey;
-        string name = KeyNames.KeyName(virtualKey);
+        string name = KeyNames.DisplayKey(virtualKey);
         KeyFilterText.Text = UiText.Current.Format("Shortcuts.Controls.KeyFilter", name);
         AutomationProperties.SetName(KeyFilterChip, UiText.Current.Format("Shortcuts.Controls.ClearFilter", name));
         ToolTipService.SetToolTip(KeyFilterChip, UiText.Current.Get("Shortcuts.Controls.ClearFilterTip"));
