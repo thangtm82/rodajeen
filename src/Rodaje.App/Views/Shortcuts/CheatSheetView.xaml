@@ -15,9 +15,9 @@
             </StackPanel>
         </Border>
         <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Guardar como página (HTML)…" Click="OnSaveHtmlClick"
+            <Button x:Name="SaveHtmlButton" Content="Guardar como página (HTML)…" Click="OnSaveHtmlClick"
                     ToolTipService.ToolTip="Una página para abrir en el navegador e imprimir; se pregunta dónde guardarla" />
-            <Button Content="Guardar como imagen (PNG)…" Click="OnSavePngClick"
+            <Button x:Name="SavePngButton" Content="Guardar como imagen (PNG)…" Click="OnSavePngClick"
                     ToolTipService.ToolTip="Una imagen de la tarjeta, para fondo de pantalla o para compartir; se pregunta dónde guardarla" />
         </StackPanel>
     </StackPanel>

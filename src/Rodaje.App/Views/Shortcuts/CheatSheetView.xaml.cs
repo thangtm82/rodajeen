@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Theme;
@@ -23,10 +24,15 @@ internal sealed partial class CheatSheetView : UserControl
     private const double PngScale = 2;
 
     private IReadOnlyList<CheatSheetEntry> _entries = [];
+    private UiText _text = UiText.Current;
 
     public CheatSheetView()
     {
         InitializeComponent();
+        SaveHtmlButton.Content = _text.Get("Shortcuts.Sheet.SaveHtml");
+        SavePngButton.Content = _text.Get("Shortcuts.Sheet.SavePng");
+        ToolTipService.SetToolTip(SaveHtmlButton, _text.Get("Shortcuts.Sheet.SaveHtmlTip"));
+        ToolTipService.SetToolTip(SavePngButton, _text.Get("Shortcuts.Sheet.SavePngTip"));
     }
 
     public event EventHandler<CheatSheetSaved>? Saved;
@@ -37,10 +43,11 @@ internal sealed partial class CheatSheetView : UserControl
     /// </summary>
     public Func<SheetFormat, string?>? PickPath { get; set; }
 
-    public void Show(IReadOnlyList<CheatSheetEntry> entries, string title, string subtitle)
+    public void Show(IReadOnlyList<CheatSheetEntry> entries, string title, string subtitle, UiText text)
     {
         ArgumentNullException.ThrowIfNull(entries);
         _entries = entries;
+        _text = text;
         TitleText.Text = title;
         SubtitleText.Text = subtitle;
         Entries.Children.Clear();
@@ -80,7 +87,7 @@ internal sealed partial class CheatSheetView : UserControl
 
             Grid.SetColumn(keys, 1);
             cell.Children.Add(keys);
-            AutomationProperties.SetName(cell, $"{entry.Label}: {string.Join(" o ", entry.Keys)}");
+            AutomationProperties.SetName(cell, $"{entry.Label}: {string.Join(text.Get("Shortcuts.Controls.Or"), entry.Keys)}");
             Grid.SetRow(cell, i % rows);
             Grid.SetColumn(cell, i / rows);
             Entries.Children.Add(cell);
@@ -99,13 +106,13 @@ internal sealed partial class CheatSheetView : UserControl
     {
         try
         {
-            string html = CheatSheet.ToHtml(_entries, TitleText.Text, SubtitleText.Text);
+            string html = CheatSheet.ToHtml(_entries, TitleText.Text, SubtitleText.Text, _text.Language);
             await File.WriteAllTextAsync(path, html, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             Saved?.Invoke(this, new CheatSheetSaved(path, null));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Saved?.Invoke(this, new CheatSheetSaved(null, $"No se pudo guardar la hoja: {ex.Message}"));
+            Saved?.Invoke(this, new CheatSheetSaved(null, _text.Format("Shortcuts.Sheet.SaveError", ex.Message)));
         }
     }
 
@@ -141,7 +148,7 @@ internal sealed partial class CheatSheetView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
         {
-            Saved?.Invoke(this, new CheatSheetSaved(null, $"No se pudo guardar la imagen: {ex.Message}"));
+            Saved?.Invoke(this, new CheatSheetSaved(null, _text.Format("Shortcuts.Sheet.PngError", ex.Message)));
         }
     }
 }

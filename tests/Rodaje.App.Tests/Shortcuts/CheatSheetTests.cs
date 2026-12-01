@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 
 namespace Rodaje.App.Tests.Shortcuts;
@@ -38,6 +39,30 @@ public class CheatSheetTests
         Assert.DoesNotContain(entries, e => e.ActionId == ActionIds.Split);
         Assert.Equal(CheatSheet.DefaultCount, entries.Count);
         Assert.Equal(["Espacio"], entries[0].Keys);
+    }
+
+    [Theory]
+    [InlineData("en", "Play or pause", "Playback", "Rodaje shortcuts")]
+    [InlineData("es", "Reproducir o pausar", "Reproducción", "Atajos de Rodaje")]
+    public void ExportUsesDisplayCatalogWithoutChangingKeys(string language, string action, string group, string title)
+    {
+        var text = new UiText(language);
+        ShortcutRegistry registry = Catalog(ShortcutPreset.Classic);
+        IReadOnlyList<CheatSheetEntry> localized = CheatSheet.SelectLocalized(registry, text);
+        IReadOnlyList<CheatSheetEntry> original = CheatSheet.Select(registry);
+        Assert.Equal(original.Select(e => e.ActionId), localized.Select(e => e.ActionId));
+        Assert.Equal(original[0].Keys, localized[0].Keys);
+        Assert.Equal(action, localized[0].Label);
+
+        string quick = CheatSheet.ToHtml(localized, title, "<draft>", language);
+        string full = ShortcutGuide.ToHtml(registry, "<draft>", text);
+        Assert.All(new[] { quick, full }, html =>
+        {
+            Assert.Contains($"<html lang=\"{language}\">", html, StringComparison.Ordinal);
+            Assert.Contains(action, html, StringComparison.Ordinal);
+            Assert.Contains("&lt;draft&gt;", html, StringComparison.Ordinal);
+        });
+        Assert.Contains($"<h2>{group}</h2>", full, StringComparison.Ordinal);
     }
 
     [Fact]
