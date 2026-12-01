@@ -5,6 +5,10 @@ namespace Rodaje.App.Services.Shortcuts;
 // Display text is not stored in the binding registry or in user key maps.
 internal static class ShortcutDisplay
 {
+    // Callers that do not own a UI session keep the legacy Spanish messages.
+    private static readonly Lazy<UiText> SpanishText = new(() => new UiText("es"));
+    internal static UiText LegacySpanish => SpanishText.Value;
+
     internal static (string Label, string Description, string Group) Describe(ShortcutAction action, UiText text) =>
         (Label(action.Id, action.Label, text),
             text.GetOr($"Shortcuts.Action.{action.Id}.Description", action.Description),

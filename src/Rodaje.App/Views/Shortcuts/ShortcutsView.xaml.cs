@@ -30,7 +30,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     private const double SingleColumnWidth = 760;
     private const double SideBySideWidth = 1100;
 
-    private static readonly (string Name, string Spec) JsonFilter = ("Mapa de atajos", "*.json");
+    private static (string Name, string Spec) JsonFilter => (UiText.Current.Get("Shortcuts.Profile.Filter"), "*.json");
 
     private readonly Dictionary<string, ShortcutRowView> _rows = new(StringComparer.Ordinal);
     private readonly List<GroupSection> _groups = [];
@@ -80,7 +80,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         _registry = services.ShortcutRegistry;
-        _customizer = new ShortcutCustomizer(_registry, KeyNames.Display);
+        _customizer = new ShortcutCustomizer(_registry, null, UiText.Current);
         _registry.Changed += (_, _) => OnRegistryChanged();
         Keyboard.KeySelected += (_, vk) => OpenKey(vk);
         Keyboard.LayerChanged += (_, layer) => MouseDrawing.SetLayer(layer);
@@ -297,7 +297,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         try
         {
             string? projectFolder = _services?.Session.FilePath is { } projectFile ? System.IO.Path.GetDirectoryName(projectFile) : null;
-            if (FileDialogs.Save(Owner(), "Exportar atajos", "atajos-rodaje.json", "json",
+            if (FileDialogs.Save(Owner(), UiText.Current.Get("Shortcuts.Profile.ExportTitle"), "atajos-rodaje.json", "json",
                 FileDialogFolderPolicy.SaveFolder(_services!.Settings.Current, SaveDialogKind.Shortcuts, projectFolder), JsonFilter) is not { } path)
             {
                 return;
@@ -307,11 +307,11 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             _services.Settings.SaveIfChanged();
 
             ShortcutStore.Export(Registry, path);
-            ShowNotice($"Atajos exportados a {System.IO.Path.GetFileName(path)}", new NotificationAction("Abrir", () => Open(path)));
+            ShowNotice(UiText.Current.Format("Shortcuts.Profile.Exported", System.IO.Path.GetFileName(path)), new NotificationAction(UiText.Current.Get("Shortcuts.Sheet.Open"), () => Open(path)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            ShowNotice($"No se pudieron exportar los atajos: {ex.Message}", severity: NotificationSeverity.Warning);
+            ShowNotice(UiText.Current.Format("Shortcuts.Profile.ExportError", ex.Message), severity: NotificationSeverity.Warning);
         }
     }
 
@@ -320,13 +320,13 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         IReadOnlyList<string> picked;
         try
         {
-            picked = FileDialogs.Open(Owner(), "Importar atajos", multiple: false,
+            picked = FileDialogs.Open(Owner(), UiText.Current.Get("Shortcuts.Profile.ImportTitle"), multiple: false,
                 FileDialogFolderPolicy.OpenFolder(_services!.Settings.Current), JsonFilter, FileDialogs.AllFilter);
             FileDialogFolderPolicy.RememberOpen(_services.Settings.Current, picked.Count > 0 ? picked[0] : null);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            ShowNotice($"No se pudo abrir el diálogo: {ex.Message}", severity: NotificationSeverity.Warning);
+            ShowNotice(UiText.Current.Format("Shortcuts.Profile.PickerError", ex.Message), severity: NotificationSeverity.Warning);
             return;
         }
 
@@ -740,7 +740,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
             _services.Settings.Current.ShortcutPreset = preset;
         }
 
-        ShowNotice($"Estilo «{ShortcutPresetNames.Display(preset)}». Lo que cambies aquí se guarda solo para este estilo.");
+        ShowNotice(UiText.Current.Format("Shortcuts.Notice.PresetSelected", ShortcutDisplay.Preset(preset, UiText.Current)));
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
@@ -818,7 +818,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            ShowNotice($"No se pudo abrir el diálogo: {ex.Message}", severity: NotificationSeverity.Warning);
+            ShowNotice(UiText.Current.Format("Shortcuts.Profile.PickerError", ex.Message), severity: NotificationSeverity.Warning);
             return null;
         }
     }
@@ -843,7 +843,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            ShowNotice($"No se pudo abrir {path}: {ex.Message}", severity: NotificationSeverity.Warning);
+            ShowNotice(UiText.Current.Format("Shortcuts.Sheet.OpenError", path, ex.Message), severity: NotificationSeverity.Warning);
         }
     }
 
@@ -966,11 +966,11 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
 
         if (change.Changed)
         {
-            string message = change.Warning is { } warning ? $"{change.Message}. Ojo: {warning}" : change.Message;
-            ShowNotice(message, new NotificationAction("Deshacer", () =>
+            string message = change.Warning is { } warning ? UiText.Current.Format("Shortcuts.Notice.WithWarning", change.Message, warning) : change.Message;
+            ShowNotice(message, new NotificationAction(UiText.Current.Get("Shortcuts.Notice.Undo"), () =>
             {
                 _customizer!.Undo(change);
-                ShowNotice("Se deshizo el cambio.");
+                ShowNotice(UiText.Current.Get("Shortcuts.Notice.Undone"));
             }), change.Warning is null ? NotificationSeverity.Informational : NotificationSeverity.Warning);
         }
         else if (change.Message.Length > 0)
@@ -980,7 +980,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
     }
 
     private void ShowNotice(string message, NotificationAction? action = null, NotificationSeverity severity = NotificationSeverity.Informational) =>
-        _services?.Session.Notify(severity, "Atajos", message, action);
+        _services?.Session.Notify(severity, UiText.Current.Get("Shortcuts.Notice.Title"), message, action);
 
     private sealed class GroupSection(string name, StackPanel panel, TextBlock count)
     {

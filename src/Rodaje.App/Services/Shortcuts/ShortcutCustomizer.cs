@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services.Shortcuts;
 
 /// <summary>
@@ -8,15 +10,19 @@ namespace Rodaje.App.Services.Shortcuts;
 public sealed class ShortcutCustomizer
 {
     private readonly ShortcutRegistry _registry;
+    private readonly UiText? _uiText;
     private readonly Func<KeyChord, string> _keyText;
     private readonly List<ShortcutChange> _history = [];
 
     /// <param name="keyText">Cómo se escribe una tecla en los avisos; por defecto, con la distribución activa.</param>
-    public ShortcutCustomizer(ShortcutRegistry registry, Func<KeyChord, string>? keyText = null)
+    public ShortcutCustomizer(ShortcutRegistry registry, Func<KeyChord, string>? keyText = null) : this(registry, keyText, null) { }
+
+    internal ShortcutCustomizer(ShortcutRegistry registry, Func<KeyChord, string>? keyText, UiText? uiText)
     {
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;
-        _keyText = keyText ?? KeyNames.Format;
+        _uiText = uiText;
+        _keyText = keyText ?? (uiText is null ? KeyNames.Format : chord => KeyNames.Display(chord, uiText, KeyNames.DisplayLayout));
     }
 
     /// <summary>Hay algún cambio que se puede deshacer con <see cref="UndoLast"/>.</summary>
@@ -34,21 +40,21 @@ public sealed class ShortcutCustomizer
     {
         string mine = LabelOf(actionId);
         string key = _keyText(chord);
-        if (ReservedKeys.Reason(chord) is { } reason)
+        if (ReservedKeys.Reason(chord, _uiText) is { } reason)
         {
             return Unchanged(reason);
         }
 
         if (_registry.GetKeys(actionId).Contains(chord) && (replacing is null || replacing == chord))
         {
-            return Unchanged($"«{key}» ya era una tecla de «{mine}».");
+            return Unchanged(Message("KeyDuplicate", key, mine));
         }
 
         ShortcutSnapshot before = _registry.TakeSnapshot();
         RebindResult result = _registry.Rebind(actionId, chord, replacing, swap: choice == ConflictChoice.Swap);
         if (!result.Changed)
         {
-            return Unchanged($"«{key}» ya era una tecla de «{mine}».");
+            return Unchanged(Message("KeyDuplicate", key, mine));
         }
 
         string message;
@@ -56,17 +62,17 @@ public sealed class ShortcutCustomizer
         {
             string theirs = LabelOf(other);
             message = result.GivenToOther is not null
-                ? $"«{key}» era de «{theirs}»: se intercambiaron"
-                : $"«{key}» era de «{theirs}»; ahora es de «{mine}»";
+                ? Message("KeySwap", key, theirs)
+                : Message("KeyTake", key, theirs, mine);
         }
         else
         {
             message = replacing is null && _registry.GetKeys(actionId).Count > 1
-                ? $"«{mine}» ahora también se lanza con «{key}»"
-                : $"«{mine}» ahora se lanza con «{key}»";
+                ? Message("KeyAdd", mine, key)
+                : Message("KeyAssign", mine, key);
         }
 
-        return Record(message, before, ReservedKeys.Warning(chord));
+        return Record(message, before, ReservedKeys.Warning(chord, _uiText));
     }
 
     /// <summary>
@@ -83,7 +89,7 @@ public sealed class ShortcutCustomizer
 
     /// <summary>La combinación deja de lanzar acciones.</summary>
     public ShortcutChange ClearKey(KeyChord chord) =>
-        OwnerOf(chord) is { } owner ? RemoveKey(owner, chord) : Unchanged($"«{_keyText(chord)}» ya no lanzaba nada.");
+        OwnerOf(chord) is { } owner ? RemoveKey(owner, chord) : Unchanged(Message("KeyAlreadyClear", _keyText(chord)));
 
     public ShortcutChange RemoveKey(string actionId, KeyChord chord)
     {
@@ -93,11 +99,8 @@ public sealed class ShortcutCustomizer
             return Unchanged("");
         }
 
-        string message = $"Se quitó «{_keyText(chord)}» de «{LabelOf(actionId)}»";
-        if (_registry.GetKeys(actionId).Count == 0)
-        {
-            message += "; ya no tiene tecla";
-        }
+        string message = Message(_registry.GetKeys(actionId).Count == 0 ? "KeyRemoveLast" : "KeyRemove",
+            _keyText(chord), LabelOf(actionId));
 
         return Record(message, before);
     }
@@ -111,7 +114,7 @@ public sealed class ShortcutCustomizer
 
         ShortcutSnapshot before = _registry.TakeSnapshot();
         _registry.Reset(actionId);
-        return Record($"«{LabelOf(actionId)}» volvió a sus teclas de fábrica", before);
+        return Record(Message("ActionReset", LabelOf(actionId)), before);
     }
 
     /// <summary>
@@ -137,7 +140,7 @@ public sealed class ShortcutCustomizer
 
         if (changes.Count == 0)
         {
-            return Unchanged($"«{name}» ya hace lo de fábrica.");
+            return Unchanged(Message("KeyAlreadyDefault", name));
         }
 
         ShortcutSnapshot before = _registry.TakeSnapshot();
@@ -155,7 +158,7 @@ public sealed class ShortcutCustomizer
         }
 
         _registry.SetOverrides(_registry.Preset, overrides);
-        return Record($"«{name}» volvió a sus acciones de fábrica", before);
+        return Record(Message("KeyReset", name), before);
     }
 
     /// <summary>Todo el estilo (teclas y ratón) vuelve a lo de fábrica.</summary>
@@ -164,7 +167,7 @@ public sealed class ShortcutCustomizer
         ShortcutPreset preset = _registry.Preset;
         if (_registry.GetOverrides(preset).Count == 0 && !_registry.Mouse.HasOverrides(preset))
         {
-            return Unchanged($"El estilo {ShortcutPresetNames.Display(preset)} ya tiene sus teclas de fábrica.");
+            return Unchanged(Message("PresetAlreadyDefault", PresetLabel(preset)));
         }
 
         ShortcutSnapshot before = _registry.TakeSnapshot();
@@ -174,31 +177,32 @@ public sealed class ShortcutCustomizer
             _registry.Mouse.ResetContext(context);
         }
 
-        return Record($"El estilo {ShortcutPresetNames.Display(preset)} volvió a sus teclas de fábrica", before);
+        return Record(Message("PresetReset", PresetLabel(preset)), before);
     }
 
     /// <summary>Pone una acción en una combinación del ratón (ver <see cref="MouseMap.Assign"/>).</summary>
     public ShortcutChange AssignMouse(MouseContext context, MouseChord chord, string actionId, MouseChord? from = null, ConflictChoice choice = ConflictChoice.Swap)
     {
-        if (_registry.Mouse.Reason(context, chord, actionId) is { } reason)
+        if (_registry.Mouse.Reason(context, chord, actionId, _uiText) is { } reason)
         {
             return Unchanged(reason);
         }
 
         string mine = LabelOf(actionId);
-        string where = $"«{chord}» ({MouseNames.Display(context).ToLowerInvariant()})";
+        string gesture = MouseLabel(chord);
+        string area = ContextLabel(context);
         if (_registry.Mouse.Get(context, chord) == actionId)
         {
-            return Unchanged($"{where} ya hacía «{mine}».");
+            return Unchanged(Message("MouseDuplicate", gesture, area, mine));
         }
 
         ShortcutSnapshot before = _registry.TakeSnapshot();
         MouseRebind result = _registry.Mouse.Assign(context, chord, actionId, from, choice == ConflictChoice.Swap);
         string message = result.PreviousOwner is { } other
             ? result.SwappedTo is { } swapped
-                ? $"{where} era de «{LabelOf(other)}»: se intercambiaron y «{LabelOf(other)}» pasó a «{swapped}»"
-                : $"{where} era de «{LabelOf(other)}»; ahora hace «{mine}»"
-            : $"{where} ahora hace «{mine}»";
+                ? Message("MouseSwap", gesture, area, LabelOf(other), MouseLabel(swapped), mine)
+                : Message("MouseTake", gesture, area, LabelOf(other), mine)
+            : Message("MouseAssign", gesture, area, mine);
         return Record(message, before);
     }
 
@@ -211,7 +215,7 @@ public sealed class ShortcutCustomizer
             return Unchanged("");
         }
 
-        return Record($"«{chord}» ya no hace «{LabelOf(owner)}» en {MouseNames.Display(context).ToLowerInvariant()}", before);
+        return Record(Message("MouseRemove", MouseLabel(chord), LabelOf(owner), ContextLabel(context)), before);
     }
 
     /// <summary>Un botón o eje del ratón vuelve a lo de fábrica (con todos sus modificadores).</summary>
@@ -219,8 +223,8 @@ public sealed class ShortcutCustomizer
     {
         ShortcutSnapshot before = _registry.TakeSnapshot();
         return _registry.Mouse.Reset(context, input)
-            ? Record($"«{MouseNames.Display(input)}» volvió a lo de fábrica en {MouseNames.Display(context).ToLowerInvariant()}", before)
-            : Unchanged($"«{MouseNames.Display(input)}» ya hace lo de fábrica.");
+            ? Record(Message("MouseReset", InputLabel(input), ContextLabel(context)), before)
+            : Unchanged(Message("MouseAlreadyDefault", InputLabel(input)));
     }
 
     /// <summary>Todo el ratón de una zona vuelve a lo de fábrica.</summary>
@@ -228,20 +232,20 @@ public sealed class ShortcutCustomizer
     {
         ShortcutSnapshot before = _registry.TakeSnapshot();
         return _registry.Mouse.ResetContext(context)
-            ? Record($"El ratón de {MouseNames.Display(context).ToLowerInvariant()} volvió a lo de fábrica", before)
-            : Unchanged($"El ratón de {MouseNames.Display(context).ToLowerInvariant()} ya hace lo de fábrica.");
+            ? Record(Message("MouseZoneReset", ContextLabel(context)), before)
+            : Unchanged(Message("MouseZoneAlreadyDefault", ContextLabel(context)));
     }
 
     /// <summary>Lee un mapa exportado y reemplaza los cambios de todos los estilos; se puede deshacer.</summary>
     public ShortcutChange Import(string path)
     {
         ShortcutSnapshot before = _registry.TakeSnapshot();
-        if (ShortcutStore.Import(_registry, path) is { } error)
+        if (ShortcutStore.Import(_registry, path, Text) is { } error)
         {
             return Unchanged(error);
         }
 
-        return Record($"Se importaron los atajos de {Path.GetFileName(path)}", before, allPresets: true);
+        return Record(Message("Imported", Path.GetFileName(path)), before, allPresets: true);
     }
 
     /// <summary>Deja los cambios del estilo como estaban antes de <paramref name="change"/>.</summary>
@@ -292,7 +296,23 @@ public sealed class ShortcutCustomizer
     }
 
     /// <summary>El nombre de una acción del teclado o del ratón.</summary>
-    public string LabelOf(string actionId) => MouseGestures.Find(actionId)?.Label ?? _registry.Find(actionId)?.Label ?? actionId;
+    public string LabelOf(string actionId) => BindingSlots.LabelOf(_registry, actionId, _uiText);
+
+    private UiText Text => _uiText ?? ShortcutDisplay.LegacySpanish;
+
+    private string Message(string key, params object[] args) => Text.Format("Shortcuts.Change." + key, args);
+
+    private string PresetLabel(ShortcutPreset preset) =>
+        _uiText is null ? ShortcutPresetNames.Display(preset) : ShortcutDisplay.Preset(preset, _uiText);
+
+    private string MouseLabel(MouseChord chord) =>
+        _uiText is null ? chord.ToString() : MouseNames.Display(chord, _uiText);
+
+    private string InputLabel(MouseInput input) =>
+        _uiText is null ? MouseNames.Display(input) : MouseNames.Display(input, _uiText);
+
+    private string ContextLabel(MouseContext context) =>
+        _uiText is null ? MouseNames.Display(context).ToLowerInvariant() : MouseNames.Display(context, _uiText);
 
     private ShortcutChange Unchanged(string message) => new(message, _registry.Preset, null);
 
