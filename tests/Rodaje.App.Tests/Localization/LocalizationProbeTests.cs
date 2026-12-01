@@ -1,3 +1,4 @@
+using System.Text;
 using Rodaje.App.Localization;
 
 namespace Rodaje.App.Tests.Localization;
@@ -15,7 +16,7 @@ public class LocalizationProbeTests
         Assert.True(options.StartupProbe);
         Assert.Equal(tag, options.LocalizationProbeSave);
 
-        var text = new ProbeText(options.LocalizationProbeSave);
+        var text = new UiText(options.LocalizationProbeSave);
         Assert.Equal(tag, text.Language);
         Assert.Equal(label, text.Get("label"));
         Assert.Equal(message, text.ClipCount(3));
@@ -27,7 +28,7 @@ public class LocalizationProbeTests
     [InlineData("fr")]
     public void ProbeFallsBackToEnglish(string? tag)
     {
-        Assert.Equal("en", new ProbeText(tag).Language);
+        Assert.Equal("en", new UiText(tag).Language);
     }
 
     [Fact]
@@ -35,4 +36,40 @@ public class LocalizationProbeTests
     {
         Assert.Throws<ArgumentException>(() => AppOptions.Parse(["--i18n-probe", "--i18n-probe-save", "fr"]));
     }
+    [Theory]
+    [InlineData(null, "en")]
+    [InlineData("fr", "en")]
+    [InlineData("vi", "en")]
+    [InlineData("es", "es")]
+    public void PreferenceUsesOnlyReleasedLocales(string? saved, string expected)
+    {
+        Assert.Equal(expected, UiText.PreferenceLanguage(saved));
+    }
+
+    [Fact]
+    public void ReleasedCatalogsHaveMatchingKeysAndPlaceholderArity()
+    {
+        var english = new UiText("en");
+        var spanish = new UiText("es");
+        Assert.Equal(english.Keys.Order(StringComparer.Ordinal), spanish.Keys.Append("fallback").Order(StringComparer.Ordinal));
+        foreach (string key in english.Keys.Where(key => key != "fallback"))
+        {
+            string englishText = english.Raw(key);
+            string spanishText = spanish.Raw(key);
+            Assert.False(string.IsNullOrWhiteSpace(englishText));
+            Assert.False(string.IsNullOrWhiteSpace(spanishText));
+            Assert.Equal(CompositeFormat.Parse(englishText).MinimumArgumentCount, CompositeFormat.Parse(spanishText).MinimumArgumentCount);
+        }
+    }
+
+    [Fact]
+    public void PseudoLocalePreservesPlaceholdersAndExtendsLabels()
+    {
+        var pseudo = new UiText("qps-ploc");
+        var english = new UiText("en");
+        Assert.Contains("disk/path", pseudo.Format("Settings.DamagedMoved", "disk/path"), StringComparison.Ordinal);
+        Assert.True(pseudo.Get("Preferences.Language").Length > english.Get("Preferences.Language").Length);
+        Assert.NotEqual(english.Get("Preferences.Language"), pseudo.Get("Preferences.Language"));
+    }
+
 }

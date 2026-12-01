@@ -103,7 +103,7 @@ internal sealed record AppOptions(IReadOnlyList<string> Files, double? MeasureSe
             }
             else if (a.Equals("--i18n-probe-save", StringComparison.Ordinal))
             {
-                if (i + 1 >= args.Length || !Localization.ProbeText.IsSupported(args[i + 1]))
+                if (i + 1 >= args.Length || !Localization.UiText.IsKnown(args[i + 1]))
                 {
                     throw new ArgumentException("--i18n-probe-save requires en, es, or vi.");
                 }
