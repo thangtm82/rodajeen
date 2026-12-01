@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Tests.Support;
 
@@ -17,6 +19,74 @@ public class MouseShortcutsTests
         registry.RegisterRange(EditorShortcuts.Catalog);
         registry.Preset = preset;
         return registry;
+    }
+
+    [Theory]
+    [InlineData("en", "Shift+Scroll wheel", "Scroll the list", "cannot be reassigned", "Esc cancels.")]
+    [InlineData("es", "Mayús+Rueda", "Desplazar la lista", "no se cambia", "Esc cancela.")]
+    public void FixedLibraryWheelAndCaptureReasonFollowLocale(
+        string language, string shown, string label, string reason, string retry)
+    {
+        var text = new UiText(language);
+        ShortcutRegistry registry = Catalog();
+        var chord = new MouseChord(MouseInput.Wheel, KeyModifiers.Shift);
+        BindingSlot slot = Assert.Single(BindingSlots.ForMouse(registry, MouseContext.Library, chord.Input, text),
+            s => s.Modifiers == chord.Modifiers);
+        Assert.True(slot.IsLocked);
+        Assert.Equal(shown, slot.Text);
+        Assert.Equal(label, slot.Label);
+        Assert.Contains(reason, slot.Locked, StringComparison.Ordinal);
+        string message = Assert.IsType<string>(BindingSlots.CaptureRejection(registry, MouseContext.Library, chord, MouseGestures.Frames, text));
+        Assert.StartsWith(shown + ":", message, StringComparison.Ordinal);
+        Assert.Contains(reason, message, StringComparison.Ordinal);
+        Assert.EndsWith(retry, message, StringComparison.Ordinal);
+        Assert.Equal("Shift+Wheel", chord.ToInvariantString());
+        Assert.Equal("library", MouseNames.Invariant(MouseContext.Library));
+        Assert.Equal(language == "en" ? "Record mouse shortcut" : "Grabar una combinación del ratón",
+            text.Get("Shortcuts.Binding.Editor.MouseCaptureName"));
+    }
+
+    [Fact]
+    public void SearchMatchesLocalizedGestureAndKeyboardBasedMouseChoices()
+    {
+        ShortcutRegistry registry = Catalog();
+        var en = new UiText("en");
+        var es = new UiText("es");
+        Assert.Contains(BindingSlots.MouseChoices(registry, MouseContext.Timeline, Wheel, "scroll tracks", en),
+            c => c.Id == MouseGestures.ScrollTracks);
+        Assert.Contains(BindingSlots.MouseChoices(registry, MouseContext.Timeline, Wheel, "desplazar pistas", es),
+            c => c.Id == MouseGestures.ScrollTracks);
+        Assert.Contains(BindingSlots.MouseChoices(registry, MouseContext.Timeline, Middle, "undo", en), c => c.Id == ActionIds.Undo);
+        Assert.DoesNotContain(BindingSlots.MouseChoices(registry, MouseContext.Timeline, Wheel, "undo", en), c => c.Id == ActionIds.Undo);
+    }
+
+    [Fact]
+    public void ExistingMouseProfileRoundTripsAfterBothLocaleProjections()
+    {
+        using var temp = new TempDirectory();
+        string input = temp.File("legacy.json");
+        string output = temp.File("roundtrip.json");
+        File.WriteAllText(input, """
+            { "version": 2, "presets": {}, "mouse": { "Rodaje": { "viewer": { "Shift+X1": "edit.undo" } } } }
+            """);
+        ShortcutRegistry original = Catalog();
+        Assert.Null(ShortcutStore.Import(original, input));
+        var chord = new MouseChord(MouseInput.X1, KeyModifiers.Shift);
+        foreach (string language in new[] { "en", "es" })
+        {
+            BindingSlot slot = Assert.Single(BindingSlots.ForMouse(original, MouseContext.Viewer, MouseInput.X1, new UiText(language)),
+                s => s.Modifiers == KeyModifiers.Shift);
+            Assert.Equal(ActionIds.Undo, slot.ActionId);
+        }
+
+        ShortcutStore.Export(original, output);
+        ShortcutRegistry restored = Catalog();
+        Assert.Null(ShortcutStore.Import(restored, output));
+        Assert.Equal(ActionIds.Undo, restored.Mouse.Get(MouseContext.Viewer, chord));
+        using JsonDocument json = JsonDocument.Parse(File.ReadAllText(output));
+        string? stored = json.RootElement.GetProperty("mouse").GetProperty("Rodaje")
+            .GetProperty("viewer").GetProperty("Shift+X1").GetString();
+        Assert.Equal(ActionIds.Undo, stored);
     }
 
     [Fact]

@@ -52,6 +52,12 @@ internal sealed partial class BindingEditor : UserControl
     public BindingEditor()
     {
         InitializeComponent();
+        ToolTipService.SetToolTip(UndoButton, UiText.Current.Get("Shortcuts.Binding.Editor.Undo"));
+        UndoEditorLabel.Text = UiText.Current.Get("Shortcuts.Action.edit.undo.Label");
+        string close = UiText.Current.Get("Shell.Close");
+        AutomationProperties.SetName(CloseEditorButton, close);
+        ToolTipService.SetToolTip(CloseEditorButton, close);
+        CancelCaptureButton.Content = UiText.Current.Get("Preferences.Cancel");
     }
 
     /// <summary>La tecla abierta, si es una tecla.</summary>
@@ -94,24 +100,25 @@ internal sealed partial class BindingEditor : UserControl
         if (_key is { } vk)
         {
             string name = KeyNames.DisplayKey(vk);
-            TitleText.Text = $"Tecla «{name}»";
-            SubtitleText.Text = $"En todo el editor, estilo {ShortcutPresetNames.Display(registry.Preset)}. Elige otra acción para una combinación, graba otra combinación para su acción o quítala.";
-            ResetPartButton.Content = "Restablecer tecla";
-            ToolTipService.SetToolTip(ResetPartButton, $"«{name}» vuelve a sus acciones de fábrica con todos los modificadores");
+            TitleText.Text = UiText.Current.Format("Shortcuts.Binding.Editor.KeyTitle", name);
+            SubtitleText.Text = UiText.Current.Format("Shortcuts.Binding.Editor.KeySubtitle", ShortcutDisplay.Preset(registry.Preset, UiText.Current));
+            ResetPartButton.Content = UiText.Current.Get("Shortcuts.Binding.Editor.ResetKey");
+            ToolTipService.SetToolTip(ResetPartButton, UiText.Current.Format("Shortcuts.Binding.Editor.ResetKeyTip", name));
             ResetContextButton.Visibility = Visibility.Collapsed;
-            slots = BindingSlots.ForKey(registry, vk, KeyNames.Display);
+            slots = BindingSlots.ForKey(registry, vk, KeyNames.Display, UiText.Current);
         }
         else if (_mouse is { } input)
         {
-            string where = MouseNames.Display(_context);
-            TitleText.Text = $"{MouseNames.Display(input)} · {where}";
-            SubtitleText.Text = $"{char.ToUpperInvariant(MouseNames.Hint(input)[0])}{MouseNames.Hint(input)[1..]}. Lo que hace en {where.ToLowerInvariant()}, estilo {ShortcutPresetNames.Display(registry.Preset)}.";
-            ResetPartButton.Content = "Restablecer botón";
-            ToolTipService.SetToolTip(ResetPartButton, $"«{MouseNames.Display(input)}» vuelve a lo de fábrica en {where.ToLowerInvariant()}");
-            ResetContextButton.Content = $"Restablecer {where.ToLowerInvariant()}";
-            ToolTipService.SetToolTip(ResetContextButton, $"Todo el ratón de {where.ToLowerInvariant()} vuelve a lo de fábrica");
+            string where = MouseNames.Display(_context, UiText.Current);
+            string name = MouseNames.Display(input, UiText.Current);
+            TitleText.Text = $"{name} · {where}";
+            SubtitleText.Text = UiText.Current.Format("Shortcuts.Binding.Editor.MouseSubtitle", MouseNames.Hint(input, UiText.Current), where, ShortcutDisplay.Preset(registry.Preset, UiText.Current));
+            ResetPartButton.Content = UiText.Current.Get("Shortcuts.Binding.Editor.ResetButton");
+            ToolTipService.SetToolTip(ResetPartButton, UiText.Current.Format("Shortcuts.Binding.Editor.ResetButtonTip", name, where));
+            ResetContextButton.Content = UiText.Current.Format("Shortcuts.Binding.Editor.ResetContext", where);
+            ToolTipService.SetToolTip(ResetContextButton, UiText.Current.Format("Shortcuts.Binding.Editor.ResetContextTip", where));
             ResetContextButton.Visibility = Visibility.Visible;
-            slots = BindingSlots.ForMouse(registry, _context, input);
+            slots = BindingSlots.ForMouse(registry, _context, input, UiText.Current);
         }
         else
         {
@@ -211,7 +218,7 @@ internal sealed partial class BindingEditor : UserControl
         });
         if (slot.Customized)
         {
-            action.Children.Add(new TextBlock { Text = "cambiada", Style = (Style)Application.Current.Resources["CaptionTextStyle"], Foreground = GroupBrushes.Resource("AccentBrush"), VerticalAlignment = VerticalAlignment.Center });
+            action.Children.Add(new TextBlock { Text = UiText.Current.Get("Shortcuts.Binding.Editor.Custom"), Style = (Style)Application.Current.Resources["CaptionTextStyle"], Foreground = GroupBrushes.Resource("AccentBrush"), VerticalAlignment = VerticalAlignment.Center });
         }
 
         if (slot.Locked is { } locked)
@@ -225,7 +232,7 @@ internal sealed partial class BindingEditor : UserControl
 
         if (slot.IsLocked)
         {
-            var reason = new TextBlock { Text = "No se cambia", Style = (Style)Application.Current.Resources["CaptionTextStyle"], VerticalAlignment = VerticalAlignment.Center };
+            var reason = new TextBlock { Text = UiText.Current.Get("Shortcuts.Binding.Editor.Fixed"), Style = (Style)Application.Current.Resources["CaptionTextStyle"], VerticalAlignment = VerticalAlignment.Center };
             ToolTipService.SetToolTip(reason, slot.Locked);
             Grid.SetColumn(reason, 2);
             row.Children.Add(reason);
@@ -233,22 +240,22 @@ internal sealed partial class BindingEditor : UserControl
         }
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        var choose = new Button { Content = slot.ActionId is null ? "Elegir acción…" : "Cambiar…" };
+        var choose = new Button { Content = slot.ActionId is null ? UiText.Current.Get("Shortcuts.Binding.Editor.Choose") : UiText.Current.Get("Shortcuts.Binding.Editor.Change") };
         choose.Flyout = BuildPicker(slot, choose);
-        AutomationProperties.SetName(choose, $"Elegir la acción de {slot.Text}");
+        AutomationProperties.SetName(choose, UiText.Current.Format("Shortcuts.Binding.Editor.ChooseName", slot.Text));
         buttons.Children.Add(choose);
 
         if (slot.ActionId is { } id)
         {
-            var record = new Button { Content = "Grabar" };
-            ToolTipService.SetToolTip(record, $"Pulsa otra combinación para «{slot.Label}»");
-            AutomationProperties.SetName(record, $"Grabar otra combinación para {slot.Label}");
+            var record = new Button { Content = UiText.Current.Get("Shortcuts.Binding.Editor.Record") };
+            ToolTipService.SetToolTip(record, UiText.Current.Format("Shortcuts.Binding.Editor.RecordTip", slot.Label));
+            AutomationProperties.SetName(record, UiText.Current.Format("Shortcuts.Binding.Editor.RecordName", slot.Label));
             record.Click += (_, _) => BeginCapture(slot, id);
             buttons.Children.Add(record);
 
             var remove = new Button { Style = (Style)Application.Current.Resources["ToolButtonStyle"], Content = "" };
-            ToolTipService.SetToolTip(remove, $"Quitar: «{slot.Text}» deja de hacer «{slot.Label}»");
-            AutomationProperties.SetName(remove, $"Quitar {slot.Text}");
+            ToolTipService.SetToolTip(remove, UiText.Current.Format("Shortcuts.Binding.Editor.RemoveTip", slot.Text, slot.Label));
+            AutomationProperties.SetName(remove, UiText.Current.Format("Shortcuts.Binding.Editor.Remove", slot.Text));
             // Quitar o asignar rehace las filas (y quita el botón pulsado o el dueño del menú): después del evento (tarea 91).
             remove.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => Remove(slot));
             buttons.Children.Add(remove);
@@ -261,10 +268,10 @@ internal sealed partial class BindingEditor : UserControl
 
     private Flyout BuildPicker(BindingSlot slot, Button owner)
     {
-        var search = new TextBox { PlaceholderText = "Busca una acción («deshacer», «zoom»)", Width = 340 };
-        AutomationProperties.SetName(search, $"Buscar la acción para {slot.Text}");
+        var search = new TextBox { PlaceholderText = UiText.Current.Get("Shortcuts.Binding.Editor.Search"), Width = 340 };
+        AutomationProperties.SetName(search, UiText.Current.Format("Shortcuts.Binding.Editor.SearchName", slot.Text));
         var list = new ListView { Width = 340, MaxHeight = 300, SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
-        AutomationProperties.SetName(list, "Acciones");
+        AutomationProperties.SetName(list, UiText.Current.Get("Shortcuts.Binding.Editor.Actions"));
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(search);
         panel.Children.Add(list);
@@ -279,18 +286,18 @@ internal sealed partial class BindingEditor : UserControl
             }
 
             IReadOnlyList<BindingChoice> choices = _key is not null
-                ? BindingSlots.KeyChoices(_host.Registry, search.Text)
-                : BindingSlots.MouseChoices(_host.Registry, _context, new MouseChord(_mouse!.Value, slot.Modifiers), search.Text);
+                ? BindingSlots.KeyChoices(_host.Registry, search.Text, UiText.Current)
+                : BindingSlots.MouseChoices(_host.Registry, _context, new MouseChord(_mouse!.Value, slot.Modifiers), search.Text, UiText.Current);
             foreach (BindingChoice choice in choices)
             {
                 var item = new Grid { ColumnSpacing = 8, Tag = choice.Id, Padding = new Thickness(0, 4, 0, 4) };
                 item.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 item.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                item.Children.Add(new Rectangle { Width = 3, Fill = GroupBrushes.For(choice.Group) });
+                item.Children.Add(new Rectangle { Width = 3, Fill = GroupBrushes.For(BindingSlots.GroupOf(_host.Registry, choice.Id)) });
                 var text = new StackPanel();
                 text.Children.Add(new TextBlock
                 {
-                    Text = choice.Id == slot.ActionId ? $"{choice.Label} (actual)" : choice.Label,
+                    Text = choice.Id == slot.ActionId ? UiText.Current.Format("Shortcuts.Binding.Editor.Current", choice.Label) : choice.Label,
                     Style = (Style)Application.Current.Resources["BodyTextStyle"],
                 });
                 text.Children.Add(new TextBlock { Text = choice.Group, Style = (Style)Application.Current.Resources["CaptionTextStyle"] });
@@ -349,18 +356,20 @@ internal sealed partial class BindingEditor : UserControl
 
         EndCapture();
         CapturePad.Visibility = Visibility.Visible;
-        string label = BindingSlots.LabelOf(_host.Registry, actionId);
+        string label = BindingSlots.LabelOf(_host.Registry, actionId, UiText.Current);
         if (_key is { } vk)
         {
+            AutomationProperties.SetName(CapturePad, UiText.Current.Get("Shortcuts.Binding.Editor.KeyCaptureName"));
             _keyCapture = true;
             CaptureText.Text = UiText.Current.Format("Shortcuts.Capture.ReplaceAction", slot.Text, label);
             _host.BeginKeyCapture(this, actionId, new KeyChord(vk, slot.Modifiers));
         }
         else if (_mouse is { } input)
         {
+            AutomationProperties.SetName(CapturePad, UiText.Current.Get("Shortcuts.Binding.Editor.MouseCaptureName"));
             _mouseCapture = (actionId, new MouseChord(input, slot.Modifiers));
             _host.HoldShortcuts(true);
-            CaptureText.Text = $"Para «{label}»: haz clic aquí con el botón central o un lateral, o gira o inclina la rueda, con Ctrl, Mayús o Alt si quieres. Esc cancela.";
+            CaptureText.Text = UiText.Current.Format("Shortcuts.Mouse.Capture.Prompt", label);
         }
 
         CapturePad.Focus(FocusState.Programmatic);
@@ -407,9 +416,9 @@ internal sealed partial class BindingEditor : UserControl
             return;
         }
 
-        if (_host.Registry.Mouse.Reason(_context, chord, capture.ActionId) is { } reason)
+        if (BindingSlots.CaptureRejection(_host.Registry, _context, chord, capture.ActionId, UiText.Current) is { } message)
         {
-            CaptureText.Text = $"{chord}: {reason} Prueba otra; Esc cancela.";
+            CaptureText.Text = message;
             return;
         }
 

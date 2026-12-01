@@ -168,7 +168,7 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         if (ReservedKeys.Reason(chord) is null && Customizer.OwnerOf(chord, actionId) is { } owner)
         {
             bool canSwap = toSlot ? Registry.GetKeys(actionId).Count > 0 : replacing is not null;
-            if (await AskConflictAsync(KeyNames.Display(chord), Customizer.LabelOf(owner), Customizer.LabelOf(actionId), canSwap) is not { } answer)
+            if (await AskConflictAsync(KeyNames.Display(chord), BindingSlots.LabelOf(Registry, owner, UiText.Current), BindingSlots.LabelOf(Registry, actionId, UiText.Current), canSwap) is not { } answer)
             {
                 return;
             }
@@ -185,7 +185,8 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         if (Registry.Mouse.Reason(context, chord, actionId) is null && Registry.Mouse.Get(context, chord) is { } owner && owner != actionId)
         {
             bool canSwap = (from ?? Registry.Mouse.FindChord(context, actionId, except: chord)) is { } back && Registry.Mouse.Reason(context, back, owner) is null;
-            if (await AskConflictAsync($"{chord} ({MouseNames.Display(context).ToLowerInvariant()})", Customizer.LabelOf(owner), Customizer.LabelOf(actionId), canSwap) is not { } answer)
+            if (await AskConflictAsync($"{MouseNames.Display(chord, UiText.Current)} ({MouseNames.Display(context, UiText.Current)})",
+                    BindingSlots.LabelOf(Registry, owner, UiText.Current), BindingSlots.LabelOf(Registry, actionId, UiText.Current), canSwap) is not { } answer)
             {
                 return;
             }
@@ -205,17 +206,17 @@ internal sealed partial class ShortcutsView : UserControl, IEditorView, IShortcu
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"«{combination}» ya es de «{theirs}»",
+            Title = UiText.Current.Format("Shortcuts.Binding.Conflict.Title", combination, theirs),
             Content = new TextBlock
             {
                 Text = canSwap
-                    ? $"Intercambiar: «{mine}» se queda con «{combination}» y «{theirs}» pasa a la combinación que deja «{mine}».\nQuitársela: «{theirs}» se queda sin «{combination}»."
-                    : $"«{theirs}» se quedará sin «{combination}».",
+                    ? UiText.Current.Format("Shortcuts.Binding.Conflict.WithSwap", mine, combination, theirs)
+                    : UiText.Current.Format("Shortcuts.Binding.Conflict.TakeOnly", theirs, combination),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = canSwap ? "Intercambiar" : "Quitársela",
-            SecondaryButtonText = canSwap ? "Quitársela" : "",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = canSwap ? UiText.Current.Get("Shortcuts.Binding.Conflict.Swap") : UiText.Current.Get("Shortcuts.Binding.Conflict.Take"),
+            SecondaryButtonText = canSwap ? UiText.Current.Get("Shortcuts.Binding.Conflict.Take") : "",
+            CloseButtonText = UiText.Current.Get("Preferences.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         ContentDialogResult? result = await DialogGate.ShowAsync(dialog);
