@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Rodaje.App.Localization;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Tests.Support;
@@ -60,7 +61,9 @@ public class ShortcutNoticeLocalizationTests
         Assert.Equal(imported + " perfil.json", profile.Message);
         Assert.Equal(ActionIds.Undo, registry.Mouse.Get(MouseContext.Viewer, mouse));
         ShortcutStore.Export(registry, path);
-        Assert.Contains("\"Shift+X1\"", File.ReadAllText(path), StringComparison.Ordinal);
+        using JsonDocument exported = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(ActionIds.Undo, exported.RootElement.GetProperty("mouse").GetProperty("Rodaje")
+            .GetProperty("viewer").GetProperty("Shift+X1").GetString());
         Assert.True(customizer.Undo(profile));
         Assert.Contains(ctrlAlt, registry.GetKeys(ActionIds.Undo));
     }

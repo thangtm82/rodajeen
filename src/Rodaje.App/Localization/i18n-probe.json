@@ -606,7 +606,7 @@
     "Shortcuts.Change.PresetAlreadyDefault": "El estilo {0} ya tiene sus teclas de fábrica.",
     "Shortcuts.Change.PresetReset": "El estilo {0} volvió a sus teclas de fábrica",
     "Shortcuts.Change.MouseDuplicate": "«{0}» ({1}) ya hacía «{2}».",
-    "Shortcuts.Change.MouseSwap": "Se intercambiaron las asignaciones en {1}: «{0}» ahora hace «{4}» y «{3}» hace «{2}»",
+    "Shortcuts.Change.MouseSwap": "«{0}» ({1}) era de «{2}»: se intercambiaron las asignaciones; ahora hace «{4}» y «{3}» hace «{2}»",
     "Shortcuts.Change.MouseTake": "«{0}» ({1}) era de «{2}»; ahora hace «{3}»",
     "Shortcuts.Change.MouseAssign": "«{0}» ({1}) ahora hace «{2}»",
     "Shortcuts.Change.MouseRemove": "«{0}» ya no hace «{1}» en {2}",
