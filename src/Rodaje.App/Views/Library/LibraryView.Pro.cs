@@ -37,11 +37,11 @@ internal sealed partial class LibraryView
     private Time _skimTime;
     private DispatcherQueueTimer? _refilter;
 
-    private readonly MenuFlyoutSubItem _ratingItem = new() { Text = "Valoración", Icon = new FontIcon { Glyph = "" } };
-    private readonly MenuFlyoutItem _rejectItem = new() { Text = "Rechazar", Icon = new FontIcon { Glyph = "" } };
-    private readonly MenuFlyoutItem _tagsItem = new() { Text = "Etiquetas…", Icon = new FontIcon { Glyph = "" } };
-    private readonly MenuFlyoutItem _subclipItem = new() { Text = "Crear subclip con las marcas del origen", Icon = new FontIcon { Glyph = "" } };
-    private readonly MenuFlyoutItem _removeSubclipItem = new() { Text = "Quitar el subclip", Icon = new FontIcon { Glyph = "" } };
+    private readonly MenuFlyoutSubItem _ratingItem = new() { Icon = new FontIcon { Glyph = "" } };
+    private readonly MenuFlyoutItem _rejectItem = new() { Icon = new FontIcon { Glyph = "" } };
+    private readonly MenuFlyoutItem _tagsItem = new() { Icon = new FontIcon { Glyph = "" } };
+    private readonly MenuFlyoutItem _subclipItem = new() { Icon = new FontIcon { Glyph = "" } };
+    private readonly MenuFlyoutItem _removeSubclipItem = new() { Icon = new FontIcon { Glyph = "" } };
     private readonly MenuFlyoutItem _relinkItem = new() { Icon = new FontIcon { Glyph = "" } };
     private readonly MenuFlyoutItem _multicamItem = new() { Text = "Crear multicámara con la selección", Icon = new FontIcon { Glyph = "" } };
 
@@ -50,10 +50,16 @@ internal sealed partial class LibraryView
     /// <summary>Agrega al menú del medio lo profesional; se llama una vez desde el constructor.</summary>
     private void AddProMenuItems()
     {
+        _ratingItem.Text = _text.Get("Library.Filter.Rating");
+        _rejectItem.Text = _text.Get("Library.Media.Menu.Reject");
+        _tagsItem.Text = _text.Get("Library.Media.Menu.EditTags");
+        _subclipItem.Text = _text.Get("Library.Media.Menu.CreateSubclip");
+        _removeSubclipItem.Text = _text.Get("Library.Media.Menu.RemoveSubclip");
+
         for (int stars = 0; stars <= LibraryOrganization.MaxRating; stars++)
         {
             int value = stars;
-            var item = new RadioMenuFlyoutItem { Text = stars == 0 ? "Sin valorar" : new string('★', stars), GroupName = "valoracion", Tag = value };
+            var item = new RadioMenuFlyoutItem { Text = stars == 0 ? _text.Get("Library.Media.Menu.NoRating") : new string('★', stars), GroupName = "valoracion", Tag = value };
             // Valorar, rechazar o quitar puede rehacer la cuadrícula y quitar el ancla del menú: después del clic (tarea 91).
             item.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => ForTargets(id => _organization.SetRating(id, value)));
             _ratingItem.Items.Add(item);
@@ -95,7 +101,8 @@ internal sealed partial class LibraryView
             radio.IsChecked = radio.Tag is int value && value == rating;
         }
 
-        _rejectItem.Text = _organization.MarkOf(item.Id) == MediaMark.Rejected ? "Quitar el rechazo" : "Rechazar";
+        _rejectItem.Text = _organization.MarkOf(item.Id) == MediaMark.Rejected
+            ? _text.Get("Library.Media.Menu.ClearRejection") : _text.Get("Library.Media.Menu.Reject");
         EditorSession? session = _services?.Session;
         _subclipItem.IsEnabled = session?.SourceMediaId == item.Id && session.SourceIn is not null && session.SourceOut is not null;
         _subclipItem.Visibility = item.IsSubclip ? Visibility.Collapsed : Visibility.Visible;
@@ -366,7 +373,8 @@ internal sealed partial class LibraryView
             return;
         }
 
-        string? text = await AskTextAsync("Etiquetas", "Separadas por comas (por ejemplo: boda, exteriores)", string.Join(", ", _organization.TagsOf(item.Id)), "Guardar");
+        string? text = await AskTextAsync(_text.Get("Library.Dialog.Tags.Title"), _text.Get("Library.Dialog.Tags.Help"),
+            string.Join(", ", _organization.TagsOf(item.Id)), _text.Get("Shell.Menu.Action.file.save"));
         if (text is not null)
         {
             IReadOnlyList<string> tags = LibraryOrganization.ParseTags(text);
@@ -382,7 +390,8 @@ internal sealed partial class LibraryView
             return;
         }
 
-        string? name = await AskTextAsync("Subclip nuevo", "Nombre", $"{item.Name} ({Rodaje.Engine.Presentation.Timecode.Format(a)})", "Crear");
+        string? name = await AskTextAsync(_text.Get("Library.Dialog.Subclip.Title"), _text.Get("Library.Dialog.Subclip.Name"),
+            MediaDetails.SuggestedSubclipName(item.Name, a), _text.Get("Library.Dialog.Subclip.Create"));
         if (name is not null && b > a)
         {
             _organization.AddSubclip(item.Id, name, a, b);
