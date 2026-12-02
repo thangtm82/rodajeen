@@ -6,16 +6,21 @@ namespace Rodaje.App.Tests.Shell;
 public sealed class NarrowWindowTests
 {
     [Theory]
-    [InlineData("GapBehaviorBox", "GapSettingsMenu")]
-    [InlineData("RippleModeBox", "RippleSettingsMenu")]
-    public void TimelineOverflowKeepsAllSettingsChoices(string comboName, string submenuName)
+    [InlineData("GapBehaviorBox", "GapSettingsMenu", "GapChoice")]
+    [InlineData("RippleModeBox", "RippleSettingsMenu", "RippleChoice")]
+    public void TimelineOverflowKeepsAllSettingsChoices(string comboName, string submenuName, string directPrefix)
     {
         XElement timeline = Load("Views/Timeline/TimelineView.xaml");
         XElement[] choices = Named(timeline, submenuName).Elements().ToArray();
-        Assert.Equal(Named(timeline, comboName).Elements().Count(), choices.Length);
+        XElement[] direct = Named(timeline, comboName).Elements().ToArray();
+        XName name = XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml");
+        Assert.Equal(direct.Length, choices.Length);
         for (int i = 0; i < choices.Length; i++)
         {
-            Assert.Equal(i.ToString(System.Globalization.CultureInfo.InvariantCulture), choices[i].Attribute("Tag")?.Value);
+            string index = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(directPrefix + index, direct[i].Attribute(name)?.Value);
+            Assert.Equal(submenuName + index, choices[i].Attribute(name)?.Value);
+            Assert.Equal(index, choices[i].Attribute("Tag")?.Value);
             Assert.Equal("OnSettingsMenuClick", choices[i].Attribute("Click")?.Value);
         }
     }
@@ -56,7 +61,7 @@ public sealed class NarrowWindowTests
         XElement player = Load("Views/Player/PlayerView.xaml");
         XElement quality = Named(player, "QualityButton");
         Assert.Equal("1", quality.Ancestors().First(e => e.Name.LocalName == "ScrollViewer").Attribute("Grid.Row")?.Value);
-        Assert.DoesNotContain(quality.Ancestors(), e => e.Descendants().Any(t => (string?)t.Attribute("Text") == "Reproductor") && e.Name.LocalName == "StackPanel");
+        Assert.DoesNotContain(Named(player, "ViewerTitle").Ancestors(), ancestor => quality.Ancestors().Contains(ancestor) && ancestor.Name.LocalName == "StackPanel");
     }
 
     [Fact]

@@ -2,15 +2,18 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Media;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Inspector;
+using Rodaje.App.Views.Timeline.Logic;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -38,6 +41,7 @@ internal sealed partial class TimelineView : UserControl, IEditorView
     /// <summary>Formato del arrastre desde la biblioteca: el texto es el identificador del medio.</summary>
     public const string MediaIdFormat = "rodaje/media-id";
 
+    private readonly UiText _toolbarText = UiText.Current;
     private readonly TimelineOverlay _overlay = new();
     private readonly HashSet<string> _selection = new(StringComparer.Ordinal);
     private TimelineRenderer? _renderer;
@@ -64,6 +68,7 @@ internal sealed partial class TimelineView : UserControl, IEditorView
     public TimelineView()
     {
         InitializeComponent();
+        ApplyToolbarText();
         SizeChanged += OnTimelineViewSizeChanged;
         Unloaded += OnUnloaded;
     }
@@ -969,6 +974,34 @@ internal sealed partial class TimelineView : UserControl, IEditorView
         }
     }
 
+    private void ApplyToolbarText()
+    {
+        GapSettingsMenu.Text = _toolbarText.Get("Timeline.Toolbar.Gap.Title");
+        RippleSettingsMenu.Text = _toolbarText.Get("Timeline.Toolbar.Ripple.Title");
+        AutomationProperties.SetName(GapBehaviorBox, GapSettingsMenu.Text);
+        AutomationProperties.SetName(RippleModeBox, RippleSettingsMenu.Text);
+
+        ApplyChoice(GapChoice0, GapSettingsMenu0, TimelineToolbarText.Gap(TimelineGapBehavior.LeaveGaps, _toolbarText));
+        ApplyChoice(GapChoice1, GapSettingsMenu1, TimelineToolbarText.Gap(TimelineGapBehavior.MagneticMainTrack, _toolbarText));
+        ApplyChoice(GapChoice2, GapSettingsMenu2, TimelineToolbarText.Gap(TimelineGapBehavior.GlobalRipple, _toolbarText));
+        ApplyChoice(RippleChoice0, RippleSettingsMenu0, TimelineToolbarText.Ripple(RippleMode.AffectedTracks, _toolbarText));
+        ApplyChoice(RippleChoice1, RippleSettingsMenu1, TimelineToolbarText.Ripple(RippleMode.AllTracks, _toolbarText));
+        ApplyChoice(RippleChoice2, RippleSettingsMenu2, TimelineToolbarText.Ripple(RippleMode.AllTracksAndMarkers, _toolbarText));
+
+        string more = _toolbarText.Get("Timeline.Toolbar.More");
+        AutomationProperties.SetName(MoreActionsButton, more);
+        ToolTipService.SetToolTip(MoreActionsButton, more);
+        AutomationProperties.SetName(ZoomSlider, _toolbarText.Get("Timeline.Toolbar.Zoom.Title"));
+        ToolTipService.SetToolTip(ZoomSlider, _toolbarText.Get("Timeline.Toolbar.Zoom.Help"));
+    }
+
+    private static void ApplyChoice(ComboBoxItem direct, RadioMenuFlyoutItem overflow, string label)
+    {
+        direct.Content = label;
+        overflow.Text = label;
+        ToolTipService.SetToolTip(direct, label);
+    }
+
     private void UpdateToolbar()
     {
         if (Session is null)
@@ -1005,29 +1038,31 @@ internal sealed partial class TimelineView : UserControl, IEditorView
         }
 
         // Con la barra plegada el texto elegido se corta: la ayuda lo dice entero.
-        ToolTipService.SetToolTip(GapBehaviorBox, $"{(GapBehaviorBox.SelectedItem as ComboBoxItem)?.Content as string}. Qué hacen Supr, el recorte y el arrastre si queda un hueco");
-        ToolTipService.SetToolTip(RippleModeBox, $"{(RippleModeBox.SelectedItem as ComboBoxItem)?.Content as string}. Qué pistas, marcadores y regiones se desplazan cuando el modo activo usa ripple");
+        string gapHelp = TimelineToolbarText.GapHelp(state.GapBehavior, _toolbarText);
+        string rippleHelp = TimelineToolbarText.RippleHelp(state.RippleMode, _toolbarText);
+        ToolTipService.SetToolTip(GapBehaviorBox, gapHelp);
+        ToolTipService.SetToolTip(RippleModeBox, rippleHelp);
+        AutomationProperties.SetHelpText(GapBehaviorBox, gapHelp);
+        AutomationProperties.SetHelpText(RippleModeBox, rippleHelp);
     }
 
     private void UpdateTooltips()
     {
         ShortcutRegistry registry = _services!.ShortcutRegistry;
-        foreach ((ToggleButton button, string id) in ToolButtons().Concat(ToggleButtons()))
+        foreach ((ButtonBase button, string id) in ToolButtons().Select(b => ((ButtonBase)b.Button, b.ActionId))
+            .Concat(ToggleButtons().Select(b => ((ButtonBase)b.Button, b.ActionId)))
+            .Concat(ActionButtons().Select(b => ((ButtonBase)b.Button, b.ActionId))))
         {
-            ToolTipService.SetToolTip(button, Tip(registry, id));
-        }
-
-        foreach ((Button button, string id) in ActionButtons())
-        {
-            ToolTipService.SetToolTip(button, Tip(registry, id));
+            string label = ToolbarActionLabel(registry, id);
+            AutomationProperties.SetName(button, label);
+            string key = registry.GetKeyText(id, KeyNames.Display);
+            ToolTipService.SetToolTip(button, key.Length == 0 ? label : _toolbarText.Format("Timeline.Toolbar.ShortcutTip", label, key));
         }
 
         foreach ((MenuFlyoutItem item, string id) in FlyoutItems())
         {
-            item.Text = registry.Find(id)?.Label ?? id;
+            item.Text = ToolbarActionLabel(registry, id);
         }
-
-        ToolTipService.SetToolTip(ZoomSlider, "Zoom (Ctrl+rueda sobre las pistas)");
     }
 
     private void OnTimelineViewSizeChanged(object sender, SizeChangedEventArgs e) => UpdateToolbarOverflow(e.NewSize.Width);
@@ -1060,10 +1095,6 @@ internal sealed partial class TimelineView : UserControl, IEditorView
         IgnoreGroupsMenuItem.Visibility = layout.ShowFlyoutSecondaryToggles ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static string Tip(ShortcutRegistry registry, string actionId)
-    {
-        string label = registry.Find(actionId)?.Label ?? actionId;
-        string key = registry.GetKeyText(actionId, KeyNames.Display);
-        return key.Length == 0 ? label : $"{label} ({key})";
-    }
+    private string ToolbarActionLabel(ShortcutRegistry registry, string actionId) =>
+        ShortcutDisplay.Label(actionId, registry.Find(actionId)?.Label ?? actionId, _toolbarText);
 }

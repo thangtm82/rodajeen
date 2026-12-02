@@ -22,14 +22,13 @@
         </Style>
     </UserControl.Resources>
 
-    <DropDownButton x:Name="MenuButton" Height="28" MinHeight="0" Padding="8,0" VerticalAlignment="Center"
-                    AutomationProperties.Name="Herramientas" ToolTipService.ToolTip="Herramientas rápidas: silencios, ritmo, color, subtítulos, voz…">
+    <DropDownButton x:Name="MenuButton" Height="28" MinHeight="0" Padding="8,0" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="6">
             <Grid Width="16" Height="16">
                 <FontIcon x:Name="MenuIcon" Glyph="&#xE90F;" FontSize="{StaticResource IconFontSize}" />
                 <ProgressRing x:Name="MenuRing" Width="14" Height="14" MinWidth="0" MinHeight="0" IsActive="False" Visibility="Collapsed" />
             </Grid>
-            <TextBlock Text="Herramientas" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" />
+            <TextBlock x:Name="MenuLabel" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" />
         </StackPanel>
         <DropDownButton.Flyout>
             <Flyout x:Name="ToolsFlyout" Placement="BottomEdgeAlignedLeft">
