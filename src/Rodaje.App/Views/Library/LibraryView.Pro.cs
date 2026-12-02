@@ -42,7 +42,7 @@ internal sealed partial class LibraryView
     private readonly MenuFlyoutItem _tagsItem = new() { Text = "Etiquetas…", Icon = new FontIcon { Glyph = "" } };
     private readonly MenuFlyoutItem _subclipItem = new() { Text = "Crear subclip con las marcas del origen", Icon = new FontIcon { Glyph = "" } };
     private readonly MenuFlyoutItem _removeSubclipItem = new() { Text = "Quitar el subclip", Icon = new FontIcon { Glyph = "" } };
-    private readonly MenuFlyoutItem _relinkItem = new() { Text = "Volver a enlazar…", Icon = new FontIcon { Glyph = "" } };
+    private readonly MenuFlyoutItem _relinkItem = new() { Icon = new FontIcon { Glyph = "" } };
     private readonly MenuFlyoutItem _multicamItem = new() { Text = "Crear multicámara con la selección", Icon = new FontIcon { Glyph = "" } };
 
     private LibraryQuery Query() => new(_folderId, SearchBox.Text ?? "", _kind, FavoritesToggle.IsChecked == true, _minRating, _mark, _tag, _hideRejected, _collectionId);
@@ -73,6 +73,7 @@ internal sealed partial class LibraryView
                 OrganizationChanged();
             }
         });
+        _relinkItem.Text = _text.Get("Library.Media.Menu.Relink");
         _relinkItem.Click += (_, _) => UiTask.Run(RelinkTargetAsync());
         _multicamItem.Click += (_, _) => UiTask.Run(CreateMulticamAsync());
         _mediaMenu.Items.Insert(_mediaMenu.Items.IndexOf(_moveItem), _ratingItem);
@@ -157,7 +158,7 @@ internal sealed partial class LibraryView
     {
         if (!_subclipItems.TryGetValue(subclip.Id, out MediaItem? item) || item.Subclip != subclip)
         {
-            item = new MediaItem(media, isUsed: true, subclip);
+            item = new MediaItem(media, isUsed: true, _text, subclip);
             _subclipItems[subclip.Id] = item;
         }
 

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Rodaje.App.Services.Format;
 using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -70,7 +72,22 @@ public sealed class MediaFacts
         if (media.HasVideo)
         {
             parts.Add(MediaDetails.Resolution(media));
-            parts.Add(MediaDetails.FrameRate(media));
+            // Keep the original searchable spelling and also index the English spelling.
+            // Search and saved rules must not depend on the current UI language.
+            if (MediaDetails.VideoFrameRate(media) is { } rate)
+            {
+                string invariant = MediaDetails.RateNumber(rate, NumberFormatInfo.InvariantInfo);
+                string legacy = MediaDetails.RateNumber(rate, SpanishNumbers.Format);
+                parts.Add(legacy + " fps");
+                if (!string.Equals(invariant, legacy, StringComparison.Ordinal))
+                {
+                    parts.Add(invariant + " fps");
+                }
+            }
+            else
+            {
+                parts.Add("—");
+            }
         }
 
         if (date is { } d)

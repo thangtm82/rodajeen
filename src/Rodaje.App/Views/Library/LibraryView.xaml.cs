@@ -84,13 +84,13 @@ internal sealed partial class LibraryView : UserControl, IEditorView
     {
         InitializeComponent();
         ApplyLibraryText();
-        _addItem = MenuItem("Añadir a la línea de tiempo", "\uE710", (_, _) => AppendTarget());
-        _replaceItem = MenuItem("Reemplazar el clip seleccionado", "\uE8AB", (_, _) => UiTask.Run(ReplaceSelectedAsync()));
-        _proxyItem = MenuItem("Generar proxy", "\uE8B1", (_, _) => UiTask.Run(GenerateProxyAsync()));
-        _revealItem = MenuItem("Mostrar en el Explorador", "\uEC50", (_, _) => RevealTarget());
-        _removeItem = MenuItem("Quitar del proyecto", "\uE74D", (_, _) => RemoveTarget());
+        _addItem = MenuItem(_text.Get("Library.Media.Menu.Append"), "\uE710", (_, _) => AppendTarget());
+        _replaceItem = MenuItem(_text.Get("Library.Media.Menu.Replace"), "\uE8AB", (_, _) => UiTask.Run(ReplaceSelectedAsync()));
+        _proxyItem = MenuItem(_text.Get("Library.Media.Proxy.Generate"), "\uE8B1", (_, _) => UiTask.Run(GenerateProxyAsync()));
+        _revealItem = MenuItem(_text.Get("Library.Media.Menu.Reveal"), "\uEC50", (_, _) => RevealTarget());
+        _removeItem = MenuItem(_text.Get("Library.Media.Menu.Remove"), "\uE74D", (_, _) => RemoveTarget());
         _mediaMenu.Items.Add(_addItem);
-        _mediaMenu.Items.Add(MenuItem("Abrir en el visor de origen", "", (_, _) => OpenTargetInSource()));
+        _mediaMenu.Items.Add(MenuItem(_text.Get("Library.Media.Menu.OpenSource"), "", (_, _) => OpenTargetInSource()));
         _mediaMenu.Items.Add(_replaceItem);
         _mediaMenu.Items.Add(_proxyItem);
         _roomProxyItem = MenuItem("Pedir la copia ligera a quien hospeda", "\uE8C4", (_, _) => UiTask.Run(RequestRoomProxyAsync()));
@@ -99,8 +99,8 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         _mediaMenu.Items.Add(_roomOriginalItem);
         _roomOriginalsAllItem = MenuItem("Pedir todos los originales", "\uE896", (_, _) => UiTask.Run(RequestAllOriginalsAsync()));
         _mediaMenu.Items.Add(_roomOriginalsAllItem);
-        _favoriteItem = MenuItem("Añadir a favoritos", "\uE734", (_, _) => ToggleFavoriteTarget());
-        _moveItem = new MenuFlyoutSubItem { Text = "Mover a", Icon = new FontIcon { Glyph = "\uE8DE" } };
+        _favoriteItem = MenuItem(_text.Get("Library.Media.Menu.AddFavorite"), "\uE734", (_, _) => ToggleFavoriteTarget());
+        _moveItem = new MenuFlyoutSubItem { Text = _text.Get("Library.Media.Menu.Move"), Icon = new FontIcon { Glyph = "\uE8DE" } };
         _mediaMenu.Items.Add(_revealItem);
         _mediaMenu.Items.Add(new MenuFlyoutSeparator());
         _mediaMenu.Items.Add(_favoriteItem);
@@ -292,7 +292,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             else
             {
                 // La portada se pide al hacerse visible (OnMediaContainerChanging), no aquí: con cientos de medios se haría todo.
-                item = new MediaItem(m, used.Contains(m.Id));
+                item = new MediaItem(m, used.Contains(m.Id), _text);
                 if (old is not null && old.Path == item.Path)
                 {
                     item.CopyFrom(old);
@@ -698,21 +698,21 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         _menuTarget = item;
         _replaceItem.IsEnabled = ReplaceTargetClip() is not null;
         _revealItem.IsEnabled = !item.IsOffline;
-        _revealItem.Text = item.IsOffline ? "Mostrar en el Explorador (falta el archivo)" : "Mostrar en el Explorador";
+        _revealItem.Text = item.IsOffline ? _text.Get("Library.Media.Menu.RevealMissing") : _text.Get("Library.Media.Menu.Reveal");
         _proxyItem.IsEnabled = MediaDetails.CanGenerateProxy(item.IsStillImage, item.HasVideo, item.IsOffline);
         if (item.IsStillImage)
         {
-            _proxyItem.Text = "Generar proxy (no aplica a imágenes fijas)";
-            ToolTipService.SetToolTip(_proxyItem, "No aplica a imágenes fijas.");
+            _proxyItem.Text = _text.Get("Library.Media.Proxy.Still");
+            ToolTipService.SetToolTip(_proxyItem, _text.Get("Library.Media.Proxy.StillTip"));
         }
         else if (item.IsOffline)
         {
-            _proxyItem.Text = "Generar proxy (falta el archivo)";
-            ToolTipService.SetToolTip(_proxyItem, "El archivo original no está donde dice el proyecto. Vuelve a enlazarlo primero.");
+            _proxyItem.Text = _text.Get("Library.Media.Proxy.Missing");
+            ToolTipService.SetToolTip(_proxyItem, _text.Get("Library.Media.Proxy.MissingTip"));
         }
         else
         {
-            _proxyItem.Text = "Generar proxy";
+            _proxyItem.Text = _text.Get("Library.Media.Proxy.Generate");
             ToolTipService.SetToolTip(_proxyItem, null);
         }
         _roomProxyItem.Visibility = item.IsOffline && !item.IsSubclip && _services?.Collab?.Proxies?.CanRequest(item.Id) == true
@@ -735,9 +735,9 @@ internal sealed partial class LibraryView : UserControl, IEditorView
                 : $"Pedir todos los originales ({missing.Count} {(missing.Count == 1 ? "medio" : "medios")})";
         }
         _removeItem.IsEnabled = !item.IsUsed;
-        _removeItem.Text = item.IsUsed ? "Quitar del proyecto (está en uso)" : "Quitar del proyecto";
+        _removeItem.Text = item.IsUsed ? _text.Get("Library.Media.Menu.RemoveUsed") : _text.Get("Library.Media.Menu.Remove");
         bool favorite = _organization.IsFavorite(item.Id);
-        _favoriteItem.Text = favorite ? "Quitar de favoritos" : "Añadir a favoritos";
+        _favoriteItem.Text = favorite ? _text.Get("Library.Media.Menu.RemoveFavorite") : _text.Get("Library.Media.Menu.AddFavorite");
         _favoriteItem.Icon = new FontIcon { Glyph = favorite ? "\uE735" : "\uE734" };
         FillMoveMenu(item);
         UpdateProMenu(item);
@@ -801,7 +801,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         }
         catch (EditException ex)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudo reemplazar", ex.Message);
+            session.Notify(NotificationSeverity.Warning, _text.Get("Library.Media.Menu.ReplaceFailed"), ex.Message);
             return;
         }
 
@@ -815,14 +815,14 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "El medio nuevo es más corto",
+                Title = _text.Get("Library.Media.Menu.ReplaceShorter"),
                 Content = new TextBlock
                 {
-                    Text = $"«{item.Name}» dura menos que lo que usa el clip: pasará de {Rodaje.Engine.Presentation.Timecode.Format(preview.OldDuration)} a {Rodaje.Engine.Presentation.Timecode.Format(preview.NewDuration)} (lo que viene después no se corre). Los efectos y los keyframes se conservan. Se puede deshacer con Ctrl+Z.",
+                    Text = _text.Format("Library.Media.Menu.ReplaceWarning", item.Name, Rodaje.Engine.Presentation.Timecode.Format(preview.OldDuration), Rodaje.Engine.Presentation.Timecode.Format(preview.NewDuration)),
                     TextWrapping = TextWrapping.Wrap,
                 },
-                PrimaryButtonText = "Reemplazar y acortar",
-                CloseButtonText = "Cancelar",
+                PrimaryButtonText = _text.Get("Library.Media.Menu.ReplaceAndShorten"),
+                CloseButtonText = _text.Get("Library.Media.Menu.Cancel"),
                 DefaultButton = ContentDialogButton.Close,
             };
             if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary)
@@ -843,7 +843,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
 
         if (!File.Exists(item.Path))
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "No se encuentra el archivo", item.Path);
+            _services.Session.Notify(NotificationSeverity.Warning, _text.Get("Library.Media.Menu.FileMissing"), item.Path);
             return;
         }
 
@@ -853,7 +853,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "No se pudo abrir el Explorador", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, _text.Get("Library.Media.Menu.RevealFailed"), ex.Message);
         }
     }
 
@@ -889,14 +889,14 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         try
         {
             await resolver.RequestProxyAsync(item.Path);
-            session.Notify(NotificationSeverity.Success, "Proxy listo", $"La vista previa de «{item.Name}» usa el proxy en cuanto se actualiza.");
+            session.Notify(NotificationSeverity.Success, _text.Get("Library.Media.Proxy.Done"), _text.Format("Library.Media.Proxy.DoneTip", item.Name));
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception ex) when (ex is ProxyGenerationException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            session.Notify(NotificationSeverity.Error, $"No se pudo generar el proxy de «{item.Name}»", ex.Message);
+            session.Notify(NotificationSeverity.Error, _text.Format("Library.Media.Proxy.Error", item.Name), ex.Message);
         }
     }
 
@@ -1125,10 +1125,10 @@ internal sealed partial class LibraryView : UserControl, IEditorView
     {
         string badge = status.State switch
         {
-            ProxyState.Queued => "Proxy en cola",
-            ProxyState.Generating => $"Proxy {status.Progress * 100:0} %",
-            ProxyState.Ready => "Proxy",
-            ProxyState.Failed => "Proxy falló",
+            ProxyState.Queued => _text.Get("Library.Media.Proxy.Queued"),
+            ProxyState.Generating => _text.Format("Library.Media.Proxy.Progress", (status.Progress * 100).ToString("0", _text.NumberFormat)),
+            ProxyState.Ready => _text.Get("Library.Media.Proxy.Ready"),
+            ProxyState.Failed => _text.Get("Library.Media.Proxy.Failed"),
             _ => "",
         };
         foreach (MediaItem item in _allMedia.Where(i => string.Equals(i.Path, status.SourcePath, StringComparison.OrdinalIgnoreCase)))
@@ -1205,7 +1205,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         string[] paths = await Task.Run(() => WatchedFolderScanner.ExpandFolders(dropped));
         if (paths.Length == 0)
         {
-            services.Session.Notify(NotificationSeverity.Informational, "Nada que importar", "Lo soltado no trae videos, audios ni imágenes.");
+            services.Session.Notify(NotificationSeverity.Informational, _text.Get("Library.Media.NothingToImport"), _text.Get("Library.Media.NothingToImportTip"));
             return;
         }
 
