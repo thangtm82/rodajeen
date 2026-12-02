@@ -1,4 +1,7 @@
 using System.Xml.Linq;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Settings;
+using Rodaje.App.Views.Player;
 
 namespace Rodaje.App.Tests.Shell;
 
@@ -25,10 +28,21 @@ public sealed class MenuPanelsConsistencyTests
         string root = RepositoryRoot();
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
-        XElement player = XDocument.Load(Path.Combine(root, "src", "Rodaje.App", "Views", "Player", "PlayerView.xaml")).Root!;
+        string playerFolder = Path.Combine(root, "src", "Rodaje.App", "Views", "Player");
+        XElement player = XDocument.Load(Path.Combine(playerFolder, "PlayerView.xaml")).Root!;
+        XElement auto = player.Descendants(xaml + "RadioMenuFlyoutItem").Single(e => (string?)e.Attribute(x + "Name") == "QualityAutoItem");
 
-        Assert.Equal("Auto", player.Descendants(xaml + "DropDownButton").Single(e => (string?)e.Attribute(x + "Name") == "QualityButton").Attribute("Content")?.Value);
-        Assert.Equal("Auto", player.Descendants(xaml + "RadioMenuFlyoutItem").Single(e => (string?)e.Attribute("Tag") == "Auto").Attribute("Text")?.Value);
+        Assert.Contains(player.Descendants(xaml + "DropDownButton"), e => (string?)e.Attribute(x + "Name") == "QualityButton");
+        Assert.Equal("Auto", (string?)auto.Attribute("Tag"));
+        string code = File.ReadAllText(Path.Combine(playerFolder, "PlayerView.xaml.cs"));
+        Assert.Contains("QualityButton.Content = QualityAutoItem.Text;", code, StringComparison.Ordinal);
+        Assert.Contains("""QualityAutoItem.Text = _viewerText.Get("Viewer.Quality.Auto");""", code, StringComparison.Ordinal);
+        foreach (string locale in new[] { "en", "es" })
+        {
+            var text = new UiText(locale);
+            Assert.Equal("Auto", text.Get("Viewer.Quality.Auto"));
+            Assert.Equal("Auto", ViewerText.Quality(PreviewQuality.Auto, divisor: 1, text));
+        }
     }
 
     private static IEnumerable<string> EnumNames(string source)
