@@ -1,8 +1,10 @@
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Markers;
+using Rodaje.App.Views.Timeline.Logic;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
 using Rodaje.Core.Model;
@@ -83,44 +85,43 @@ internal sealed partial class TimelineView
     }
 
     /// <summary>Colores, grupos, sincronía y huecos en el menú del clip.</summary>
-    private void AddOrganizeItems(MenuFlyout menu)
+    private void AddOrganizeItems(MenuFlyout menu, UiText text)
     {
         EditorSession session = Session!;
         menu.Items.Add(new MenuFlyoutSeparator());
-        var color = new MenuFlyoutSubItem { Text = "Color" };
+        var color = new MenuFlyoutSubItem { Text = text.Get("Timeline.ClipMenu.Color") };
         string? current = session.SelectedClipIds.Select(id => session.Sequence.FindClip(id)?.Clip.Color).FirstOrDefault();
         foreach ((string name, string? hex) in MarkersPanel.Palette)
         {
-            var item = new RadioMenuFlyoutItem { Text = name, GroupName = "color-clip", IsChecked = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) };
+            var item = new RadioMenuFlyoutItem { Text = ClipMenuText.Color(hex, name, text), GroupName = "color-clip", IsChecked = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) };
             item.Click += (_, _) => session.SetSelectionColor(hex);
             color.Items.Add(item);
         }
 
         menu.Items.Add(color);
         ShortcutRegistry registry = _services!.ShortcutRegistry;
-        var group = new MenuFlyoutItem { Text = "Agrupar", IsEnabled = session.SelectedClipIds.Count > 1, KeyboardAcceleratorTextOverride = registry.GetKeyText(GroupId, KeyNames.Display) };
+        var group = new MenuFlyoutItem { Text = ShortcutDisplay.Label(GroupId, "Agrupar", text), IsEnabled = session.SelectedClipIds.Count > 1, KeyboardAcceleratorTextOverride = registry.GetKeyText(GroupId, KeyNames.Display) };
         group.Click += (_, _) => session.GroupSelection();
         menu.Items.Add(group);
         bool grouped = session.SelectedClipIds.Any(id => session.Sequence.FindClip(id)?.Clip.GroupId is not null);
-        var ungroup = new MenuFlyoutItem { Text = "Desagrupar", IsEnabled = grouped, KeyboardAcceleratorTextOverride = registry.GetKeyText(UngroupId, KeyNames.Display) };
+        var ungroup = new MenuFlyoutItem { Text = ShortcutDisplay.Label(UngroupId, "Desagrupar", text), IsEnabled = grouped, KeyboardAcceleratorTextOverride = registry.GetKeyText(UngroupId, KeyNames.Display) };
         ungroup.Click += (_, _) => session.UngroupSelection();
         menu.Items.Add(ungroup);
 
         IReadOnlyList<SyncOffset> desync = LinkSync.Find(session.Sequence);
         if (desync.FirstOrDefault(o => session.SelectedClipIds.Contains(o.ClipId)) is { ClipId: not null } offset)
         {
-            string frames = Rodaje.App.Services.Titles.ClipLabels.SyncFrames(offset.Frames(session.Sequence.FrameRate));
-            var resync = new MenuFlyoutSubItem { Text = $"Volver a sincronizar ({frames} fotogramas)" };
-            var move = new MenuFlyoutItem { Text = "Mover a su lugar" };
+            var resync = new MenuFlyoutSubItem { Text = ClipMenuText.Resync(offset.Frames(session.Sequence.FrameRate), text) };
+            var move = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.ResyncMove") };
             move.Click += (_, _) => session.Resync(offset.ClipId, ResyncMode.Move);
-            var slip = new MenuFlyoutItem { Text = "Deslizar su contenido" };
+            var slip = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.ResyncSlip") };
             slip.Click += (_, _) => session.Resync(offset.ClipId, ResyncMode.Slip);
             resync.Items.Add(move);
             resync.Items.Add(slip);
             menu.Items.Add(resync);
         }
 
-        var gaps = new MenuFlyoutItem { Text = "Cerrar todos los huecos de la pista", KeyboardAcceleratorTextOverride = registry.GetKeyText(CloseGapsId, KeyNames.Display) };
+        var gaps = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.CloseTrackGaps"), KeyboardAcceleratorTextOverride = registry.GetKeyText(CloseGapsId, KeyNames.Display) };
         gaps.Click += (_, _) => session.CloseAllGaps();
         menu.Items.Add(gaps);
     }

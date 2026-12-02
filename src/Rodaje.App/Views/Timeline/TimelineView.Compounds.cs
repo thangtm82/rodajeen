@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
@@ -26,14 +27,14 @@ internal sealed partial class TimelineView
         router.Bind(TimelineActionIds.LeaveCompound, () => Session!.LeaveCompound(), () => Session?.SequencePath.Count > 1);
     }
 
-    private void AddCompoundItems(MenuFlyout menu)
+    private void AddCompoundItems(MenuFlyout menu, UiText text)
     {
         EditorSession session = Session!;
         menu.Items.Add(new MenuFlyoutSeparator());
         ShortcutRegistry registry = _services!.ShortcutRegistry;
         var create = new MenuFlyoutItem
         {
-            Text = "Crear clip compuesto",
+            Text = ShortcutDisplay.Label(TimelineActionIds.CreateCompound, "Crear clip compuesto", text),
             IsEnabled = session.CanCreateCompound,
             KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.CreateCompound, KeyNames.Display),
         };
@@ -41,10 +42,10 @@ internal sealed partial class TimelineView
         menu.Items.Add(create);
         if (session.SelectedCompoundId is { } compound)
         {
-            var open = new MenuFlyoutItem { Text = "Abrir clip compuesto" };
+            var open = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.OpenCompound") };
             open.Click += (_, _) => session.EnterCompound(compound);
             menu.Items.Add(open);
-            var decompose = new MenuFlyoutItem { Text = "Descomponer clip compuesto", KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.DecomposeCompound, KeyNames.Display) };
+            var decompose = new MenuFlyoutItem { Text = ShortcutDisplay.Label(TimelineActionIds.DecomposeCompound, "Descomponer clip compuesto", text), KeyboardAcceleratorTextOverride = registry.GetKeyText(TimelineActionIds.DecomposeCompound, KeyNames.Display) };
             decompose.Click += (_, _) => session.DecomposeCompound(compound);
             menu.Items.Add(decompose);
         }

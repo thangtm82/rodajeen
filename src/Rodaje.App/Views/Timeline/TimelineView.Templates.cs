@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.MotionTemplates;
@@ -15,7 +16,7 @@ namespace Rodaje.App.Views.Timeline;
 /// </summary>
 internal sealed partial class TimelineView
 {
-    private void AddTemplateItems(MenuFlyout menu)
+    private void AddTemplateItems(MenuFlyout menu, UiText text)
     {
         EditorSession session = Session!;
         IReadOnlyList<Clip> titles = TemplateAuthoring.Titles(session.Sequence, session.SelectedClipIds);
@@ -28,8 +29,8 @@ internal sealed partial class TimelineView
         menu.Items.Add(new MenuFlyoutSeparator());
         if (titles.Count > 0)
         {
-            var save = new MenuFlyoutItem { Text = "Guardar como plantilla…" };
-            ToolTipService.SetToolTip(save, "Guarda los títulos seleccionados como una plantilla de movimiento en tus complementos propios; tú eliges qué campos se podrán cambiar");
+            var save = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.SaveTemplate") };
+            ToolTipService.SetToolTip(save, text.Get("Timeline.ClipMenu.SaveTemplateHelp"));
             save.Click += (_, _) => UiTask.Run(SaveTemplateAsync(titles));
             menu.Items.Add(save);
         }
@@ -37,7 +38,7 @@ internal sealed partial class TimelineView
         if (template is not null)
         {
             string id = template.Id;
-            var convert = new MenuFlyoutItem { Text = "Convertir en títulos" };
+            var convert = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.ConvertToTitles") };
             convert.Click += (_, _) => session.ConvertTemplateToTitles(id);
             menu.Items.Add(convert);
         }

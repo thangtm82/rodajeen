@@ -1,3 +1,5 @@
+using System.Globalization;
+using Rodaje.App.Services.Format;
 using Rodaje.Core.Model;
 
 namespace Rodaje.App.Services.Titles;
@@ -25,11 +27,13 @@ public static class ClipLabels
     /// <summary>
     /// El aviso de desfase de un clip con su enlazado: «+3», «−12»; con menos de un cuadro, una cifra decimal («+0,5»).
     /// </summary>
-    public static string SyncFrames(double frames)
+    public static string SyncFrames(double frames) => SyncFrames(frames, SpanishNumbers.Format);
+
+    internal static string SyncFrames(double frames, NumberFormatInfo numbers)
     {
         double rounded = Math.Abs(frames) >= 1 ? Math.Round(frames) : Math.Round(frames, 1);
         string sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "±";
-        string number = Math.Abs(rounded).ToString(Math.Abs(rounded) >= 1 ? "0" : "0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+        string number = Math.Abs(rounded).ToString(Math.Abs(rounded) >= 1 ? "0" : "0.0", numbers);
         return sign + number;
     }
 
