@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.LongActions;
 using Rodaje.App.Services.Shortcuts;
@@ -24,6 +25,10 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
     public ToolsBar()
     {
         InitializeComponent();
+        UiText text = UiText.Current;
+        MenuLabel.Text = text.Get("Timeline.Toolbar.QuickTools");
+        AutomationProperties.SetName(MenuButton, MenuLabel.Text);
+        ToolTipService.SetToolTip(MenuButton, text.Get("Timeline.Toolbar.QuickTools.Help"));
     }
 
     public void Attach(EditorServices services)
