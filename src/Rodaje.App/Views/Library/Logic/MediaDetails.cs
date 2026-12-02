@@ -1,4 +1,6 @@
 using System.Globalization;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Format;
 using Rodaje.Engine.Presentation;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -11,10 +13,17 @@ public static class MediaDetails
     /// <summary>Lo que se ve mientras el códec se está leyendo del archivo.</summary>
     public const string Pending = "…";
 
-    public static string DurationText(MediaRef media, Subclip? subclip = null)
+    private static class Legacy
+    {
+        internal static readonly UiText Spanish = new("es");
+    }
+
+    public static string DurationText(MediaRef media, Subclip? subclip = null) => DurationText(media, subclip, Legacy.Spanish);
+
+    internal static string DurationText(MediaRef media, Subclip? subclip, UiText text)
     {
         ArgumentNullException.ThrowIfNull(media);
-        return media.IsStillImage ? "Imagen" : Timecode.Format(subclip?.Duration ?? media.Duration);
+        return media.IsStillImage ? text.Get("Library.Media.Image") : Timecode.Format(subclip?.Duration ?? media.Duration);
     }
 
     /// <summary>«1920×1080», o «—» si es solo audio.</summary>
@@ -33,23 +42,29 @@ public static class MediaDetails
     public static bool CanGenerateProxy(bool isStillImage, bool hasVideo, bool offline) => hasVideo && !isStillImage && !offline;
 
     /// <summary>«30 fps», «29,97 fps», «23,976 fps»; «—» en una foto o un audio.</summary>
-    public static string FrameRate(MediaRef media)
+    public static string FrameRate(MediaRef media) => FrameRate(media, Legacy.Spanish);
+
+    internal static string FrameRate(MediaRef media, UiText text) =>
+        VideoFrameRate(media) is { } rate ? text.Format("Library.Media.Fps", RateNumber(rate, text.NumberFormat)) : "—";
+
+    internal static Rational? VideoFrameRate(MediaRef media)
     {
         ArgumentNullException.ThrowIfNull(media);
-        return media.HasVideo && media.FrameRate is { } rate && LibraryFilter.KindOf(media) == LibraryKind.Video
-            ? FrameRate(rate)
-            : "—";
+        return media.HasVideo && LibraryFilter.KindOf(media) == LibraryKind.Video ? media.FrameRate : null;
     }
 
-    public static string FrameRate(Rational rate)
+    public static string FrameRate(Rational rate) => RateNumber(rate, SpanishNumbers.Format) + " fps";
+
+    internal static string RateNumber(Rational rate, NumberFormatInfo format)
     {
         double value = rate.ToDouble();
-        string text = value.ToString(Math.Abs(value - Math.Round(value)) < 0.0005 ? "0" : "0.###", CultureInfo.InvariantCulture);
-        return text.Replace('.', ',') + " fps";
+        return value.ToString(Math.Abs(value - Math.Round(value)) < 0.0005 ? "0" : "0.###", format);
     }
 
     /// <summary>«48 kHz estéreo», «44,1 kHz mono», o «—» si no tiene sonido.</summary>
-    public static string Audio(MediaRef media)
+    public static string Audio(MediaRef media) => Audio(media, Legacy.Spanish);
+
+    internal static string Audio(MediaRef media, UiText text)
     {
         ArgumentNullException.ThrowIfNull(media);
         if (!media.HasAudio || media.SampleRate <= 0)
@@ -57,16 +72,26 @@ public static class MediaDetails
             return "—";
         }
 
-        string rate = (media.SampleRate / 1000.0).ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',') + " kHz";
-        string channels = media.AudioChannels switch
-        {
-            1 => "mono",
-            2 => "estéreo",
-            > 2 => $"{media.AudioChannels} canales",
-            _ => "",
-        };
-        return channels.Length == 0 ? rate : $"{rate} {channels}";
+        string rate = (media.SampleRate / 1000.0).ToString("0.#", text.NumberFormat);
+        return media.AudioChannels > 0
+            ? text.Format("Library.Media.AudioWithChannels", rate, AudioChannels(media.AudioChannels, text))
+            : text.Format("Library.Media.AudioRate", rate);
     }
+
+    internal static string AudioChannels(int count, UiText text) => count switch
+    {
+        1 => text.Get("Library.Media.Mono"),
+        2 => text.Get("Library.Media.Stereo"),
+        > 2 => text.Format("Library.Media.Channels", count.ToString("0", text.NumberFormat)),
+        _ => text.Get("Library.Media.Audio"),
+    };
+
+    internal static string TagsTooltip(string tags, UiText text) => text.Format("Library.Media.TagsTip", tags);
+
+    internal static string DuplicateTooltip(string name, UiText text) => text.Format("Library.Media.DuplicateTip", name);
+
+    internal static string SubclipTooltip(string name, Time offset, UiText text) =>
+        text.Format("Library.Media.SubclipTip", name, Timecode.Format(offset));
 
     /// <summary>Nombre conocido del códec según FFmpeg (<c>h264</c> → «H.264»); el de FFmpeg en mayúsculas si no se conoce.</summary>
     public static string CodecName(string? ffmpegName)
@@ -119,20 +144,23 @@ public static class MediaDetails
     }
 
     /// <summary>Texto de ayuda con todos los datos del medio, para la ficha o la fila.</summary>
-    public static string Summary(MediaRef media, string durationText, string codecs)
+    public static string Summary(MediaRef media, string durationText, string codecs) =>
+        Summary(media, durationText, codecs, Legacy.Spanish);
+
+    internal static string Summary(MediaRef media, string durationText, string codecs, UiText text)
     {
         ArgumentNullException.ThrowIfNull(media);
         var parts = new List<string> { durationText };
         if (media.HasVideo)
         {
             parts.Add(Resolution(media));
-            if (FrameRate(media) is { } fps && fps != "—")
+            if (FrameRate(media, text) is { } fps && fps != "—")
             {
                 parts.Add(fps);
             }
         }
 
-        if (Audio(media) is { } audio && audio != "—")
+        if (Audio(media, text) is { } audio && audio != "—")
         {
             parts.Add(audio);
         }

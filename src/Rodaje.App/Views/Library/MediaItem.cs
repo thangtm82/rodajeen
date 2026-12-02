@@ -8,7 +8,6 @@ using Rodaje.App.Services.Packages;
 using Rodaje.App.Views.Shared;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
-using Rodaje.Engine.Presentation;
 using Rodaje.Packages;
 
 namespace Rodaje.App.Views.Library;
@@ -18,7 +17,7 @@ namespace Rodaje.App.Views.Library;
 /// estado del proxy, valoración, marca, etiquetas, metadatos y avisos (sin conexión, repetido). Un subclip es una ficha
 /// más del mismo medio con su tramo.
 /// </summary>
-internal sealed partial class MediaItem(MediaRef media, bool isUsed, Subclip? subclip = null) : ObservableObject
+internal sealed partial class MediaItem(MediaRef media, bool isUsed, UiText text, Subclip? subclip = null) : ObservableObject
 {
     private readonly MediaRef _source = media.Clone();
     private ImageSource? _thumbnail;
@@ -61,17 +60,23 @@ internal sealed partial class MediaItem(MediaRef media, bool isUsed, Subclip? su
     /// <summary>Algún clip lo usa (no se puede quitar del proyecto).</summary>
     public bool IsUsed { get; set; } = isUsed;
 
-    public string DurationText { get; } = MediaDetails.DurationText(media, subclip);
+    public string DurationText { get; } = MediaDetails.DurationText(media, subclip, text);
 
     public string Detail { get; } = media.HasVideo
         ? string.Create(CultureInfo.InvariantCulture, $"{media.Width}×{media.Height}")
-        : media.AudioChannels switch { 1 => "mono", 2 => "estéreo", > 2 => $"{media.AudioChannels} canales", _ => "audio" };
+        : MediaDetails.AudioChannels(media.AudioChannels, text);
+
+    public string OfflineLabel { get; } = text.Get("Library.Media.Offline");
+    public string DuplicateLabel { get; } = text.Get("Library.Media.Duplicate");
+    public string SubclipLabel { get; } = text.Get("Library.Media.Subclip");
+    public string FavoriteLabel { get; } = text.Get("Library.Media.Favorite");
+    public string RejectedLabel { get; } = text.Get("Library.Media.Rejected");
 
     public string Tooltip
     {
         get
         {
-            var lines = new List<string> { Name, Path, MediaDetails.Summary(_source, DurationText, _codecs) };
+            var lines = new List<string> { Name, Path, MediaDetails.Summary(_source, DurationText, _codecs, text) };
             if (Camera is { Length: > 0 } || Created is not null)
             {
                 lines.Add(string.Join(" · ", new[] { DateText, Camera ?? "" }.Where(t => t.Length > 0 && t != "—")));
@@ -79,22 +84,22 @@ internal sealed partial class MediaItem(MediaRef media, bool isUsed, Subclip? su
 
             if (_tagsText.Length > 0)
             {
-                lines.Add("Etiquetas: " + _tagsText);
+                lines.Add(MediaDetails.TagsTooltip(_tagsText, text));
             }
 
             if (_offline)
             {
-                lines.Add("Sin conexión: el archivo no está donde dice el proyecto. Menú › Volver a enlazar…");
+                lines.Add(text.Get("Library.Media.OfflineTip"));
             }
 
             if (_duplicateOf.Length > 0)
             {
-                lines.Add("Repetido: " + _duplicateOf);
+                lines.Add(MediaDetails.DuplicateTooltip(_duplicateOf, text));
             }
 
             if (IsSubclip)
             {
-                lines.Add($"Subclip de «{_source.Name}» desde {Timecode.Format(Offset)}");
+                lines.Add(MediaDetails.SubclipTooltip(_source.Name, Offset, text));
             }
 
             return string.Join("\n", lines);
@@ -171,7 +176,7 @@ internal sealed partial class MediaItem(MediaRef media, bool isUsed, Subclip? su
     public string ResolutionText { get; } = MediaDetails.Resolution(media);
 
     /// <summary>Columna de datos: «29,97 fps» o «—» en una foto o un audio.</summary>
-    public string FrameRateText { get; } = MediaDetails.FrameRate(media);
+    public string FrameRateText { get; } = MediaDetails.FrameRate(media, text);
 
     /// <summary>Columna de datos: «H.264 · AAC»; se lee del archivo la primera vez que se muestra la lista.</summary>
     public string Codecs => _codecs;
