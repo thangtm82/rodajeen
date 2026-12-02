@@ -2,10 +2,12 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Collab;
 using Rodaje.App.Services.Crashes;
@@ -71,6 +73,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
     private ScrollViewer? _mediaScroller;
     private bool _coverScanScheduled;
     private PreviewProxies? _proxies;
+    private readonly UiText _text = UiText.Current;
     private LibraryCategory _category = LibraryCategory.Media;
     private MediaItem? _menuTarget;
     private ElementApplier? _applier;
@@ -80,6 +83,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
     public LibraryView()
     {
         InitializeComponent();
+        ApplyLibraryText();
         _addItem = MenuItem("Añadir a la línea de tiempo", "\uE710", (_, _) => AppendTarget());
         _replaceItem = MenuItem("Reemplazar el clip seleccionado", "\uE8AB", (_, _) => UiTask.Run(ReplaceSelectedAsync()));
         _proxyItem = MenuItem("Generar proxy", "\uE8B1", (_, _) => UiTask.Run(GenerateProxyAsync()));
@@ -105,6 +109,48 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         _mediaMenu.Items.Add(_removeItem);
         AddProMenuItems();
         KindButton.Flyout = FilterFlyout();
+    }
+
+    private void ApplyLibraryText()
+    {
+        foreach (RadioButton tab in CategoryRail.Children.OfType<RadioButton>())
+        {
+            if (tab.Tag is string tag)
+            {
+                SetLabel(tab, _text.Get("Library.Category." + tag));
+            }
+        }
+
+        CategoryTitle.Text = _text.Get("Library.Category." + _category);
+        ImportButton.Content = _text.Get("Library.Control.Import");
+        SetLabel(ImportButton, _text.Get("Library.Control.Import"), _text.Get("Library.Control.ImportTip"));
+        SetLabel(NewFolderButton, _text.Get("Library.Control.NewFolder"), _text.Get("Library.Control.NewFolderTip"));
+        SetLabel(PluginsButton, _text.Get("Library.Control.Plugins"), _text.Get("Library.Control.PluginsTip"));
+        SearchBox.PlaceholderText = _text.Get("Library.Control.Search");
+        SetLabel(SearchBox, _text.Get("Library.Control.SearchName"), _text.Get("Library.Control.SearchTip"));
+        SetLabel(KindButton, _text.Get("Library.Control.Filters"));
+        SetLabel(FavoritesToggle, _text.Get("Library.Control.FavoritesOnly"), _text.Get("Library.Control.FavoritesTip"));
+        SetLabel(DetailsToggle, _text.Get("Library.Control.Details"), _text.Get("Library.Control.DetailsTip"));
+        SetLabel(UpButton, _text.Get("Library.Control.ParentFolder"), _text.Get("Library.Control.ParentFolderTip"));
+
+        SetHeading(ResolutionHeading, _text.Get("Library.Column.Resolution"));
+        SetHeading(DurationHeading, _text.Get("Library.Column.Duration"));
+        SetHeading(FrameRateHeading, _text.Get("Library.Column.FrameRate"));
+        SetHeading(CodecHeading, _text.Get("Library.Column.Codec"));
+        SetHeading(DateHeading, _text.Get("Library.Column.Date"));
+        SetHeading(CameraHeading, _text.Get("Library.Column.Camera"));
+    }
+
+    private static void SetLabel(FrameworkElement element, string name, string? tip = null)
+    {
+        AutomationProperties.SetName(element, name);
+        ToolTipService.SetToolTip(element, tip ?? name);
+    }
+
+    private static void SetHeading(TextBlock heading, string text)
+    {
+        heading.Text = text;
+        ToolTipService.SetToolTip(heading, text);
     }
 
     public ObservableCollection<MediaItem> Media { get; } = [];
@@ -139,7 +185,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         _markersOpen = false;
         _transcriptOpen = true;
         TranscriptTab.IsChecked = true;
-        CategoryTitle.Text = "Transcripción";
+        CategoryTitle.Text = _text.Get("Library.Category.Transcript");
         UpdateVisibility();
         TranscriptView.Refresh();
     }
@@ -346,11 +392,11 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         string? empty = special ? null : _category switch
         {
             LibraryCategory.Media when !library =>
-                "Importa videos o audios, o arrástralos aquí. Doble clic en uno lo añade al final de la pista principal; también puedes arrastrarlo a la línea de tiempo.",
-            LibraryCategory.Media when Media.Count == 0 && Folders.Count == 0 && LibraryFilter.EmptyMessage(query, FolderHasMedia()) is { Length: > 0 } message => message,
+                _text.Get("Library.Empty.Library"),
+            LibraryCategory.Media when Media.Count == 0 && Folders.Count == 0 && LibraryFilter.EmptyMessage(query, FolderHasMedia(), _text) is { Length: > 0 } message => message,
             LibraryCategory.Audio when AudioMedia.Count == 0 && Sounds.Count == 0 =>
-                "Importa música o efectos de sonido, o instala un paquete de sonidos desde Complementos.",
-            _ when elements && Elements.Count + OwnElements.Count == 0 => "Instala un paquete desde Complementos para ver más elementos aquí.",
+                _text.Get("Library.Empty.Audio"),
+            _ when elements && Elements.Count + OwnElements.Count == 0 => _text.Get("Library.Empty.Elements"),
             _ => null,
         };
         EmptyText.Text = empty ?? "";
@@ -365,16 +411,16 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             return;
         }
 
-        if (sender is RadioButton { Tag: "Markers" } markersButton && CategoryTitle is not null)
+        if (sender is RadioButton { Tag: "Markers" } && CategoryTitle is not null)
         {
             _transcriptOpen = false;
             _markersOpen = true;
-            CategoryTitle.Text = ToolTipService.GetToolTip(markersButton) as string ?? "Marcadores";
+            CategoryTitle.Text = _text.Get("Library.Category.Markers");
             UpdateVisibility();
             return;
         }
 
-        if (sender is not RadioButton { Tag: string tag } button || !Enum.TryParse(tag, out LibraryCategory category) || CategoryTitle is null)
+        if (sender is not RadioButton { Tag: string tag } || !Enum.TryParse(tag, out LibraryCategory category) || CategoryTitle is null)
         {
             return;
         }
@@ -382,7 +428,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         _markersOpen = false;
         _transcriptOpen = false;
         _category = category;
-        CategoryTitle.Text = ToolTipService.GetToolTip(button) as string ?? tag;
+        CategoryTitle.Text = _text.Get("Library.Category." + category);
         RefreshPackages();
     }
 
@@ -503,7 +549,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         catch (Exception ex)
         {
             UiTask.Report(ex, notify: false);
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudo importar", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, _text.Get("Library.Media.ImportFailed"), ex.Message);
         }
     }
 
@@ -1122,7 +1168,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         if (e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Importar a la biblioteca";
+            e.DragUIOverride.Caption = _text.Get("Library.Media.DropImport");
             e.Handled = true;
         }
     }
@@ -1144,7 +1190,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         catch (Exception ex)
         {
             UiTask.Report(ex, notify: false);
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudo abrir lo soltado", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, _text.Get("Library.Media.DropFailed"), ex.Message);
         }
     }
 

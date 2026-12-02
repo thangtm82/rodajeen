@@ -1,4 +1,5 @@
 using System.Globalization;
+using Rodaje.App.Localization;
 
 namespace Rodaje.App.Views.Library;
 
@@ -70,6 +71,35 @@ public sealed record SmartRule(SmartField Field, string Value)
         SmartField.Used => Value == "true" ? "Usados en la secuencia" : "Sin usar",
         _ => Value,
     };
+
+    // Persisted enum names, values and matching stay invariant. Only the tooltip description is localized.
+    internal string Describe(UiText text) => Field switch
+    {
+        SmartField.Text => text.Format("Library.Rule.Text", Value),
+        SmartField.Kind => text.Format("Library.Rule.Kind",
+            Enum.TryParse(Value, out LibraryKind kind) && kind.ToString() == Value && Enum.IsDefined(kind)
+                ? LibraryFilter.KindLabel(kind, text) : Value),
+        SmartField.MinRating => text.Format(Value == "1" ? "Library.Rule.OneStar" : "Library.Rule.Stars", Value),
+        SmartField.Mark => text.Get(Value switch
+        {
+            nameof(MediaMark.Favorite) => "Library.Filter.Favorite",
+            nameof(MediaMark.Rejected) => "Library.Filter.Rejected",
+            _ => "Library.Filter.Unmarked",
+        }),
+        SmartField.Tag => text.Format("Library.Rule.Tag", Value),
+        SmartField.MinSeconds => text.Format("Library.Rule.MinSeconds", DisplayNumber(text)),
+        SmartField.MaxSeconds => text.Format("Library.Rule.MaxSeconds", DisplayNumber(text)),
+        SmartField.MinHeight => text.Format("Library.Rule.MinHeight", Value),
+        SmartField.FrameRate => text.Format("Library.Rule.FrameRate", DisplayNumber(text)),
+        SmartField.Codec => text.Format("Library.Rule.Codec", Value),
+        SmartField.Camera => text.Format("Library.Rule.Camera", Value),
+        SmartField.WithinDays => text.Format(Value == "1" ? "Library.Rule.OneDay" : "Library.Rule.Days", Value),
+        SmartField.Offline => text.Get(IsTrue ? "Library.Rule.Offline" : "Library.Rule.Online"),
+        SmartField.Used => text.Get(IsTrue ? "Library.Rule.Used" : "Library.Rule.Unused"),
+        _ => Value,
+    };
+
+    private string DisplayNumber(UiText text) => Value.Replace(".", text.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal);
 
     internal double Number => double.TryParse(Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) ? n : double.NaN;
 

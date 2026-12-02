@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
 
@@ -115,6 +116,8 @@ public static class LibraryFilter
         (LibraryKind.Audio, "Audio"),
     ];
 
+    internal static string KindLabel(LibraryKind kind, UiText text) => text.Get("Library.Kind." + kind);
+
     /// <summary>Más corto que esto, sin tasa de cuadros y sin sonido, es una imagen fija aunque su extensión no lo diga.</summary>
     private static readonly Time StillDuration = Time.FromSeconds(1);
 
@@ -190,20 +193,24 @@ public static class LibraryFilter
     }
 
     /// <summary>«3 medios», «1 medio · 2 carpetas», «Vacía»: lo que hay directamente en la carpeta, para su ficha.</summary>
-    public static string FolderSummary(int media, int folders)
+    public static string FolderSummary(int media, int folders) => FolderSummary(media, folders, null);
+
+    internal static string FolderSummary(int media, int folders, UiText? text)
     {
         var parts = new List<string>();
         if (media > 0)
         {
-            parts.Add(media == 1 ? "1 medio" : $"{media} medios");
+            parts.Add(text?.Format(media == 1 ? "Library.Folder.OneMedia" : "Library.Folder.ManyMedia", media)
+                ?? (media == 1 ? "1 medio" : $"{media} medios"));
         }
 
         if (folders > 0)
         {
-            parts.Add(folders == 1 ? "1 carpeta" : $"{folders} carpetas");
+            parts.Add(text?.Format(folders == 1 ? "Library.Folder.OneFolder" : "Library.Folder.ManyFolders", folders)
+                ?? (folders == 1 ? "1 carpeta" : $"{folders} carpetas"));
         }
 
-        return parts.Count == 0 ? "Vacía" : string.Join(" · ", parts);
+        return parts.Count == 0 ? text?.Get("Library.Folder.Empty") ?? "Vacía" : string.Join(" · ", parts);
     }
 
     /// <summary>Cuántos medios de <paramref name="media"/> están directamente en la carpeta.</summary>
@@ -245,40 +252,42 @@ public static class LibraryFilter
     }
 
     /// <summary>Texto vacío para la cabecera, o por qué no se ve nada con el filtro puesto.</summary>
-    public static string EmptyMessage(LibraryQuery query, bool folderHasContent)
+    public static string EmptyMessage(LibraryQuery query, bool folderHasContent) => EmptyMessage(query, folderHasContent, null);
+
+    internal static string EmptyMessage(LibraryQuery query, bool folderHasContent, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(query);
         if (!string.IsNullOrWhiteSpace(query.Text))
         {
-            return $"Nada coincide con «{query.Text.Trim()}».";
+            return text?.Format("Library.Empty.Search", query.Text.Trim()) ?? $"Nada coincide con «{query.Text.Trim()}».";
         }
 
         if (query.CollectionId is not null)
         {
-            return "Ningún medio cumple las reglas de esta colección.";
+            return text?.Get("Library.Empty.Collection") ?? "Ningún medio cumple las reglas de esta colección.";
         }
 
         if (query.FavoritesOnly || query.Mark == MediaMark.Favorite)
         {
-            return "Aún no hay favoritos: marca un medio con la estrella de su menú.";
+            return text?.Get("Library.Empty.Favorites") ?? "Aún no hay favoritos: marca un medio con la estrella de su menú.";
         }
 
         if (query.Mark == MediaMark.Rejected)
         {
-            return "No hay medios rechazados.";
+            return text?.Get("Library.Empty.Rejected") ?? "No hay medios rechazados.";
         }
 
         if (query.MinRating > 0 || query.Tag is { Length: > 0 } || query.Mark is not null)
         {
-            return "Ningún medio cumple el filtro.";
+            return text?.Get("Library.Empty.Filter") ?? "Ningún medio cumple el filtro.";
         }
 
         if (query.Kind != LibraryKind.All && folderHasContent)
         {
-            return "No hay medios de este tipo aquí.";
+            return text?.Get("Library.Empty.Kind") ?? "No hay medios de este tipo aquí.";
         }
 
-        return query.FolderId is null ? "" : "Carpeta vacía: arrastra medios hasta aquí o a su ficha.";
+        return query.FolderId is null ? "" : text?.Get("Library.Empty.Folder") ?? "Carpeta vacía: arrastra medios hasta aquí o a su ficha.";
     }
 }
 

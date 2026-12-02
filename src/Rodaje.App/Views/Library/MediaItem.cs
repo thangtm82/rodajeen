@@ -1,4 +1,5 @@
 using System.Globalization;
+using Rodaje.App.Localization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Rodaje.App.Services;
@@ -281,7 +282,7 @@ internal sealed partial class MediaItem(MediaRef media, bool isUsed, Subclip? su
 }
 
 /// <summary>Una carpeta de la biblioteca en su ficha: nombre y cuánto tiene.</summary>
-internal sealed partial class FolderItem(LibraryFolder folder, string summary)
+internal sealed partial class FolderItem(LibraryFolder folder, string summary, UiText text)
 {
     public string Id { get; } = folder.Id;
 
@@ -289,7 +290,7 @@ internal sealed partial class FolderItem(LibraryFolder folder, string summary)
 
     public string Summary { get; } = summary;
 
-    public string Tooltip { get; } = $"{folder.Name}\n{summary}\nClic: abrir. Suelta medios aquí para moverlos.";
+    public string Tooltip { get; } = text.Format("Library.Folder.TileTip", folder.Name, summary);
 }
 
 /// <summary>Un elemento de texto, efecto, transición, filtro o sonido.</summary>
