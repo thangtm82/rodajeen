@@ -146,8 +146,8 @@ internal sealed partial class PlayerView
         int index = SecondScreen.Pick(screens, new ScreenRect(main.Position.X, main.Position.Y, main.Size.Width, main.Size.Height));
         if (index < 0)
         {
-            Session?.Notify(NotificationSeverity.Informational, "Visor en otra pantalla",
-                "Solo hay una pantalla conectada. Conecta otra (o pasa esta ventana a la principal) y vuelve a intentarlo.");
+            Session?.Notify(NotificationSeverity.Informational, _viewerText.Get("Viewer.External.Title"),
+                _viewerText.Get("Viewer.External.Single"));
             return;
         }
 
@@ -158,7 +158,7 @@ internal sealed partial class PlayerView
     {
         var panel = new SwapChainPanel();
         var root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Black), Children = { panel } };
-        var window = new Window { Title = "Rodaje · Visor", Content = root };
+        var window = new Window { Title = _viewerText.Get("Viewer.External.Window"), Content = root };
         _externalWindow = window;
         PlayerEngine engine = _engine!;
         void Push()
@@ -190,8 +190,8 @@ internal sealed partial class PlayerView
         window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(screen.X, screen.Y, screen.Width, screen.Height));
         window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         window.Activate();
-        Session?.Notify(NotificationSeverity.Informational, "Visor en otra pantalla",
-            "La otra pantalla muestra la imagen en vivo. Se cierra con Esc o doble clic sobre ella, o desde Ver.");
+        Session?.Notify(NotificationSeverity.Informational, _viewerText.Get("Viewer.External.Title"),
+            _viewerText.Get("Viewer.External.Open"));
     }
 
     /// <summary>Al cerrar la ventana del editor se cierra también la de la otra pantalla.</summary>

@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Settings;
@@ -32,6 +33,7 @@ internal sealed partial class PlayerView : UserControl, IEditorView
     private const string PlayGlyphText = "";
     private const string PauseGlyphText = "";
 
+    private readonly UiText _viewerText = UiText.Current;
     private readonly List<IDisposable> _bindings = [];
     private EditorServices? _services;
     private PlayerEngine? _engine;
@@ -48,6 +50,33 @@ internal sealed partial class PlayerView : UserControl, IEditorView
     public PlayerView()
     {
         InitializeComponent();
+        ApplyViewerText();
+    }
+
+    private void ApplyViewerText()
+    {
+        ViewerTitle.Text = _viewerText.Get("Viewer.Title");
+        ProxyLabel.Text = _viewerText.Get("Viewer.Proxy");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FormatButton, _viewerText.Get("Viewer.ProjectFormat"));
+        ToolTipService.SetToolTip(ProxyBadge, _viewerText.Get("Viewer.ProxyTip"));
+        ToolTipService.SetToolTip(QualityButton, _viewerText.Get("Viewer.QualityTip"));
+        ToolTipService.SetToolTip(ZoomButton, _viewerText.Get("Viewer.ZoomTip"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(OverlayPlayButton, _viewerText.Get("Viewer.PlayPause"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(OverlaySeek, _viewerText.Get("Viewer.Position"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PreviousFrameButton, _viewerText.Get("Viewer.PreviousFrame"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NextFrameButton, _viewerText.Get("Viewer.NextFrame"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PlayButton, _viewerText.Get("Viewer.PlayPause"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CaptureButton, _viewerText.Get("Viewer.Capture"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullScreenButton, _viewerText.Get("Viewer.FullScreen"));
+        QualityAutoItem.Text = _viewerText.Get("Viewer.Quality.Auto");
+        QualityFullItem.Text = _viewerText.Get("Viewer.Quality.Full");
+        QualityHalfItem.Text = _viewerText.Get("Viewer.Quality.Half");
+        QualityQuarterItem.Text = _viewerText.Get("Viewer.Quality.Quarter");
+        ZoomFitItem.Text = _viewerText.Get("Viewer.Zoom.Fit");
+        ZoomHalfItem.Text = _viewerText.Get("Viewer.Zoom.Half");
+        ZoomFullItem.Text = _viewerText.Get("Viewer.Zoom.Full");
+        QualityButton.Content = QualityAutoItem.Text;
+        ZoomButton.Content = ZoomFitItem.Text;
     }
 
     public EditorSession? Session { get; private set; }
@@ -65,7 +94,7 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         AttachViewer(_engine, dispatcher);
         _engine.Failed += message => dispatcher.RunLater(() => ShowError(message));
         _engine.Warning += message => dispatcher.RunLater(() =>
-            Session.Notify(NotificationSeverity.Warning, "Reproductor", message));
+            Session.Notify(NotificationSeverity.Warning, _viewerText.Get("Viewer.Title"), message));
         if (_engine.FailureMessage is { } early)
         {
             ShowError(early);
@@ -173,7 +202,7 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         if (_error is null)
         {
             bool empty = !transport.IsPlaying && !Session.IsSourceActive && Session.Sequence.Duration.Ticks == 0;
-            SetStatus(empty || _hintForSelfTest ? "Importa un video y haz doble clic en él para empezar." : "");
+            SetStatus(empty || _hintForSelfTest ? _viewerText.Get("Viewer.StartHint") : "");
         }
 
         if (transport.UsesProxy != _usesProxy)
@@ -213,10 +242,10 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         _hdrBadgeScRgb = scRgb;
         HdrBadge.Visibility = space == SequenceColorSpace.Sdr709 ? Visibility.Collapsed : Visibility.Visible;
         string name = ProjectFormats.ColorSpaceName(space);
-        HdrText.Text = scRgb ? name : $"{name} → SDR";
+        HdrText.Text = scRgb ? name : _viewerText.Format("Viewer.Hdr.SdrBadge", name);
         ToolTipService.SetToolTip(HdrBadge, scRgb
-            ? $"Secuencia {name}: el visor la muestra en HDR (scRGB) con el blanco en 203 nits."
-            : $"Secuencia {name}: sin pantalla en modo HDR (o con el visor HDR apagado en Preferencias) el visor la muestra en SDR y recorta lo que pasa de 203 nits. La exportación HDR conserva todo.");
+            ? _viewerText.Format("Viewer.Hdr.Active", name)
+            : _viewerText.Format("Viewer.Hdr.Inactive", name));
     }
 
     private void UpdateFormat()
@@ -247,24 +276,24 @@ internal sealed partial class PlayerView : UserControl, IEditorView
             return;
         }
 
-        SetToolTip(PreviousFrameButton, "Fotograma anterior", ActionIds.PreviousFrame);
-        SetToolTip(PlayButton, "Reproducir o pausar", ActionIds.TogglePlay);
-        SetToolTip(NextFrameButton, "Fotograma siguiente", ActionIds.NextFrame);
-        SetToolTip(CaptureButton, "Capturar fotograma", ActionIds.CaptureFrame);
-        SetToolTip(FullScreenButton, "Pantalla completa (Esc o doble clic para salir)", PlayerActionIds.FullScreen);
+        SetToolTip(PreviousFrameButton, _viewerText.Get("Viewer.PreviousFrame"), ActionIds.PreviousFrame);
+        SetToolTip(PlayButton, _viewerText.Get("Viewer.PlayPause"), ActionIds.TogglePlay);
+        SetToolTip(NextFrameButton, _viewerText.Get("Viewer.NextFrame"), ActionIds.NextFrame);
+        SetToolTip(CaptureButton, _viewerText.Get("Viewer.Capture"), ActionIds.CaptureFrame);
+        SetToolTip(FullScreenButton, _viewerText.Get("Viewer.FullScreenTip"), PlayerActionIds.FullScreen);
         SetToolTip(SafeAreasButton, SafeZonesToolTip(), PlayerActionIds.SafeAreas);
     }
 
     private void SetToolTip(FrameworkElement element, string label, string actionId)
     {
         string keys = _shortcuts!.Registry.GetKeyText(actionId, KeyNames.Display);
-        ToolTipService.SetToolTip(element, keys.Length == 0 ? label : $"{label} ({keys})");
+        ToolTipService.SetToolTip(element, keys.Length == 0 ? label : _viewerText.Format("Viewer.ShortcutTip", label, keys));
     }
 
     private void ShowError(string message)
     {
         _error = message;
-        SetStatus("Error: " + message);
+        SetStatus(_viewerText.Format("Viewer.Error", message));
     }
 
     private void OnZoomClick(object sender, RoutedEventArgs e) =>
@@ -287,8 +316,8 @@ internal sealed partial class PlayerView : UserControl, IEditorView
     private void SetZoom(RadioMenuFlyoutItem item)
     {
         item.IsChecked = true;
-        (_zoom, string label) = ReferenceEquals(item, ZoomHalfItem) ? (0.5, "50 %") : ReferenceEquals(item, ZoomFullItem) ? (1.0, "100 %") : (0.0, "Ajustar");
-        ZoomButton.Content = label;
+        _zoom = ReferenceEquals(item, ZoomHalfItem) ? 0.5 : ReferenceEquals(item, ZoomFullItem) ? 1.0 : 0.0;
+        ZoomButton.Content = item.Text;
         _engine?.SetZoom(_zoom);
         UpdateSafeAreas();
         UpdateTitleHandles();
@@ -319,13 +348,7 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         QualityFullItem.IsChecked = quality == PreviewQuality.Full;
         QualityHalfItem.IsChecked = quality == PreviewQuality.Half;
         QualityQuarterItem.IsChecked = quality == PreviewQuality.Quarter;
-        QualityButton.Content = quality switch
-        {
-            PreviewQuality.Full => "Completa",
-            PreviewQuality.Half => "Mitad",
-            PreviewQuality.Quarter => "Cuarto",
-            _ => _previewDivisor switch { 2 => "Auto · ½", 4 => "Auto · ¼", _ => "Auto" },
-        };
+        QualityButton.Content = ViewerText.Quality(quality, _previewDivisor, _viewerText);
     }
 
     private void OnCaptureClick(object sender, RoutedEventArgs e) => _shortcuts?.Invoke(ActionIds.CaptureFrame);

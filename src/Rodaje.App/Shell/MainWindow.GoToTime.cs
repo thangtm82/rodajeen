@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Theme;
+using Rodaje.App.Views.Player;
 using Rodaje.Core.Timing;
 using Rodaje.Engine.Presentation;
 
@@ -19,21 +21,23 @@ internal sealed partial class MainWindow
             return;
         }
 
+        UiText text = UiText.Current;
         EditorSession session = Session;
         var box = new TextBox
         {
             Text = Timecode.Format(session.ProgramPosition.SnapToFrame(session.Sequence.FrameRate)),
-            PlaceholderText = "1:23, 1:23.5, 83, 120f, +10, -2s",
+            PlaceholderText = ViewerText.TimeExamples(text),
             MinWidth = 260,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, text.Get("Viewer.Go.Input"));
         box.SelectAll();
         var hint = new TextBlock
         {
-            Text = "Minutos:segundos (con decimales si quieres), segundos sueltos o fotogramas con «f». Con + o - delante, salta desde el cursor.",
+            Text = text.Get("Viewer.Go.Hint"),
             TextWrapping = TextWrapping.Wrap,
             Style = ThemeResources.Style("CaptionTextStyle"),
         };
-        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Text = "No se entiende ese tiempo." };
+        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Text = text.Get("Viewer.Go.Invalid") };
         var content = new StackPanel { Spacing = 8, MaxWidth = 360 };
         content.Children.Add(box);
         content.Children.Add(hint);
@@ -41,10 +45,10 @@ internal sealed partial class MainWindow
         var dialog = new ContentDialog
         {
             XamlRoot = Root.XamlRoot,
-            Title = "Ir a tiempo",
+            Title = text.Get("Viewer.Go.Title"),
             Content = content,
-            PrimaryButtonText = "Ir",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Viewer.Go.Submit"),
+            CloseButtonText = text.Get("Viewer.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
 

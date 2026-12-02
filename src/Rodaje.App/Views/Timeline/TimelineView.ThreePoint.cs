@@ -1,11 +1,13 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Inspector;
+using Rodaje.App.Views.Player;
 using Rodaje.Core.Editing;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -75,21 +77,21 @@ internal sealed partial class TimelineView
             return null;
         }
 
+        UiText text = UiText.Current;
         Time source = session.SourceOut!.Value - session.SourceIn!.Value;
         Time target = session.SequenceOut!.Value - session.SequenceIn!.Value;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Cuatro puntos",
+            Title = text.Get("Viewer.Source.FourPoint"),
             Content = new TextBlock
             {
-                Text = $"El tramo del origen dura {Timecode.Format(source)} y el de la secuencia {Timecode.Format(target)}. " +
-                    "Ajustar la velocidad hace que el origen entero llene el tramo; recortar usa el origen desde su entrada.",
+                Text = text.Format("Viewer.Source.FourPointHint", Timecode.Format(source), Timecode.Format(target)),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Ajustar velocidad",
-            SecondaryButtonText = "Recortar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Viewer.Source.FitSpeed"),
+            SecondaryButtonText = text.Get("Viewer.Source.Trim"),
+            CloseButtonText = text.Get("Viewer.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog) switch
@@ -103,6 +105,7 @@ internal sealed partial class TimelineView
     /// <summary>El origen (nombre, marcas, selectores V/A y destino) y las marcas de la secuencia.</summary>
     private void RefreshSourcePanel()
     {
+        UiText text = UiText.Current;
         EditorSession session = Session!;
         bool marks = session.SequenceIn is not null || session.SequenceOut is not null;
         _overlay.TimeRange = session.SequenceIn is { } i && session.SequenceOut is { } o ? (i, o) : null;
@@ -119,7 +122,7 @@ internal sealed partial class TimelineView
         {
             var toggle = new ToggleButton
             {
-                Content = session.IsSourceActive ? "Viendo el origen" : "Ver el origen",
+                Content = session.IsSourceActive ? text.Get("Viewer.Source.Active") : text.Get("Viewer.Source.Show"),
                 IsChecked = session.IsSourceActive,
                 Padding = new Thickness(8, 2, 8, 2),
                 MinHeight = 0,
@@ -127,21 +130,21 @@ internal sealed partial class TimelineView
             // Todo lo de esta barra la rehace entera (quita el control pulsado): después de su evento (tarea 91).
             toggle.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => Session?.ToggleSourceProgram());
             SourcePanel.Children.Add(toggle);
-            SourcePanel.Children.Add(Caption($"{source.Name} · E {Mark(session.SourceIn)} · S {Mark(session.SourceOut)}"));
+            SourcePanel.Children.Add(Caption(ViewerText.Marks(source.Name, session.SourceIn, session.SourceOut, text)));
             AddTrackSelector("V", session.SourceVideoEnabled && source.HasVideo, source.HasVideo, session.Sequence.VideoTracks,
                 session.TargetVideoTrackId ?? session.MainTrack?.Id, isVideo: true);
             AddTrackSelector("A", session.SourceAudioEnabled && source.HasAudio, source.HasAudio, session.Sequence.AudioTracks,
                 session.TargetAudioTrackId ?? session.Sequence.AudioTracks.FirstOrDefault()?.Id, isVideo: false);
-            SourcePanel.Children.Add(ActionButton("Insertar (,)", () => UiTask.Run(ThreePointAsync(PlacementMode.Insert))));
-            SourcePanel.Children.Add(ActionButton("Sobrescribir (.)", () => UiTask.Run(ThreePointAsync(PlacementMode.Overwrite))));
-            SourcePanel.Children.Add(ActionButton("Reemplazar", () => Session?.SourceAction(ThreePointAction.Replace)));
-            SourcePanel.Children.Add(ActionButton("Ajustar a rellenar", () => Session?.SourceAction(ThreePointAction.FitToFill)));
-            SourcePanel.Children.Add(ActionButton("Superponer", () => Session?.SourceAction(ThreePointAction.Superimpose)));
+            SourcePanel.Children.Add(ActionButton(text.Get("Viewer.Source.Insert"), () => UiTask.Run(ThreePointAsync(PlacementMode.Insert))));
+            SourcePanel.Children.Add(ActionButton(text.Get("Viewer.Source.Overwrite"), () => UiTask.Run(ThreePointAsync(PlacementMode.Overwrite))));
+            SourcePanel.Children.Add(ActionButton(text.Get("Viewer.Source.Replace"), () => Session?.SourceAction(ThreePointAction.Replace)));
+            SourcePanel.Children.Add(ActionButton(text.Get("Viewer.Source.Fit"), () => Session?.SourceAction(ThreePointAction.FitToFill)));
+            SourcePanel.Children.Add(ActionButton(text.Get("Viewer.Source.Superimpose"), () => Session?.SourceAction(ThreePointAction.Superimpose)));
         }
 
         if (marks)
         {
-            SourcePanel.Children.Add(Caption($"Secuencia · E {Mark(session.SequenceIn)} · S {Mark(session.SequenceOut)}"));
+            SourcePanel.Children.Add(Caption(ViewerText.Marks(text.Get("Viewer.Source.Sequence"), session.SequenceIn, session.SequenceOut, text)));
         }
 
         _fillingSourcePanel = false;
@@ -150,7 +153,10 @@ internal sealed partial class TimelineView
     private void AddTrackSelector(string label, bool enabled, bool available, List<Track> tracks, string? target, bool isVideo)
     {
         var toggle = new ToggleButton { Content = label, IsChecked = enabled, IsEnabled = available, Padding = new Thickness(8, 2, 8, 2), MinHeight = 0 };
-        ToolTipService.SetToolTip(toggle, isVideo ? "Selector de origen: el video entra en la edición" : "Selector de origen: el audio entra en la edición");
+        UiText text = UiText.Current;
+        string labelText = isVideo ? text.Get("Viewer.Source.PatchVideo") : text.Get("Viewer.Source.PatchAudio");
+        ToolTipService.SetToolTip(toggle, labelText);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, labelText);
         var box = new ComboBox { MinWidth = 110, Height = 26, MinHeight = 0, Padding = new Thickness(6, 0, 0, 0), IsEnabled = available };
         foreach (Track track in tracks)
         {
@@ -193,6 +199,4 @@ internal sealed partial class TimelineView
         button.Click += (_, _) => button.DispatcherQueue.RunAfterEvent(click);
         return button;
     }
-
-    private static string Mark(Time? time) => time is { } t ? Timecode.Format(t) : "—";
 }
