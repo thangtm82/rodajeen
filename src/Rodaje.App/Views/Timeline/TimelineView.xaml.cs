@@ -686,7 +686,7 @@ internal sealed partial class TimelineView : UserControl, IEditorView
     {
         // Todas las acciones de la línea de tiempo (también las de compuestos, tres puntos y organización) vienen del catálogo.
         services.ShortcutRegistry.RegisterRange(TimelineShortcuts.Catalog);
-        _headers!.KeyText = services.ShortcutRegistry.GetKeyText;
+        _headers!.KeyText = actionId => services.ShortcutRegistry.GetKeyText(actionId, KeyNames.Display);
 
         ShortcutRouter router = services.Shortcuts;
         router.Bind(TimelineActionIds.AutoCrossfade, () => State.AutoCrossfade = !State.AutoCrossfade);
