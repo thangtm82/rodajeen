@@ -27,13 +27,14 @@ namespace Rodaje.App.Views.Markers;
 internal sealed partial class MarkerItem
 {
     private static readonly Dictionary<string, SolidColorBrush> Brushes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly UiText _text = UiText.Current;
 
     public MarkerItem(Marker marker)
     {
         Key = "m:" + marker.Id;
         Id = marker.Id;
         IsRegion = false;
-        Name = MarkerText.Name(marker.Name, UiText.Current);
+        Name = MarkerText.Name(marker.Name, _text);
         At = marker.Time;
         TimeText = Timecode.Format(marker.Time);
         Color = marker.Color;
@@ -45,7 +46,7 @@ internal sealed partial class MarkerItem
         Key = "r:" + region.Id;
         Id = region.Id;
         IsRegion = true;
-        Name = MarkerText.Name(region.Name, UiText.Current);
+        Name = MarkerText.Name(region.Name, _text);
         At = region.Start;
         TimeText = $"{Timecode.Format(region.Start)} – {Timecode.Format(region.End)}";
         Color = region.Color;
@@ -77,13 +78,13 @@ internal sealed partial class MarkerItem
 
     public Visibility NoteVisibility => Note is null ? Visibility.Collapsed : Visibility.Visible;
 
-    public string Tip => MarkerText.Tip(Note, UiText.Current);
+    public string Tip => MarkerText.Tip(Note, _text);
 
-    public string EditName => UiText.Current.Get("Markers.Edit");
+    public string EditName => _text.Get("Markers.Edit");
 
-    public string EditHelp => UiText.Current.Get("Markers.EditHelp");
+    public string EditHelp => _text.Get("Markers.EditHelp");
 
-    public string RemoveName => UiText.Current.Get("Markers.Remove");
+    public string RemoveName => _text.Get("Markers.Remove");
 
     public bool SameAs(MarkerItem other) =>
         Key == other.Key && Name == other.Name && TimeText == other.TimeText && Color == other.Color && Note == other.Note;
