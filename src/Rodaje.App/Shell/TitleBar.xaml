@@ -89,8 +89,8 @@
                     <MenuFlyoutItem Text="Ajustar a rellenar desde el origen…" Tag="edit.fitToFillSource" Click="OnActionClick" />
                     <MenuFlyoutItem Text="Superponer desde el origen…" Tag="edit.superimposeSource" Click="OnActionClick" />
                 </MenuFlyoutSubItem>
-                <MenuFlyoutSubItem x:Name="ShellMenuMarkers" Text="Marcadores y regiones">
-                    <MenuFlyoutItem x:Name="ShellMenuMarkersPanel" Text="Panel de marcadores" Click="OnMarkersClick" />
+                <MenuFlyoutSubItem x:Name="ShellMenuMarkers">
+                    <MenuFlyoutItem x:Name="ShellMenuMarkersPanel" Click="OnMarkersClick" />
                 </MenuFlyoutSubItem>
             </MenuBarItem>
             <MenuBarItem x:Name="ToolsMenuRoot" Title="Herramientas">

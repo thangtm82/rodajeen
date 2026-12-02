@@ -68,6 +68,7 @@ internal sealed partial class TimelineView : UserControl, IEditorView
     public TimelineView()
     {
         InitializeComponent();
+        AutomationProperties.SetName(RulerCanvas, _toolbarText.Get("Markers.Ruler"));
         ApplyToolbarText();
         SizeChanged += OnTimelineViewSizeChanged;
         Unloaded += OnUnloaded;

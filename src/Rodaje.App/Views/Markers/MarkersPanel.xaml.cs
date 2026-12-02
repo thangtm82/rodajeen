@@ -5,12 +5,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Inspector;
 using Rodaje.App.Views.Timeline;
+using Rodaje.App.Views.Timeline.Logic;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
 using Rodaje.Core.Model;
@@ -31,7 +33,7 @@ internal sealed partial class MarkerItem
         Key = "m:" + marker.Id;
         Id = marker.Id;
         IsRegion = false;
-        Name = marker.Name.Length == 0 ? "(sin nombre)" : marker.Name;
+        Name = MarkerText.Name(marker.Name, UiText.Current);
         At = marker.Time;
         TimeText = Timecode.Format(marker.Time);
         Color = marker.Color;
@@ -43,7 +45,7 @@ internal sealed partial class MarkerItem
         Key = "r:" + region.Id;
         Id = region.Id;
         IsRegion = true;
-        Name = region.Name.Length == 0 ? "(sin nombre)" : region.Name;
+        Name = MarkerText.Name(region.Name, UiText.Current);
         At = region.Start;
         TimeText = $"{Timecode.Format(region.Start)} – {Timecode.Format(region.End)}";
         Color = region.Color;
@@ -75,7 +77,13 @@ internal sealed partial class MarkerItem
 
     public Visibility NoteVisibility => Note is null ? Visibility.Collapsed : Visibility.Visible;
 
-    public string Tip => Note is { } note ? $"{note}\n\nDoble clic para ir ahí" : "Doble clic para ir ahí";
+    public string Tip => MarkerText.Tip(Note, UiText.Current);
+
+    public string EditName => UiText.Current.Get("Markers.Edit");
+
+    public string EditHelp => UiText.Current.Get("Markers.EditHelp");
+
+    public string RemoveName => UiText.Current.Get("Markers.Remove");
 
     public bool SameAs(MarkerItem other) =>
         Key == other.Key && Name == other.Name && TimeText == other.TimeText && Color == other.Color && Note == other.Note;
@@ -102,20 +110,7 @@ internal sealed partial class MarkerItem
 /// <remarks>Mientras el panel está oculto no se rehace la lista; se rehace al verse.</remarks>
 internal sealed partial class MarkersPanel : UserControl, IEditorView
 {
-    /// <summary>Los colores que se ofrecen, con su nombre; nulo es el de siempre.</summary>
-    public static readonly IReadOnlyList<(string Name, string? Hex)> Palette =
-    [
-        ("Por defecto", null),
-        ("Rojo", "#E5484D"),
-        ("Naranja", "#F76B15"),
-        ("Amarillo", "#FFC53D"),
-        ("Verde", "#46A758"),
-        ("Turquesa", "#12A594"),
-        ("Azul", "#3E63DD"),
-        ("Violeta", "#8E4EC6"),
-        ("Rosa", "#D6409F"),
-    ];
-
+    private readonly UiText _text = UiText.Current;
     private readonly MenuFlyout _menu = new();
     private EditorServices? _services;
     private EditorSession? _session;
@@ -125,11 +120,12 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
     public MarkersPanel()
     {
         InitializeComponent();
-        _menu.Items.Add(MenuItem("Ir ahí", "", (_, _) => GoTo(_menuTarget)));
-        _menu.Items.Add(MenuItem("Editar…", "", (_, _) => UiTask.Run(EditAsync(_menuTarget?.Key))));
+        ApplyToolbarText();
+        _menu.Items.Add(MenuItem(_text.Get("Markers.GoTo"), "", (_, _) => GoTo(_menuTarget)));
+        _menu.Items.Add(MenuItem(_text.Get("Markers.EditMenu"), "", (_, _) => UiTask.Run(EditAsync(_menuTarget?.Key))));
         _menu.Items.Add(new MenuFlyoutSeparator());
         // Quitar rehace la lista y quita la fila que ancla el menú o el botón pulsado: después del clic (tarea 91).
-        _menu.Items.Add(MenuItem("Quitar", "", (_, _) =>
+        _menu.Items.Add(MenuItem(_text.Get("Markers.Remove"), "", (_, _) =>
         {
             string? key = _menuTarget?.Key;
             DispatcherQueue.RunAfterEvent(() => Remove(key));
@@ -143,6 +139,26 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
         });
     }
 
+    private void ApplyToolbarText()
+    {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PreviousMarkerButton, _text.Get("Markers.Previous"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(NextMarkerButton, _text.Get("Markers.Next"));
+        ToolTipService.SetToolTip(PreviousMarkerButton, _text.Get("Markers.PreviousHelp"));
+        ToolTipService.SetToolTip(NextMarkerButton, _text.Get("Markers.NextHelp"));
+        AddMarkerButton.Content = _text.Get("Markers.Marker");
+        AddRegionButton.Content = _text.Get("Markers.Region");
+        ToolTipService.SetToolTip(AddMarkerButton, AddHelp("Markers.AddMarkerHelp", ActionIds.AddMarker));
+        ToolTipService.SetToolTip(AddRegionButton, AddHelp("Markers.AddRegionHelp", ActionIds.AddRegion));
+        EmptyText.Text = _text.Get("Markers.Empty");
+    }
+
+    private string AddHelp(string key, string actionId)
+    {
+        string caption = _text.Get(key);
+        string? binding = _services?.ShortcutRegistry.GetKeyText(actionId, KeyNames.Display);
+        return string.IsNullOrWhiteSpace(binding) ? caption : _text.Format("Timeline.Toolbar.ShortcutTip", caption, binding);
+    }
+
     public ObservableCollection<MarkerItem> Items { get; } = [];
 
     public void Attach(EditorServices services)
@@ -150,6 +166,8 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         _session = services.Session;
+        ApplyToolbarText();
+        services.ShortcutRegistry.Changed += (_, _) => ApplyToolbarText();
         _session.ProjectOpened += (_, _) => Refresh();
         _session.ProjectEdited += (_, _) => Refresh();
         Refresh();
@@ -207,7 +225,7 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
 
         int markers = _session.Sequence.Markers.Count;
         int regions = _session.Sequence.Regions.Count;
-        SummaryText.Text = $"{markers} {(markers == 1 ? "marcador" : "marcadores")} · {regions} {(regions == 1 ? "región" : "regiones")}";
+        SummaryText.Text = MarkerText.Summary(markers, regions, _text);
         EmptyText.Visibility = next.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         MarkerList.Visibility = next.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -251,16 +269,16 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
 
         var name = new TextBox
         {
-            Header = "Nombre",
+            Header = _text.Get("Markers.Name"),
             Text = marker?.Name ?? region!.Name,
             MaxLength = 200,
-            PlaceholderText = item.IsRegion ? "Nombre de la región" : "Nombre del marcador",
+            PlaceholderText = item.IsRegion ? _text.Get("Markers.RegionName") : _text.Get("Markers.MarkerName"),
         };
 
         name.SelectAll();
-        var colors = new ComboBox { Header = "Color", HorizontalAlignment = HorizontalAlignment.Stretch };
-        string? current = marker?.Color ?? region!.Color;
-        foreach ((string label, string? hex) in Palette)
+        var colors = new ComboBox { Header = _text.Get("Markers.Color"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        string? current = marker is not null ? marker.Color : region!.Color;
+        foreach ((string labelKey, string? hex) in TimelinePalette.Choices)
         {
             var swatch = new Microsoft.UI.Xaml.Shapes.Rectangle
             {
@@ -272,11 +290,11 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
             };
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(swatch);
-            row.Children.Add(new TextBlock { Text = label });
+            row.Children.Add(new TextBlock { Text = _text.Get(labelKey) });
             colors.Items.Add(new ComboBoxItem { Content = row, Tag = hex });
         }
 
-        int selected = Palette.ToList().FindIndex(p => string.Equals(p.Hex, current, StringComparison.OrdinalIgnoreCase));
+        int selected = TimelinePalette.Choices.ToList().FindIndex(p => string.Equals(p.Hex, current, StringComparison.OrdinalIgnoreCase));
         if (selected < 0 && current is not null)
         {
             colors.Items.Add(new ComboBoxItem { Content = current, Tag = current });
@@ -286,13 +304,13 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
         colors.SelectedIndex = Math.Max(0, selected);
         var note = new TextBox
         {
-            Header = "Nota",
-            Text = marker?.Note ?? region!.Note ?? "",
+            Header = _text.Get("Markers.Note"),
+            Text = (marker is not null ? marker.Note : region!.Note) ?? "",
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             MinHeight = 80,
             MaxLength = MarkerStyle.MaxNoteLength,
-            PlaceholderText = "Opcional: qué hay que revisar aquí, para quién…",
+            PlaceholderText = _text.Get("Markers.NoteHelp"),
         };
         var panel = new StackPanel { Spacing = 12, MinWidth = 320 };
         panel.Children.Add(name);
@@ -301,10 +319,10 @@ internal sealed partial class MarkersPanel : UserControl, IEditorView
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = item.IsRegion ? "Editar región" : "Editar marcador",
+            Title = item.IsRegion ? _text.Get("Markers.EditRegion") : _text.Get("Markers.EditMarker"),
             Content = panel,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = _text.Get("Markers.Save"),
+            CloseButtonText = _text.Get("Markers.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary)

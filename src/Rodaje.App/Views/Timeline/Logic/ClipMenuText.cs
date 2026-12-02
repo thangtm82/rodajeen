@@ -26,21 +26,6 @@ internal static class ClipMenuText
         (MotionPresets.KenBurnsPanRight, "Timeline.ClipMenu.KenBurns.PanRight"),
     ];
 
-    // The swatch value is saved in the project. Only the visible color name is translated.
-    internal static string Color(string? hex, string fallback, UiText text) => hex switch
-    {
-        null => text.Get("Timeline.ClipMenu.Color.Default"),
-        "#E5484D" => text.Get("Timeline.ClipMenu.Color.Red"),
-        "#F76B15" => text.Get("Timeline.ClipMenu.Color.Orange"),
-        "#FFC53D" => text.Get("Timeline.ClipMenu.Color.Yellow"),
-        "#46A758" => text.Get("Timeline.ClipMenu.Color.Green"),
-        "#12A594" => text.Get("Timeline.ClipMenu.Color.Teal"),
-        "#3E63DD" => text.Get("Timeline.ClipMenu.Color.Blue"),
-        "#8E4EC6" => text.Get("Timeline.ClipMenu.Color.Violet"),
-        "#D6409F" => text.Get("Timeline.ClipMenu.Color.Pink"),
-        _ => fallback,
-    };
-
     internal static string Resync(double frames, UiText text)
     {
         string count = ClipLabels.SyncFrames(frames, text.NumberFormat);

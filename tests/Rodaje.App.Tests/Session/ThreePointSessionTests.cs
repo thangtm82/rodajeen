@@ -24,6 +24,19 @@ public class ThreePointSessionTests
         session.UpdateTransport(PlaybackSnapshot.Empty with { Position = S(seconds) });
 
     [Fact]
+    public void MarkerEditingUsesSnappedProgramPositionWhileViewingSource() => UiThread.Run(async () =>
+    {
+        (EditorSession session, _, string media) = await TwoClips();
+        At(session, 8.012);
+        Assert.True(session.OpenSource(media));
+        At(session, 11.75);
+        Assert.Equal(S(8), session.EditPosition);
+        Assert.Equal(S(11.75), session.Position);
+        Assert.True(session.Execute(Rodaje.Core.Commands.Edits.AddMarker(session.SequenceId, session.EditPosition, "Marcador 1")));
+        Assert.Equal(S(8), Assert.Single(session.Sequence.Markers).Time);
+    });
+
+    [Fact]
     public void Origen_MarcasYSobrescribir_EnElCursorDelPrograma() => UiThread.Run(async () =>
     {
         (EditorSession session, FakePlayback playback, string media) = await TwoClips();
