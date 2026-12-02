@@ -1,14 +1,15 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using System.Globalization;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Theme;
 using Rodaje.App.Views.Inspector;
+using Rodaje.App.Views.Timeline.Logic;
 using Rodaje.Core.Model;
 
 namespace Rodaje.App.Views.Timeline;
@@ -34,6 +35,7 @@ internal enum TrackToggle
 /// </summary>
 internal sealed class TrackHeaders
 {
+    private readonly UiText _text = UiText.Current;
     private readonly Canvas _canvas;
     private readonly TimelineBrushes _brushes;
     private readonly Style _toggleStyle;
@@ -147,7 +149,7 @@ internal sealed class TrackHeaders
         {
             if (_gains.TryGetValue(row.TrackId, out TextBlock? text))
             {
-                text.Text = GainText(gainOf(row.Track));
+                text.Text = TrackHeaderText.Gain(gainOf(row.Track), _text);
             }
         }
     }
@@ -253,7 +255,7 @@ internal sealed class TrackHeaders
         {
             labels.Children.Add(new TextBlock
             {
-                Text = Caption(row, magnetic),
+                Text = TrackHeaderText.Caption(row, magnetic, _text),
                 FontSize = ThemeResources.TimelineSize("MicroFontSize"),
                 Foreground = row.IsMain && magnetic ? _brushes.Accent : _brushes.TextMuted,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -265,7 +267,7 @@ internal sealed class TrackHeaders
         Grid.SetColumn(toggles, 1);
         if (track.Kind == TrackKind.Video)
         {
-            toggles.Children.Add(Toggle(track, TrackToggle.Hidden, track.Hidden, track.Hidden ? "" : "", track.Hidden ? "Mostrar pista" : "Ocultar pista"));
+            toggles.Children.Add(Toggle(track, TrackToggle.Hidden, track.Hidden, track.Hidden ? "" : "", track.Hidden ? _text.Get("Timeline.Track.Show") : _text.Get("Timeline.Track.Hide")));
         }
         else
         {
@@ -275,8 +277,9 @@ internal sealed class TrackHeaders
                 Style = _toggleStyle,
                 IsEnabled = !track.Locked,
             };
-            ToolTipService.SetToolTip(record, "Grabar voz en off en esta pista");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(record, "Grabar voz en off en esta pista");
+            string recordHelp = _text.Get("Timeline.Track.RecordHelp");
+            ToolTipService.SetToolTip(record, recordHelp);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(record, recordHelp);
             string recordTrack = track.Id;
             record.Click += (_, _) =>
             {
@@ -284,11 +287,11 @@ internal sealed class TrackHeaders
                 VoiceOverRequested?.Invoke(recordTrack);
             };
             toggles.Children.Add(record);
-            toggles.Children.Add(Toggle(track, TrackToggle.Muted, track.Muted, track.Muted ? "" : "", track.Muted ? "Activar sonido" : "Silenciar pista"));
+            toggles.Children.Add(Toggle(track, TrackToggle.Muted, track.Muted, track.Muted ? "" : "", track.Muted ? _text.Get("Timeline.Track.Unmute") : _text.Get("Timeline.Track.Mute")));
             toggles.Children.Add(SoloToggle(track));
         }
 
-        toggles.Children.Add(Toggle(track, TrackToggle.Locked, track.Locked, track.Locked ? "" : "", track.Locked ? "Desbloquear pista" : "Bloquear pista"));
+        toggles.Children.Add(Toggle(track, TrackToggle.Locked, track.Locked, track.Locked ? "" : "", track.Locked ? _text.Get("Timeline.Track.Unlock") : _text.Get("Timeline.Track.Lock")));
         grid.Children.Add(toggles);
         grid.Children.Add(HeightGrip(row));
         grid.ContextFlyout = Menu(row);
@@ -391,7 +394,7 @@ internal sealed class TrackHeaders
             Background = _brushes.Transparent,
         };
         Grid.SetColumnSpan(grip, 2);
-        ToolTipService.SetToolTip(grip, "Arrastra para cambiar el alto de la pista; doble clic, el de siempre");
+        ToolTipService.SetToolTip(grip, _text.Get("Timeline.Track.HeightHelp"));
         string trackId = row.TrackId;
         double startY = 0;
         double startHeight = row.Height;
@@ -451,16 +454,14 @@ internal sealed class TrackHeaders
         return grip;
     }
 
-    private static readonly (string Text, int? Height)[] Heights = [("Compacta", 32), ("Normal", null), ("Alta", 96), ("Muy alta", 160)];
-
     private MenuFlyout Menu(TrackRow row)
     {
         var menu = new MenuFlyout();
         AddAskItem(menu, row.TrackId);
-        var height = new MenuFlyoutSubItem { Text = "Alto de la pista", Icon = new FontIcon { Glyph = "" } };
-        foreach ((string text, int? value) in Heights)
+        var height = new MenuFlyoutSubItem { Text = _text.Get("Timeline.Track.Height"), Icon = new FontIcon { Glyph = "" } };
+        foreach ((string key, int? value) in TrackHeaderText.Heights)
         {
-            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "alto-" + row.TrackId, IsChecked = row.Track.Height == value };
+            var item = new RadioMenuFlyoutItem { Text = _text.Get(key), GroupName = "alto-" + row.TrackId, IsChecked = row.Track.Height == value };
             item.Click += (_, _) => Later(() =>
             {
                 HeightChanging?.Invoke(row.TrackId, value);
@@ -471,28 +472,28 @@ internal sealed class TrackHeaders
 
         menu.Items.Add(height);
         AddOrderItems(menu, row);
-        var gaps = new MenuFlyoutItem { Text = "Cerrar todos los huecos de la pista", Icon = new FontIcon { Glyph = "" }, IsEnabled = !row.Track.Locked };
+        var gaps = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.CloseGaps"), Icon = new FontIcon { Glyph = "" }, IsEnabled = !row.Track.Locked };
         gaps.Click += (_, _) => Later(() => CloseGapsRequested?.Invoke(row.TrackId));
         gaps.KeyboardAcceleratorTextOverride = Key(TimelineShortcuts.CloseGaps);
         menu.Items.Add(gaps);
         menu.Items.Add(new MenuFlyoutSeparator());
-        var add = new MenuFlyoutItem { Text = "Añadir pista de subtítulos", Icon = new FontIcon { Glyph = "" } };
+        var add = new MenuFlyoutItem { Text = ShortcutDisplay.Label(ActionIds.AddSubtitleTrack, "Añadir pista de subtítulos", _text), Icon = new FontIcon { Glyph = "" } };
         add.Click += (_, _) => Later(() => SubtitleTrackRequested?.Invoke());
         add.KeyboardAcceleratorTextOverride = Key(ActionIds.AddSubtitleTrack);
         menu.Items.Add(add);
         if (row.Kind == TrackKind.Video && !row.IsMain)
         {
             bool subtitles = row.Track.Role == TrackRoles.Subtitles;
-            var role = new ToggleMenuFlyoutItem { Text = "Usar para subtítulos", IsChecked = subtitles, IsEnabled = !row.Track.Locked };
+            var role = new ToggleMenuFlyoutItem { Text = _text.Get("Timeline.Track.UseForSubtitles"), IsChecked = subtitles, IsEnabled = !row.Track.Locked };
             string trackId = row.TrackId;
             role.Click += (_, _) => Later(() => SubtitleRoleRequested?.Invoke(trackId, !subtitles));
             menu.Items.Add(role);
             if (subtitles)
             {
-                var import = new MenuFlyoutItem { Text = Subtitles.SubtitleFileCommands.ImportLabel, Icon = new FontIcon { Glyph = "" } };
+                var import = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.SubtitlesImport"), Icon = new FontIcon { Glyph = "" } };
                 import.Click += (_, _) => SubtitleFileRequested?.Invoke(null);
                 import.KeyboardAcceleratorTextOverride = Key(SubtitleShortcuts.Import);
-                var export = new MenuFlyoutItem { Text = Subtitles.SubtitleFileCommands.ExportLabel, Icon = new FontIcon { Glyph = "" } };
+                var export = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.SubtitlesExport"), Icon = new FontIcon { Glyph = "" } };
                 export.Click += (_, _) => SubtitleFileRequested?.Invoke(trackId);
                 export.KeyboardAcceleratorTextOverride = Key(SubtitleShortcuts.Export);
                 menu.Items.Add(new MenuFlyoutSeparator());
@@ -503,21 +504,21 @@ internal sealed class TrackHeaders
 
         if (row.Kind == TrackKind.Audio)
         {
-            var solo = new ToggleMenuFlyoutItem { Text = "Solo", IsChecked = row.Track.Solo };
+            var solo = new ToggleMenuFlyoutItem { Text = _text.Get("Timeline.Track.Solo"), IsChecked = row.Track.Solo };
             string soloTrack = row.TrackId;
             solo.Click += (_, _) => Later(() => Toggled?.Invoke(soloTrack, TrackToggle.Solo));
             solo.KeyboardAcceleratorTextOverride = Key(TimelineShortcuts.SoloTrack);
-            var exclusive = new MenuFlyoutItem { Text = "Solo exclusivo (solo esta pista)" };
+            var exclusive = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.SoloExclusive") };
             exclusive.Click += (_, _) => Later(() => Toggled?.Invoke(soloTrack, TrackToggle.SoloExclusive));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(solo);
             menu.Items.Add(exclusive);
 
-            var effects = new MenuFlyoutSubItem { Text = "Preajuste de audio", Icon = new FontIcon { Glyph = "\uE9E9" } };
-            var dynamics = new MenuFlyoutItem { Text = "Compresor de la pista\u2026" };
+            var effects = new MenuFlyoutSubItem { Text = _text.Get("Timeline.Track.AudioPreset"), Icon = new FontIcon { Glyph = "\uE9E9" } };
+            var dynamics = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.Compressor") };
             string dynamicsTrack = row.TrackId;
             dynamics.Click += (_, _) => DynamicsRequested?.Invoke(dynamicsTrack);
-            var voice = new MenuFlyoutItem { Text = "Grabar voz en off aquí…", Icon = new FontIcon { Glyph = "\uE720" }, IsEnabled = !row.Track.Locked };
+            var voice = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.Record"), Icon = new FontIcon { Glyph = "\uE720" }, IsEnabled = !row.Track.Locked };
             string voiceTrack = row.TrackId;
             voice.Click += (_, _) => VoiceOverRequested?.Invoke(voiceTrack);
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -532,16 +533,16 @@ internal sealed class TrackHeaders
                 effects.Items.Clear();
                 effects.IsEnabled = !track.Locked;
                 AudioPreset? current = AudioPresetCommands.Match(track.Effects, out bool has);
-                effects.Items.Add(PresetItem(track.Id, null, "Sin ecualizador ni compresor", !has));
+                effects.Items.Add(PresetItem(track.Id, null, _text.Get("Timeline.Track.NoAudioEffects"), !has));
                 effects.Items.Add(new MenuFlyoutSeparator());
                 foreach (AudioPreset preset in AudioPresets.All)
                 {
-                    effects.Items.Add(PresetItem(track.Id, preset, preset.Name, ReferenceEquals(preset, current)));
+                    effects.Items.Add(PresetItem(track.Id, preset, AudioPresetText.Name(preset, _text), ReferenceEquals(preset, current)));
                 }
 
                 if (has && current is null)
                 {
-                    effects.Items.Add(new RadioMenuFlyoutItem { Text = "Personalizado", IsChecked = true, IsEnabled = false, GroupName = "preajuste" });
+                    effects.Items.Add(new RadioMenuFlyoutItem { Text = _text.Get("Timeline.Track.CustomAudioEffects"), IsChecked = true, IsEnabled = false, GroupName = "preajuste" });
                 }
             };
         }
@@ -557,7 +558,7 @@ internal sealed class TrackHeaders
             return;
         }
 
-        var ask = new MenuFlyoutItem { Text = "Pedir la pista", Icon = new FontIcon { Glyph = "\uE77B" }, Visibility = Visibility.Collapsed };
+        var ask = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.Ask"), Icon = new FontIcon { Glyph = "\uE77B" }, Visibility = Visibility.Collapsed };
         ask.Click += (_, _) => AskTrackRequested?.Invoke(trackId);
         var separator = new MenuFlyoutSeparator { Visibility = Visibility.Collapsed };
         menu.Items.Add(ask);
@@ -566,19 +567,19 @@ internal sealed class TrackHeaders
         {
             string? owner = TrackOwnerToAsk?.Invoke(trackId);
             ask.Visibility = separator.Visibility = owner is null ? Visibility.Collapsed : Visibility.Visible;
-            ask.Text = owner is null ? "Pedir la pista" : $"Pedir la pista a {owner}";
+            ask.Text = owner is null ? _text.Get("Timeline.Track.Ask") : _text.Format("Timeline.Track.AskOwner", owner);
         };
     }
 
     private void AddOrderItems(MenuFlyout menu, TrackRow row)
     {
         string trackId = row.TrackId;
-        var up = new MenuFlyoutItem { Text = "Subir pista", Icon = new FontIcon { Glyph = "\uE74A" } };
-        var down = new MenuFlyoutItem { Text = "Bajar pista", Icon = new FontIcon { Glyph = "\uE74B" } };
-        var delete = new MenuFlyoutItem { Text = "Eliminar pista", Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = !row.IsMain && !row.Track.Locked };
+        var up = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.MoveUp"), Icon = new FontIcon { Glyph = "\uE74A" } };
+        var down = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.MoveDown"), Icon = new FontIcon { Glyph = "\uE74B" } };
+        var delete = new MenuFlyoutItem { Text = _text.Get("Timeline.Track.Delete"), Icon = new FontIcon { Glyph = "\uE74D" }, IsEnabled = !row.IsMain && !row.Track.Locked };
         if (row.IsMain)
         {
-            ToolTipService.SetToolTip(delete, "La pista principal no se elimina");
+            ToolTipService.SetToolTip(delete, _text.Get("Timeline.Track.MainCannotDelete"));
         }
 
         up.Click += (_, _) => Later(() => StepRequested?.Invoke(trackId, true));
@@ -601,7 +602,7 @@ internal sealed class TrackHeaders
         var item = new RadioMenuFlyoutItem { Text = text, IsChecked = isChecked, GroupName = "preajuste" };
         if (preset is not null)
         {
-            ToolTipService.SetToolTip(item, preset.Description);
+            ToolTipService.SetToolTip(item, AudioPresetText.Help(preset, _text));
         }
 
         item.Click += (_, _) => Later(() => AudioPresetRequested?.Invoke(trackId, preset));
@@ -612,13 +613,13 @@ internal sealed class TrackHeaders
     {
         var text = new TextBlock
         {
-            Text = GainText(_gainOf?.Invoke(track) ?? 0),
+            Text = TrackHeaderText.Gain(_gainOf?.Invoke(track) ?? 0, _text),
             FontSize = ThemeResources.TimelineSize("MicroFontSize"),
             Foreground = track.Locked ? _brushes.TextDisabled : _brushes.TextMuted,
             HorizontalAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(0, 0, 8, 0),
         };
-        ToolTipService.SetToolTip(text, "Volumen de la pista: arrastra a los lados (Mayús, más fino); doble clic, 0 dB");
+        ToolTipService.SetToolTip(text, _text.Get("Timeline.Track.GainHelp"));
         string trackId = track.Id;
         _gains[trackId] = text;
         if (track.Locked)
@@ -673,25 +674,6 @@ internal sealed class TrackHeaders
 
     private Track? FindTrack(string trackId) => _lastLayout?.Find(trackId)?.Track;
 
-    private static string GainText(double db)
-    {
-        string value = db <= ClipDecorations.MinEnvelopeDb ? "−∞" : (db > 0 ? "+" : db < 0 ? "−" : "") + Math.Abs(db).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',');
-        return $"Volumen {value} dB";
-    }
-
-    private static string Caption(TrackRow row, bool magnetic)
-    {
-        if (row.Kind == TrackKind.Audio)
-        {
-            string audio = row.Track.Solo ? "Audio · solo" : "Audio";
-            return row.Track.Locked ? audio + " · bloqueada" : audio;
-        }
-
-        string kind = row.IsMain ? (magnetic ? "Principal · magnética" : "Principal · libre")
-            : row.Track.Role == TrackRoles.Subtitles ? "Subtítulos" : "Video · libre";
-        return row.Track.Locked ? kind + " · bloqueada" : kind;
-    }
-
     private ToggleButton Toggle(Track track, TrackToggle which, bool isOn, string glyph, string tip)
     {
         var button = new ToggleButton
@@ -705,6 +687,7 @@ internal sealed class TrackHeaders
         };
         TimelineView.KeepOffFocus(button);
         ToolTipService.SetToolTip(button, tip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, tip);
         string trackId = track.Id;
         button.Click += (_, _) => Later(() => Toggled?.Invoke(trackId, which));
         return button;
@@ -728,8 +711,8 @@ internal sealed class TrackHeaders
             Foreground = track.Solo ? _brushes.Accent : _brushes.Text,
         };
         TimelineView.KeepOffFocus(button);
-        ToolTipService.SetToolTip(button, track.Solo ? "Quitar el solo" : "Solo: suena esta pista y las demás callan (Ctrl+clic: solo esta)");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Solo de la pista");
+        ToolTipService.SetToolTip(button, track.Solo ? _text.Get("Timeline.Track.SoloOff") : _text.Get("Timeline.Track.SoloHelp"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, _text.Get("Timeline.Track.SoloName"));
         string trackId = track.Id;
         button.Click += (_, _) =>
         {

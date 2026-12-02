@@ -121,7 +121,7 @@ internal sealed partial class TimelineView
             menu.Items.Add(resync);
         }
 
-        var gaps = new MenuFlyoutItem { Text = text.Get("Timeline.ClipMenu.CloseTrackGaps"), KeyboardAcceleratorTextOverride = registry.GetKeyText(CloseGapsId, KeyNames.Display) };
+        var gaps = new MenuFlyoutItem { Text = text.Get("Timeline.Track.CloseGaps"), KeyboardAcceleratorTextOverride = registry.GetKeyText(CloseGapsId, KeyNames.Display) };
         gaps.Click += (_, _) => session.CloseAllGaps();
         menu.Items.Add(gaps);
     }
