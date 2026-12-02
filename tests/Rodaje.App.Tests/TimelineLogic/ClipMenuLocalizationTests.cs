@@ -35,14 +35,14 @@ public sealed class ClipMenuLocalizationTests
     [InlineData("en", "Default", "Red", "Resync (+0.5 frames)", "Resync (−1 frame)")]
     [InlineData("es", "Por defecto", "Rojo", "Volver a sincronizar (+0,5 fotogramas)", "Volver a sincronizar (−1 fotograma)")]
     public void SwatchesAndSyncOffsetsLocalizeOnlyTheirPresentation(
-        string locale, string defaultColor, string red, string fractional, string single)
+        string locale, string defaultColor, string red, string fractional, string oneFrame)
     {
         var text = new UiText(locale);
         Assert.Equal(defaultColor, ClipMenuText.Color(null, "", text));
         Assert.Equal(red, ClipMenuText.Color("#E5484D", "", text));
         Assert.Equal("Unknown swatch", ClipMenuText.Color("#012345", "Unknown swatch", text));
         Assert.Equal(fractional, ClipMenuText.Resync(0.5, text));
-        Assert.Equal(single, ClipMenuText.Resync(-1, text));
+        Assert.Equal(oneFrame, ClipMenuText.Resync(-1, text));
         Assert.Equal("+0,5", ClipLabels.SyncFrames(0.5));
     }
 }
