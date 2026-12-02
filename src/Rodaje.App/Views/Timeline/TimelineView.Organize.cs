@@ -3,7 +3,6 @@ using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
-using Rodaje.App.Views.Markers;
 using Rodaje.App.Views.Timeline.Logic;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
@@ -91,9 +90,9 @@ internal sealed partial class TimelineView
         menu.Items.Add(new MenuFlyoutSeparator());
         var color = new MenuFlyoutSubItem { Text = text.Get("Timeline.ClipMenu.Color") };
         string? current = session.SelectedClipIds.Select(id => session.Sequence.FindClip(id)?.Clip.Color).FirstOrDefault();
-        foreach ((string name, string? hex) in MarkersPanel.Palette)
+        foreach ((string labelKey, string? hex) in TimelinePalette.Choices)
         {
-            var item = new RadioMenuFlyoutItem { Text = ClipMenuText.Color(hex, name, text), GroupName = "color-clip", IsChecked = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) };
+            var item = new RadioMenuFlyoutItem { Text = text.Get(labelKey), GroupName = "color-clip", IsChecked = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) };
             item.Click += (_, _) => session.SetSelectionColor(hex);
             color.Items.Add(item);
         }

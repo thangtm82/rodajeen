@@ -25,13 +25,10 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="SummaryText" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <Button Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Content="&#xE892;" Click="OnPreviousClick"
-                    AutomationProperties.Name="Marcador anterior" ToolTipService.ToolTip="Ir al marcador anterior" />
-            <Button Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE893;" Click="OnNextClick"
-                    AutomationProperties.Name="Marcador siguiente" ToolTipService.ToolTip="Ir al marcador siguiente" />
-            <Button Grid.Column="3" Content="Marcador" Click="OnAddClick" ToolTipService.ToolTip="Añadir un marcador en el cursor (M)" />
-            <Button Grid.Column="4" Content="Región" Click="OnAddRegionClick"
-                    ToolTipService.ToolTip="Añadir una región con el tramo marcado, la entrada y la salida (I y O), la selección o el clip bajo el cursor (R)" />
+            <Button x:Name="PreviousMarkerButton" Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Content="&#xE892;" Click="OnPreviousClick" />
+            <Button x:Name="NextMarkerButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE893;" Click="OnNextClick" />
+            <Button x:Name="AddMarkerButton" Grid.Column="3" Click="OnAddClick" />
+            <Button x:Name="AddRegionButton" Grid.Column="4" Click="OnAddRegionClick" />
         </Grid>
 
         <ListView x:Name="MarkerList" Grid.Row="1" SelectionMode="Single" IsDoubleTapEnabled="True" DoubleTapped="OnItemDoubleTapped"
@@ -64,15 +61,14 @@
                                   Foreground="{StaticResource TextMutedBrush}" />
                         <TextBlock Grid.Column="3" Text="{x:Bind TimeText}" Style="{StaticResource TimecodeTextStyle}" VerticalAlignment="Center" />
                         <Button Grid.Column="4" Style="{StaticResource ToolButtonStyle}" Content="&#xE70F;" Tag="{x:Bind Key}" Click="OnEditClick"
-                                AutomationProperties.Name="Editar" ToolTipService.ToolTip="Editar nombre, color y nota" />
+                                AutomationProperties.Name="{x:Bind EditName}" ToolTipService.ToolTip="{x:Bind EditHelp}" />
                         <Button Grid.Column="5" Style="{StaticResource ToolButtonStyle}" Content="&#xE74D;" Tag="{x:Bind Key}" Click="OnRemoveClick"
-                                AutomationProperties.Name="Quitar" ToolTipService.ToolTip="Quitar" />
+                                AutomationProperties.Name="{x:Bind RemoveName}" ToolTipService.ToolTip="{x:Bind RemoveName}" />
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
 
-        <TextBlock x:Name="EmptyText" Grid.Row="1" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="16"
-                   Text="Aún no hay marcadores ni regiones. Pulsa M (marcador) o R (región) en la línea de tiempo, o los botones de arriba." />
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="16" />
     </Grid>
 </UserControl>

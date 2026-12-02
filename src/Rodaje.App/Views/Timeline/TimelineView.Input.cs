@@ -2,6 +2,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
@@ -847,9 +848,9 @@ internal sealed partial class TimelineView
         if (marker is not null && point.Properties.IsRightButtonPressed)
         {
             var menu = new MenuFlyout();
-            var edit = new MenuFlyoutItem { Text = "Editar…" };
+            var edit = new MenuFlyoutItem { Text = UiText.Current.Get("Markers.EditMenu") };
             edit.Click += (_, _) => MarkerContextRequested?.Invoke(this, marker.Id);
-            var remove = new MenuFlyoutItem { Text = "Quitar" };
+            var remove = new MenuFlyoutItem { Text = UiText.Current.Get("Markers.Remove") };
             remove.Click += (_, _) => Session.Execute(Edits.RemoveMarker(Session.SequenceId, marker.Id));
             menu.Items.Add(edit);
             menu.Items.Add(remove);
