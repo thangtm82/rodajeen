@@ -8,7 +8,6 @@ using Rodaje.App.Services.Packages;
 using Rodaje.App.Views.Shared;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
-using Rodaje.Engine.Presentation;
 using Rodaje.Packages;
 
 namespace Rodaje.App.Views.Library;
@@ -85,7 +84,7 @@ internal sealed partial class MediaItem(MediaRef media, bool isUsed, UiText text
 
             if (_tagsText.Length > 0)
             {
-                lines.Add(text.Format("Library.Media.TagsTip", _tagsText));
+                lines.Add(MediaDetails.TagsTooltip(_tagsText, text));
             }
 
             if (_offline)
@@ -95,12 +94,12 @@ internal sealed partial class MediaItem(MediaRef media, bool isUsed, UiText text
 
             if (_duplicateOf.Length > 0)
             {
-                lines.Add(text.Format("Library.Media.DuplicateTip", _duplicateOf));
+                lines.Add(MediaDetails.DuplicateTooltip(_duplicateOf, text));
             }
 
             if (IsSubclip)
             {
-                lines.Add(text.Format("Library.Media.SubclipTip", _source.Name, Timecode.Format(Offset)));
+                lines.Add(MediaDetails.SubclipTooltip(_source.Name, Offset, text));
             }
 
             return string.Join("\n", lines);

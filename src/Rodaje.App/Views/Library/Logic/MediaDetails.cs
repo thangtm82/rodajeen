@@ -86,6 +86,13 @@ public static class MediaDetails
         _ => text.Get("Library.Media.Audio"),
     };
 
+    internal static string TagsTooltip(string tags, UiText text) => text.Format("Library.Media.TagsTip", tags);
+
+    internal static string DuplicateTooltip(string name, UiText text) => text.Format("Library.Media.DuplicateTip", name);
+
+    internal static string SubclipTooltip(string name, Time offset, UiText text) =>
+        text.Format("Library.Media.SubclipTip", name, Timecode.Format(offset));
+
     /// <summary>Nombre conocido del códec según FFmpeg (<c>h264</c> → «H.264»); el de FFmpeg en mayúsculas si no se conoce.</summary>
     public static string CodecName(string? ffmpegName)
     {

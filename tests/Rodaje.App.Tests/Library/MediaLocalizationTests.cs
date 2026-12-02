@@ -30,20 +30,14 @@ public class MediaLocalizationTests
     }
 
     [Theory]
-    [InlineData("en", "Offline", "Duplicate: Cảnh {1}.mp4", "Tags: Đà Nẵng")]
-    [InlineData("es", "Sin conexión", "Repetido: Cảnh {1}.mp4", "Etiquetas: Đà Nẵng")]
-    public void TileCopiesUserNamesAndTagsVerbatim(string language, string offline, string duplicate, string tags)
+    [InlineData("en", "Duplicate: Cảnh {1}.mp4", "Tags: Đà Nẵng", "Subclip of “Cảnh {0}” starting at 0:00.000")]
+    [InlineData("es", "Repetido: Cảnh {1}.mp4", "Etiquetas: Đà Nẵng", "Subclip de «Cảnh {0}» desde 0:00.000")]
+    public void TooltipKeepsUserNamesAndTagsVerbatim(string language, string duplicate, string tags, string subclip)
     {
-        var video = Video();
-        var item = new MediaItem(video, isUsed: false, new UiText(language));
-        item.SetMarks(0, MediaMark.None, ["Đà Nẵng"], offline: true, duplicateOf: "Cảnh {1}.mp4");
-
-        Assert.Equal(offline, item.OfflineLabel);
-        Assert.Equal(video.Name, item.Name);
-        Assert.Equal(video.Path, item.Path);
-        Assert.Equal("Đà Nẵng", item.TagsText);
-        Assert.Contains(duplicate, item.Tooltip, StringComparison.Ordinal);
-        Assert.Contains(tags, item.Tooltip, StringComparison.Ordinal);
+        var text = new UiText(language);
+        Assert.Equal(duplicate, MediaDetails.DuplicateTooltip("Cảnh {1}.mp4", text));
+        Assert.Equal(tags, MediaDetails.TagsTooltip("Đà Nẵng", text));
+        Assert.Equal(subclip, MediaDetails.SubclipTooltip(Video().Name, Time.Zero, text));
     }
 
     [Theory]

@@ -1205,7 +1205,8 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         string[] paths = await Task.Run(() => WatchedFolderScanner.ExpandFolders(dropped));
         if (paths.Length == 0)
         {
-            services.Session.Notify(NotificationSeverity.Informational, _text.Get("Library.Media.NothingToImport"), _text.Get("Library.Media.NothingToImportTip"));
+            UiText text = UiText.Current;
+            services.Session.Notify(NotificationSeverity.Informational, text.Get("Library.Media.NothingToImport"), text.Get("Library.Media.NothingToImportTip"));
             return;
         }
 
