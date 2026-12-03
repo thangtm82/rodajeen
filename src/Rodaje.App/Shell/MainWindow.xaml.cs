@@ -91,6 +91,11 @@ internal sealed partial class MainWindow : Window, IShellHost
         ProjectPaths.Mappings = settings.Current.PathMappings;
         Program.Metrics.Milestone("ventana_inicio");
         InitializeComponent();
+        var inspectorText = Localization.UiText.Current;
+        HistoryButton.Content = InspectorTabText.Display(inspectorText, "History");
+        ToolTipService.SetToolTip(HistoryButton, inspectorText.Get("Inspector.History.Tip"));
+        ToolTipService.SetToolTip(JobsButton, inspectorText.Get("Inspector.Jobs.Tip"));
+        AutomationProperties.SetName(JobsProgress, inspectorText.Get("Inspector.Jobs.Progress"));
         if (options.LocalizationProbe)
         {
             var probe = new Localization.LocalizationProbeView(settings.Current.UiLanguage);
@@ -263,6 +268,7 @@ internal sealed partial class MainWindow : Window, IShellHost
         HistoryPanel.Attach(_services);
         JobsPanel.ActiveCountChanged += (_, active) => UpdateJobsButton(active);
         JobsPanel.Attach(_services);
+        UpdateJobsButton(JobsPanel.ActiveCount);
         Timeline.Attach(_services);
         Timeline.MarkerContextRequested += (_, id) => Library.ShowMarkers(id);
         Mixer.Attach(_services);
@@ -1144,7 +1150,9 @@ internal sealed partial class MainWindow : Window, IShellHost
     private void UpdateJobsButton(int activeJobs)
     {
         int active = activeJobs + _longActions.Running.Count;
-        JobsButtonText.Text = active > 0 ? $"Trabajos ({active})" : "Trabajos";
+        string title = InspectorTabText.Jobs(Localization.UiText.Current, active);
+        JobsButtonText.Text = title;
+        AutomationProperties.SetName(JobsButton, title);
         JobsProgress.Visibility = active > 0 ? Visibility.Visible : Visibility.Collapsed;
         LongActionStatus? only = active == 1 && _longActions.Running.Count == 1 ? _longActions.Current : null;
         JobsProgress.IsIndeterminate = only?.LiveProgress is null;

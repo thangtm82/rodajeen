@@ -73,22 +73,21 @@
             <TextBlock x:Name="SaveStatusText" HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource CaptionTextStyle}"
                        AutomationProperties.Name="Último guardado" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button x:Name="HistoryButton" Content="Historial" ToolTipService.ToolTip="Historial del proyecto (Ctrl+H)">
+                <Button x:Name="HistoryButton">
                     <Button.Flyout>
                         <Flyout Placement="Top">
                             <history:HistoryPanel x:Name="HistoryPanel" Width="360" Height="480" />
                         </Flyout>
                     </Button.Flyout>
                 </Button>
-                <Button x:Name="JobsButton" ToolTipService.ToolTip="Trabajos en segundo plano">
+                <Button x:Name="JobsButton">
                     <StackPanel Spacing="3">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE9F5;" FontSize="{StaticResource IconFontSize}" />
-                            <TextBlock x:Name="JobsButtonText" Text="Trabajos" />
+                            <TextBlock x:Name="JobsButtonText" />
                         </StackPanel>
                         <!-- Barra fina bajo el nombre mientras hay trabajos: con porcentaje si es uno solo y lo conoce; si no, en movimiento. -->
-                        <ProgressBar x:Name="JobsProgress" Height="3" MinHeight="3" Maximum="1" Visibility="Collapsed"
-                                     AutomationProperties.Name="Avance de los trabajos" />
+                        <ProgressBar x:Name="JobsProgress" Height="3" MinHeight="3" Maximum="1" Visibility="Collapsed" />
                     </StackPanel>
                     <Button.Flyout>
                         <Flyout Placement="Top">

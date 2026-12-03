@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Effects;
 using Rodaje.App.Shell;
 
@@ -14,6 +15,15 @@ internal sealed partial class InspectorView : UserControl, IEditorView
     public InspectorView()
     {
         InitializeComponent();
+        UiText text = UiText.Current;
+        foreach ((RadioButton tab, TextBlock label) in Tabs)
+        {
+            string title = InspectorTabText.Display(text, (string)tab.Tag);
+            label.Text = title;
+            ToolTipService.SetToolTip(tab, title);
+            AutomationProperties.SetName(tab, title);
+        }
+
         TabBar.SizeChanged += (_, _) => UpdateTabLabels();
     }
 
@@ -192,7 +202,7 @@ internal sealed partial class InspectorView : UserControl, IEditorView
                 continue;
             }
 
-            string name = AutomationProperties.GetName(tab);
+            string name = WorkspaceName(tab);
             tab.Visibility = transition
                 ? tab == TransitionTab ? Visibility.Visible : Visibility.Collapsed
                 : tab == TransitionTab || (_hiddenTabs.Contains(name) && tab.IsChecked != true) ? Visibility.Collapsed : Visibility.Visible;

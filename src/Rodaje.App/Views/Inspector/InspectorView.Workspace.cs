@@ -1,17 +1,16 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Rodaje.App.Views.Inspector;
 
-/// <summary>Pestañas que esconde el espacio de trabajo, por su nombre visible; una pestaña que se pide se vuelve a mostrar.</summary>
+/// <summary>Pestañas que esconde el espacio de trabajo, por su clave persistida; una pestaña que se pide se vuelve a mostrar.</summary>
 internal sealed partial class InspectorView
 {
     private bool _tabsHooked;
     private IReadOnlyCollection<string> _hiddenTabs = [];
 
-    /// <summary>Nombre visible de la pestaña elegida («Propiedades», «Filtros»…).</summary>
-    public string? CurrentTabName => TabButtons().FirstOrDefault(t => t.IsChecked == true) is { } tab ? AutomationProperties.GetName(tab) : null;
+    /// <summary>Clave persistida de la pestaña elegida («Propiedades», «Filtros»…).</summary>
+    public string? CurrentTabName => TabButtons().FirstOrDefault(t => t.IsChecked == true) is { } tab ? WorkspaceName(tab) : null;
 
     /// <summary>Esconde las pestañas de <paramref name="hidden"/> (las demás se ven) y elige <paramref name="active"/> si está.</summary>
     public void ApplyTabs(IReadOnlyCollection<string> hidden, string? active)
@@ -30,13 +29,13 @@ internal sealed partial class InspectorView
 
         foreach (RadioButton tab in tabs)
         {
-            tab.Visibility = hidden.Contains(AutomationProperties.GetName(tab)) && tab.IsChecked != true ? Visibility.Collapsed : Visibility.Visible;
+            tab.Visibility = hidden.Contains(WorkspaceName(tab)) && tab.IsChecked != true ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        RadioButton? wanted = active is null ? null : tabs.FirstOrDefault(t => AutomationProperties.GetName(t) == active);
-        if (wanted is null && tabs.FirstOrDefault(t => t.IsChecked == true) is { } current && hidden.Contains(AutomationProperties.GetName(current)))
+        RadioButton? wanted = active is null ? null : tabs.FirstOrDefault(t => WorkspaceName(t) == active);
+        if (wanted is null && tabs.FirstOrDefault(t => t.IsChecked == true) is { } current && hidden.Contains(WorkspaceName(current)))
         {
-            wanted = tabs.FirstOrDefault(t => !hidden.Contains(AutomationProperties.GetName(t)));
+            wanted = tabs.FirstOrDefault(t => !hidden.Contains(WorkspaceName(t)));
         }
 
         if (wanted is not null)
@@ -44,13 +43,15 @@ internal sealed partial class InspectorView
             wanted.IsChecked = true;
         }
 
-        foreach (RadioButton tab in tabs.Where(t => t.IsChecked != true && hidden.Contains(AutomationProperties.GetName(t))))
+        foreach (RadioButton tab in tabs.Where(t => t.IsChecked != true && hidden.Contains(WorkspaceName(t))))
         {
             tab.Visibility = Visibility.Collapsed;
         }
 
         UpdateTabVisibility();
     }
+
+    private static string WorkspaceName(RadioButton tab) => InspectorTabText.WorkspaceName(tab.Tag as string);
 
     private RadioButton[] TabButtons() => [.. TabStrip.Children.OfType<RadioButton>()];
 }
