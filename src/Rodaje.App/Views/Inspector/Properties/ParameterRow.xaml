@@ -11,12 +11,12 @@
     <Grid x:Name="Root" Padding="12,4,8,4" ColumnSpacing="4" Background="Transparent">
         <Grid.ContextFlyout>
             <MenuFlyout>
-                <MenuFlyoutItem x:Name="ResetItem" Text="Restablecer" Click="OnResetClick">
+                <MenuFlyoutItem x:Name="ResetItem" Click="OnResetClick">
                     <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE72C;" />
                     </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
-                <MenuFlyoutItem x:Name="ClearKeyframesItem" Text="Quitar keyframes" Click="OnClearKeyframesClick">
+                <MenuFlyoutItem x:Name="ClearKeyframesItem" Click="OnClearKeyframesClick">
                     <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE74D;" />
                     </MenuFlyoutItem.Icon>
@@ -72,14 +72,11 @@
         <StackPanel x:Name="KeyframeStrip" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Orientation="Horizontal" Spacing="2"
                     Margin="0,2,0,2" Visibility="Collapsed">
             <Button x:Name="PreviousButton" Style="{StaticResource ToolButtonStyle}" Width="22" Height="24" FontSize="{StaticResource IconSmallFontSize}"
-                    Content="&#xE76B;" Click="OnPreviousClick" ToolTipService.ToolTip="Keyframe anterior"
-                    AutomationProperties.Name="Keyframe anterior" />
+                    Content="&#xE76B;" Click="OnPreviousClick" />
             <ComboBox x:Name="EaseBox" MinWidth="0" Width="104" Height="24" Padding="8,0,0,0"
-                      FontSize="{StaticResource CaptionFontSize}" ToolTipService.ToolTip="Curva hasta el keyframe siguiente"
-                      AutomationProperties.Name="Curva hasta el keyframe siguiente" SelectionChanged="OnEaseChanged" />
+                      FontSize="{StaticResource CaptionFontSize}" SelectionChanged="OnEaseChanged" />
             <Button x:Name="NextButton" Style="{StaticResource ToolButtonStyle}" Width="22" Height="24" FontSize="{StaticResource IconSmallFontSize}"
-                    Content="&#xE76C;" Click="OnNextClick" ToolTipService.ToolTip="Keyframe siguiente"
-                    AutomationProperties.Name="Keyframe siguiente" />
+                    Content="&#xE76C;" Click="OnNextClick" />
             <TextBlock x:Name="CountText" Style="{StaticResource CaptionTextStyle}" Foreground="{StaticResource KeyframeBrush}"
                        Margin="4,0,0,0" TextTrimming="None" />
         </StackPanel>

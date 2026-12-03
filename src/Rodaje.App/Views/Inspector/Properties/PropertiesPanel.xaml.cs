@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Rodaje.App.Localization;
@@ -49,6 +48,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
     public PropertiesPanel()
     {
         InitializeComponent();
+        ApplyTransformText();
         SequenceHint.Text = EmptyText.Text = _text.Get("Inspector.Sequence.SelectClip");
         SequenceFormatButton.Content = _text.Get("Shell.Menu.Action.project.format");
         ToolTipService.SetToolTip(SequenceFormatButton, _text.Get("Inspector.Sequence.FormatTip"));
@@ -57,9 +57,9 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             SamplesRow, HdrRow];
         BuildPresetTiles();
         _audioRows = [GainRow, FadeInRow, FadeOutRow];
-        foreach ((_, string name) in EffectUi.BlendModes)
+        foreach ((string mode, _) in EffectUi.BlendModes)
         {
-            BlendBox.Items.Add(name);
+            BlendBox.Items.Add(InspectorParameterText.Blend(_text, mode));
         }
 
         foreach ((_, string name) in EffectUi.FadeShapes)
@@ -372,13 +372,13 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             {
                 (string? label, string? axis) = name switch
                 {
-                    BuiltInEffects.TransformParameters.X => ("Posición", "X"),
+                    BuiltInEffects.TransformParameters.X => (TransformText("PositionShort"), "X"),
                     BuiltInEffects.TransformParameters.Y => ("", "Y"),
-                    BuiltInEffects.TransformParameters.AnchorX => ("Ancla", "X"),
+                    BuiltInEffects.TransformParameters.AnchorX => (TransformText("AnchorShort"), "X"),
                     BuiltInEffects.TransformParameters.AnchorY => ("", "Y"),
-                    BuiltInEffects.TransformParameters.SkewX => ("Inclinación", "X"),
+                    BuiltInEffects.TransformParameters.SkewX => (TransformText("SkewShort"), "X"),
                     BuiltInEffects.TransformParameters.SkewY => ("", "Y"),
-                    BuiltInEffects.TransformParameters.HdrReferenceNits => ("Brillo HDR", (string?)null),
+                    BuiltInEffects.TransformParameters.HdrReferenceNits => (TransformText("Hdr.Short"), (string?)null),
                     _ => ((string?)null, (string?)null),
                 };
                 row.Configure(specs[name], label, axis);
@@ -420,10 +420,11 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         PlacementSection.KeyframeSummary = KeyframeText(placementKeyframes);
         ShapeSection.KeyframeSummary = KeyframeText(shapeKeyframes);
         OpacitySection.KeyframeSummary = KeyframeText(opacityKeyframes);
-        ShapeSection.Summary = "Ancla " + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.AnchorX)) + ", "
-            + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.AnchorY)) + " · "
-            + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.SkewX)) + "° / "
-            + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.SkewY)) + "°";
+        ShapeSection.Summary = _text.Format("Inspector.Transform.Shape.Summary",
+            Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.AnchorX)),
+            Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.AnchorY)),
+            Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.SkewX)),
+            Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.SkewY)));
         PlacementSection.Summary = "X " + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.X))
             + " · Y " + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.Y))
             + " · " + Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.Scale)) + " %"
@@ -437,7 +438,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         TransformNote.Visibility = transform is { Enabled: false } ? Visibility.Visible : Visibility.Collapsed;
         bool canSave = AnimationPreset.CanExport(transform);
         SavePresetItem.IsEnabled = canSave;
-        SavePresetItem.Text = canSave ? "Guardar como transición…" : "Guardar como transición (necesita 2 keyframes)";
+        SavePresetItem.Text = TransformText(canSave ? "SavePreset" : "SavePreset.NeedKeyframes");
 
         string mode = BlendMode(clip);
         bool mixedBlend = clips.Skip(1).Any(c => BlendMode(c) != mode);
@@ -445,7 +446,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         BlendBox.SelectedIndex = mixedBlend ? -1 : Math.Max(0, EffectRegistry.BlendModes.IndexOf(mode));
         _updatingBlend = false;
         OpacitySection.Summary = Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.Opacity)) + " % · "
-            + (mixedBlend ? "—" : EffectUi.BlendModeName(mode));
+            + (mixedBlend ? "—" : InspectorParameterText.Blend(_text, mode));
     }
 
     private IEnumerable<(ParameterRow Row, string Name)> RowNames()
@@ -487,16 +488,19 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         _updatingTransform = false;
         MotionBlurRows.Visibility = shutter > 0 ? Visibility.Visible : Visibility.Collapsed;
         MotionBlurSection.Summary = shutter > 0
-            ? $"{Number(shutter)}° · {Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.MotionSamples))} muestras"
-            : "Apagado";
-        string flips = (mixedFlipX || mixedFlipY) ? " · volteado —" : (flipX, flipY) switch
+            ? _text.Format("Inspector.Transform.MotionBlur.Summary", Number(shutter), Number(values.GetValueOrDefault(BuiltInEffects.TransformParameters.MotionSamples)))
+            : TransformText("MotionBlur.Off");
+        string flipState = (mixedFlipX || mixedFlipY) ? "—" : (flipX, flipY) switch
         {
-            (true, true) => " · volteado ↔↕",
-            (true, false) => " · volteado ↔",
-            (false, true) => " · volteado ↕",
+            (true, true) => "↔↕",
+            (true, false) => "↔",
+            (false, true) => "↕",
             _ => "",
         };
-        PlacementSection.Summary += flips;
+        if (flipState.Length > 0)
+        {
+            PlacementSection.Summary += _text.Format("Inspector.Transform.Flip.Summary", flipState);
+        }
     }
 
     /// <summary>La gráfica: el parámetro elegido (o el último que se tocó, o el primero animado) y su curva.</summary>
@@ -506,7 +510,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
     /// </remarks>
     private void ShowGraph(Clip clip, List<ParameterRow> animated)
     {
-        (ChoiceList<string> offered, int selected) = GraphParameterChoice.Build([.. animated.Select(r => (r.Spec.Name, r.Spec.Label))], _graphName);
+        (ChoiceList<string> offered, int selected) = GraphParameterChoice.Build([.. animated.Select(r => (r.Spec.Name, r.DisplayLabel))], _graphName);
         ParameterRow? shown = selected >= 0 ? animated[selected] : null;
         if (!_graphRetry.Defer(GraphParameterBox.IsDropDownOpen))
         {
@@ -523,7 +527,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             }
         }
 
-        GraphSection.Summary = shown is null ? "Sin animación" : shown.Spec.Label;
+        GraphSection.Summary = shown is null ? TransformText("Graph.Empty") : shown.DisplayLabel;
         Graph.Show(clip, ClipPropertyEditor.FindEffect(clip, BuiltInEffects.Transform), shown?.Spec);
     }
 
@@ -590,11 +594,9 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
     private static string BlendMode(Clip clip) =>
         ClipPropertyEditor.FindEffect(clip, BuiltInEffects.Blend)?.Options.GetValueOrDefault(BuiltInEffects.BlendOptions.Mode, "normal") ?? "normal";
 
-    private static string KeyframeText(int count) => count == 0 ? "" : KeyframeDialog.Count(count);
+    private string KeyframeText(int count) => count == 0 ? "" : InspectorParameterText.Count(_text, count);
 
-    // «−120», «12,5»: coma decimal y signo menos tipográfico, como el resto de la interfaz.
-    private static string Number(double value) =>
-        Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '\u2212');
+    private string Number(double value) => InspectorParameterText.Number(_text, value);
 
     private void ShowAudio(ClipPropertyEditor editor, Clip clip, IReadOnlyList<Clip> clips)
     {
@@ -747,8 +749,8 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             }
 
             _dragRow = null;
-            string label = row.Spec.Label;
-            await editor.ResetAsync(clips, row.Spec.EffectType, [.. Defaults([row])], row.Spec.ResetDescription, KeyframeDialog.ForReset(XamlRoot, label));
+            await editor.ResetAsync(clips, row.Spec.EffectType, [.. Defaults([row])], row.Spec.ResetDescription,
+                KeyframeDialog.ForLocalized(XamlRoot, _text, "Inspector.Parameter.Confirm.ResetOne", row.DisplayLabel, reset: true));
         }
     }
 
@@ -761,21 +763,21 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             _dragRow = null;
             string label = row.Spec.Label;
             await editor.ClearKeyframesAsync(clips, row.Spec.EffectType, row.Spec.Name, "Quitar keyframes de " + char.ToLowerInvariant(label[0]) + label[1..],
-                KeyframeDialog.ForClear(XamlRoot, label));
+                KeyframeDialog.ForLocalized(XamlRoot, _text, "Inspector.Parameter.Confirm.ClearOne", row.DisplayLabel, reset: false));
         }
     }
 
     private void OnResetAllClick(object sender, RoutedEventArgs e) =>
-        UiTask.Run(ResetRowsAsync(_videoRows, "Restablecer transformación", "la transformación"));
+        UiTask.Run(ResetRowsAsync(_videoRows, "Restablecer transformación", TransformText("GroupName")));
 
     private void OnPlacementResetClick(object sender, RoutedEventArgs e) =>
-        UiTask.Run(ResetRowsAsync([.. PlacementRows], "Restablecer posición y tamaño", "la posición y el tamaño"));
+        UiTask.Run(ResetRowsAsync([.. PlacementRows], "Restablecer posición y tamaño", PlacementSection.Title));
 
     private void OnShapeResetClick(object sender, RoutedEventArgs e) =>
-        UiTask.Run(ResetRowsAsync([.. ShapeRows], "Restablecer ancla e inclinación", "el ancla y la inclinación"));
+        UiTask.Run(ResetRowsAsync([.. ShapeRows], "Restablecer ancla e inclinación", ShapeSection.Title));
 
     private void OnAudioResetClick(object sender, RoutedEventArgs e) =>
-        UiTask.Run(ResetRowsAsync(_audioRows, "Restablecer audio", "el volumen y los fundidos"));
+        UiTask.Run(ResetRowsAsync(_audioRows, "Restablecer audio", AudioSection.Title));
 
     private async Task ResetRowsAsync(ParameterRow[] rows, string description, string what)
     {
@@ -792,7 +794,8 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
 
         FinishChanges(rows);
         _dragRow = null;
-        await editor.ResetAsync(clips, rows[0].Spec.EffectType, [.. Defaults(rows)], description, KeyframeDialog.ForResetAll(XamlRoot, what));
+        await editor.ResetAsync(clips, rows[0].Spec.EffectType, [.. Defaults(rows)], description,
+            KeyframeDialog.ForLocalized(XamlRoot, _text, "Inspector.Parameter.Confirm.ResetGroup", what, reset: true));
     }
 
     private void OnPresetSelected(object sender, SelectionChangedEventArgs e)
@@ -857,21 +860,22 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
 
         EffectInstance animation = transform.Clone();
         Sequence sequence = services.Session.Sequence;
-        var nameBox = new TextBox { Text = DefaultPresetName, SelectionStart = 0, SelectionLength = DefaultPresetName.Length };
+        var nameBox = new TextBox { Header = TransformText("SavePreset.Name"), Text = DefaultPresetName,
+            SelectionStart = 0, SelectionLength = DefaultPresetName.Length };
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock
         {
-            Text = "La animación de la transformación quedará en tus complementos propios, lista para aplicarla a otros clips o publicarla como paquete.",
+            Text = TransformText("SavePreset.Body"),
             TextWrapping = TextWrapping.Wrap,
         });
         content.Children.Add(nameBox);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Guardar como transición",
+            Title = TransformText("SavePreset.Title"),
             Content = content,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = _text.Get("Shell.Menu.Action.file.save"),
+            CloseButtonText = _text.Get("Viewer.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -884,11 +888,11 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         try
         {
             string path = AnimationPreset.Save(AnimationPreset.UserFolder, name, animation, sequence.Width, sequence.Height);
-            services.Session.Notify(NotificationSeverity.Success, "Transición guardada", $"«{name}» quedó en tus complementos propios: {path}");
+            services.Session.Notify(NotificationSeverity.Success, TransformText("SavePreset.Saved"), _text.Format("Inspector.Transform.SavePreset.SavedBody", name, path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            services.Session.Notify(NotificationSeverity.Error, "No se pudo guardar la transición", ex.Message);
+            services.Session.Notify(NotificationSeverity.Error, TransformText("SavePreset.Error"), ex.Message);
         }
     }
 }
