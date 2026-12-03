@@ -256,13 +256,16 @@ public static class TrackingChoices
 public static class TextStyleChoices
 {
     /// <summary>Los estilos de texto que se ofrecen (los de fábrica por su nombre; los de paquetes, con su origen).</summary>
-    public static ChoiceList<LibraryElement> Build(PackageScan scan)
+    public static ChoiceList<LibraryElement> Build(PackageScan scan) => Build(scan, null);
+
+    internal static ChoiceList<LibraryElement> Build(PackageScan scan, Func<LibraryElement, string>? label)
     {
         ArgumentNullException.ThrowIfNull(scan);
         var styles = new ChoiceList<LibraryElement>();
         foreach (LibraryElement element in LibraryElements.For(LibraryCategory.Text, scan))
         {
-            styles.Add(element.IsBuiltIn ? element.Name : $"{element.Name} · {element.Source}", element);
+            string name = label?.Invoke(element) ?? element.Name;
+            styles.Add(element.IsBuiltIn ? name : $"{name} · {element.Source}", element);
         }
 
         return styles;
