@@ -20,9 +20,6 @@ public static class WheelMath
         (W.OffsetRed, W.OffsetGreen, W.OffsetBlue, 0.2),
     ];
 
-    /// <summary>El nombre de cada rueda, en el orden de <see cref="Wheels"/>.</summary>
-    public static IReadOnlyList<string> Labels { get; } = ["Sombras", "Medios", "Luces", "Desplazamiento"];
-
     /// <summary>El punto dentro del círculo unidad.</summary>
     public static (double X, double Y) Clamp(double x, double y)
     {

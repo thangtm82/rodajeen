@@ -7,6 +7,8 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Rodaje.Core.Effects;
 using Windows.Foundation;
 using O = Rodaje.Core.Model.BuiltInEffects.CurvesOptions;
@@ -27,18 +29,18 @@ internal sealed partial class ToneCurveControl : StackPanel
     private const double HitRadius = 8;
     private const double MinGap = 0.01;
 
-    private static readonly (string Option, string Label, Windows.UI.Color Color, string Tip)[] Channels =
+    private static readonly (string Option, Windows.UI.Color Color)[] Channels =
     [
-        (O.Master, "RGB", Colors.White, "Curva general"),
-        (O.Red, "R", ColorHelper.FromArgb(255, 240, 80, 80), "Curva del rojo"),
-        (O.Green, "G", ColorHelper.FromArgb(255, 80, 210, 100), "Curva del verde"),
-        (O.Blue, "B", ColorHelper.FromArgb(255, 90, 140, 255), "Curva del azul"),
-        (O.HueHue, "Tono › tono", ColorHelper.FromArgb(255, 242, 209, 107), "Tono contra tono: gira el tono de cada color (arriba o abajo del medio)"),
-        (O.HueSaturation, "Tono › sat.", ColorHelper.FromArgb(255, 242, 209, 107), "Tono contra saturación: satura o apaga cada color"),
-        (O.LumaSaturation, "Luma › sat.", ColorHelper.FromArgb(255, 242, 209, 107), "Luma contra saturación: satura o apaga según el brillo (por ejemplo, las sombras)"),
+        (O.Master, Colors.White),
+        (O.Red, ColorHelper.FromArgb(255, 240, 80, 80)),
+        (O.Green, ColorHelper.FromArgb(255, 80, 210, 100)),
+        (O.Blue, ColorHelper.FromArgb(255, 90, 140, 255)),
+        (O.HueHue, ColorHelper.FromArgb(255, 242, 209, 107)),
+        (O.HueSaturation, ColorHelper.FromArgb(255, 242, 209, 107)),
+        (O.LumaSaturation, ColorHelper.FromArgb(255, 242, 209, 107)),
     ];
 
-    /// <summary>Las curvas de ajuste empiezan en la cuarta pestaña.</summary>
+    /// <summary>Las curvas de ajuste empiezan después de las cuatro primeras pestañas.</summary>
     private const int FirstAdjust = 4;
 
     private readonly Rectangle _scale = new() { Width = Side, Height = 8 };
@@ -47,7 +49,8 @@ internal sealed partial class ToneCurveControl : StackPanel
     private readonly Canvas _canvas = new() { Width = Side, Height = Side };
     private readonly Polyline _curve = new() { StrokeThickness = 2 };
     private readonly Path _points = new() { StrokeThickness = 1.5 };
-    private readonly ToggleButton[] _tabs = new ToggleButton[7];
+    private readonly ToggleButton[] _tabs = new ToggleButton[Channels.Length];
+    private readonly UiText _text = UiText.Current;
     private readonly Dictionary<string, List<Vector2>> _curves = [];
     private int _channel;
     private int? _dragging;
@@ -61,10 +64,11 @@ internal sealed partial class ToneCurveControl : StackPanel
         for (int i = 0; i < Channels.Length; i++)
         {
             int index = i;
-            _tabs[i] = new ToggleButton { Content = Channels[i].Label, MinWidth = 40, Height = 26, Padding = new Thickness(6, 0, 6, 0), IsChecked = i == 0 };
+            string option = Channels[i].Option;
+            _tabs[i] = new ToggleButton { Content = ColorToolText.CurveLabel(_text, option), MinWidth = 40, Height = 26, Padding = new Thickness(6, 0, 6, 0), IsChecked = i == 0 };
             _tabs[i].Click += (_, _) => SelectChannel(index);
-            AutomationProperties.SetName(_tabs[i], Channels[i].Tip);
-            ToolTipService.SetToolTip(_tabs[i], Channels[i].Tip);
+            AutomationProperties.SetName(_tabs[i], ColorToolText.CurveName(_text, option));
+            ToolTipService.SetToolTip(_tabs[i], ColorToolText.CurveHelp(_text, option));
             (i < FirstAdjust ? tabs : adjust).Children.Add(_tabs[i]);
         }
 
@@ -95,8 +99,8 @@ internal sealed partial class ToneCurveControl : StackPanel
         _canvas.PointerReleased += OnReleased;
         _canvas.PointerCaptureLost += OnReleased;
         _canvas.DoubleTapped += OnDoubleTapped;
-        AutomationProperties.SetName(_canvas, "Curva");
-        ToolTipService.SetToolTip(_canvas, "Arrastra un punto; clic en otro lugar añade uno; doble clic o clic derecho lo quita.");
+        AutomationProperties.SetName(_canvas, ColorToolText.CurveName(_text, Channels[_channel].Option));
+        ToolTipService.SetToolTip(_canvas, _text.Get("Inspector.ColorTools.Curve.Canvas.Help"));
         Children.Add(frame);
         Children.Add(_scale);
     }
@@ -118,7 +122,7 @@ internal sealed partial class ToneCurveControl : StackPanel
             return;
         }
 
-        foreach ((string option, _, _, _) in Channels)
+        foreach ((string option, _) in Channels)
         {
             if (option is O.HueHue or O.HueSaturation or O.LumaSaturation)
             {
@@ -139,6 +143,7 @@ internal sealed partial class ToneCurveControl : StackPanel
     private void SelectChannel(int index)
     {
         _channel = index;
+        AutomationProperties.SetName(_canvas, ColorToolText.CurveName(_text, Channels[index].Option));
         for (int i = 0; i < _tabs.Length; i++)
         {
             _tabs[i].IsChecked = i == index;
