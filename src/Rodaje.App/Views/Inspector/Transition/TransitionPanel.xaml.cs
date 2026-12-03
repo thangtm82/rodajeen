@@ -1,14 +1,15 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Effects;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Settings;
 using Rodaje.App.Services.Titles;
@@ -37,28 +38,20 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
     /// <summary>Los colores que se editan con una muestra: el del borde y el del fundido o la luz (rojo, verde y azul).</summary>
     private static readonly (string Label, string Red, string Green, string Blue)[] ColorGroups =
     [
-        ("Color del borde", Tp.BorderRed, Tp.BorderGreen, Tp.BorderBlue),
+        ("Color.Border", Tp.BorderRed, Tp.BorderGreen, Tp.BorderBlue),
         ("Color", Tp.Red, Tp.Green, Tp.Blue),
     ];
 
-    private static readonly (Interpolation? Curve, string Name)[] Curves =
+    private static readonly Interpolation?[] Curves =
     [
-        (null, "Lineal"),
-        (Interpolation.EaseInOut, "Suave"),
-        (Interpolation.EaseIn, "Entrada"),
-        (Interpolation.EaseOut, "Salida"),
-        (Interpolation.Bounce, "Rebote"),
-        (Interpolation.Elastic, "Elástico"),
-        (Interpolation.Bezier, "Bézier"),
+        null, Interpolation.EaseInOut, Interpolation.EaseIn, Interpolation.EaseOut,
+        Interpolation.Bounce, Interpolation.Elastic, Interpolation.Bezier,
     ];
 
-    private static readonly (TransitionAlignment Value, string Name, string Help)[] Alignments =
-    [
-        (TransitionAlignment.Before, "Al final del clip que sale", "Termina en el corte: usa solo el final del clip que sale"),
-        (TransitionAlignment.Center, "Centrada en el corte", "La mitad antes del corte y la mitad después"),
-        (TransitionAlignment.After, "Al inicio del clip que entra", "Empieza en el corte: usa solo el inicio del clip que entra"),
-    ];
+    private static readonly TransitionAlignment[] Alignments =
+        [TransitionAlignment.Before, TransitionAlignment.Center, TransitionAlignment.After];
 
+    private readonly UiText _text = UiText.Current;
     private readonly List<ParameterRow> _rows = [];
     /// <summary>Lo que muestra ahora el desplegable de tipo (ver <see cref="ComboBoxChoices"/>).</summary>
     private ChoiceList<(string Type, string Preset)> _types = new();
@@ -83,9 +76,12 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
     public TransitionPanel()
     {
         InitializeComponent();
+        LocalizeChrome();
         TypeBox.RetryWhenClosed(_typesRetry, Refresh);
-        foreach ((TransitionAlignment value, string name, string help) in Alignments)
+        foreach (TransitionAlignment value in Alignments)
         {
+            string name = TransitionText.Alignment(_text, value);
+            string help = TransitionText.AlignmentHelp(_text, value);
             var button = new ToggleButton
             {
                 Style = (Style)Application.Current.Resources["ToolToggleButtonStyle"],
@@ -96,18 +92,18 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
                 Tag = value,
             };
             ToolTipService.SetToolTip(button, $"{name}. {help}.");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+            AutomationProperties.SetName(button, name);
             button.Click += OnAlignmentClick;
             _alignmentButtons.Add(button);
             AlignmentButtons.Children.Add(button);
         }
 
-        foreach ((Interpolation? curve, string name) in Curves)
+        foreach (Interpolation? curve in Curves)
         {
             var button = new ToggleButton
             {
                 Style = (Style)Application.Current.Resources["ToolToggleButtonStyle"],
-                Content = name,
+                Content = TransitionText.Curve(_text, curve),
                 Margin = new Thickness(0, 0, 2, 2),
                 Padding = new Thickness(4, 0, 4, 0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -115,7 +111,8 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
                 FontSize = (double)Application.Current.Resources["CaptionFontSize"],
                 Tag = curve,
             };
-            ToolTipService.SetToolTip(button, curve is { } c ? KeyframeEase.Help(c) : "Velocidad constante");
+            ToolTipService.SetToolTip(button, TransitionText.CurveHelp(_text, curve));
+            AutomationProperties.SetHelpText(button, TransitionText.CurveHelp(_text, curve));
             button.Click += OnCurveClick;
             _curveButtons.Add(button);
             CurveButtons.Children.Add(button);
@@ -132,7 +129,9 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
                 Content = arrows[i],
                 Tag = EffectRegistry.PushDirections[i],
             };
-            ToolTipService.SetToolTip(button, "El clip que sale va " + EffectUi.PushDirections[i].Name.ToLowerInvariant());
+            string direction = Label("Direction." + EffectRegistry.PushDirections[i]);
+            ToolTipService.SetToolTip(button, direction);
+            AutomationProperties.SetName(button, direction);
             button.Click += OnDirectionClick;
             _directionButtons.Add(button);
             DirectionButtons.Children.Add(button);
@@ -148,14 +147,16 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
                 Content = arrow,
                 Tag = degrees,
             };
-            ToolTipService.SetToolTip(button, $"{degrees:0}°");
+            string direction = TransitionText.Format(_text, "Angle.Quick", degrees);
+            ToolTipService.SetToolTip(button, direction);
+            AutomationProperties.SetName(button, direction);
             button.Click += (_, _) => ApplyAngle(degrees, commit: true);
             AngleQuick.Children.Add(button);
         }
 
-        foreach ((string name, _) in EffectUi.LumaGradients)
+        foreach (string value in EffectRegistry.LumaGradients)
         {
-            GradientBox.Items.Add(name);
+            GradientBox.Items.Add(Label("Gradient." + value));
         }
 
         Dial.Changing += (_, degrees) => ApplyAngle(degrees, commit: false);
@@ -233,21 +234,21 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
     {
         TransitionInstance transition = target.Transition;
         EditorSession session = _editor!.Session;
-        CutText.Text = $"Entre «{ClipName(session, target.From)}» y «{ClipName(session, target.To)}».";
+        CutText.Text = TransitionText.Format(_text, "Cut", ClipName(session, target.From), ClipName(session, target.To));
         ToolTipService.SetToolTip(CutText, CutText.Text);
         string preset = transition.Type == Tr.Preset ? TransitionEditor.ReadOption(transition, Tr.PresetOptions.Preset) : "";
         bool audio = target.Track.Kind == TrackKind.Audio;
         ShowTypes(transition.Type, preset, target.Track.Kind);
 
         bool missing = preset.Length > 0 && !PresetInstalled(preset);
-        TypeNote.Text = missing ? "Falta el paquete de esta transición: se ve como fundido cruzado." : EffectUi.Description(transition.Type);
+        TypeNote.Text = missing ? Label("MissingDetails") : EffectUi.Description(_text, transition.Type);
         TypeNote.Visibility = TypeNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         (double minimum, double maximum) = _editor.DurationRange(target);
         if (_durationRange != (minimum, maximum))
         {
             _durationRange = (minimum, maximum);
-            DurationRow.Configure(new ParameterSpec("transition", DurationName, "Duración", "Cambiar duración de la transición",
+            DurationRow.Configure(new ParameterSpec("transition", DurationName, Label("Duration"), Label("Duration.Change"),
                 minimum, maximum, 0.05, 1, EffectRegistry.DefaultTransitionDuration.ToSeconds(), 2, "s", false)
             {
                 ModelMinimum = minimum,
@@ -311,6 +312,38 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         }
     }
 
+    private string Label(string key) => TransitionText.Get(_text, key);
+
+    private void LocalizeChrome()
+    {
+        AutomationProperties.SetName(PreviewFrame, Label("Preview.Name"));
+        ToolTipService.SetToolTip(PreviewFrame, Label("Preview.Help"));
+        PreviewNote.Text = Label("Preview.Preparing");
+        TransitionSection.Title = Label("Title");
+        AutomationProperties.SetName(MoreButton, Label("More.Name"));
+        ToolTipService.SetToolTip(MoreButton, Label("More"));
+        UseDefaultItem.Text = Label("UseDefault");
+        TrackDurationItem.Text = Label("TrackDuration");
+        SequenceDurationItem.Text = Label("SequenceDuration");
+        AutomationProperties.SetName(RemoveButton, Label("Remove"));
+        ToolTipService.SetToolTip(RemoveButton, Label("Remove.Help"));
+        TypeLabel.Text = Label("Type");
+        AutomationProperties.SetName(TypeBox, Label("Type.Name"));
+        AlignmentLabel.Text = Label("Alignment");
+        AngleLabel.Text = Label("Direction");
+        DirectionLabel.Text = Label("Direction");
+        GradientLabel.Text = Label("Gradient");
+        AutomationProperties.SetName(GradientBox, Label("Gradient"));
+        InvertToggle.Content = Label("Invert");
+        ToolTipService.SetToolTip(InvertToggle, Label("Invert.Help"));
+        ImageLabel.Text = Label("Image");
+        ToolTipService.SetToolTip(ImageButton, Label("Image.Help"));
+        ImageText.Text = Label("Image.Choose");
+        AutomationProperties.SetName(ClearImageButton, Label("Image.Remove"));
+        ToolTipService.SetToolTip(ClearImageButton, Label("Image.RemoveHelp"));
+        CurveSection.Title = Label("Curve.Title");
+    }
+
     private void ShowLuma(TransitionInstance transition)
     {
         bool luma = transition.Type == Tr.Luma;
@@ -324,7 +357,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         GradientBox.SelectedIndex = Math.Max(0, EffectRegistry.LumaGradients.IndexOf(TransitionEditor.ReadOption(transition, Tr.LumaOptions.Gradient)));
         InvertToggle.IsChecked = TransitionEditor.ReadOption(transition, Tr.LumaOptions.Invert) == "on";
         string image = TransitionEditor.ReadOption(transition, Tr.LumaOptions.Image);
-        ImageText.Text = image.Length > 0 ? System.IO.Path.GetFileName(image[OptionDefinition.FilePrefix.Length..]) : "Elegir imagen…";
+        ImageText.Text = image.Length > 0 ? System.IO.Path.GetFileName(image[OptionDefinition.FilePrefix.Length..]) : Label("Image.Choose");
         ClearImageButton.Visibility = image.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         GradientBox.IsEnabled = image.Length == 0;
         _updating = false;
@@ -340,9 +373,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
 
         _updating = false;
         Curve.Show(transition.Curve, transition.Ease);
-        CurveHelp.Text = transition.Curve is { } c
-            ? KeyframeEase.Help(c) + ". La misma curva mueve la imagen y, en audio, el cruce de volumen."
-            : "Velocidad constante. La misma curva mueve la imagen y, en audio, el cruce de volumen.";
+        CurveHelp.Text = TransitionText.Format(_text, "Curve.Summary", TransitionText.CurveHelp(_text, transition.Curve));
     }
 
     private void RequestPreview(TransitionInstance transition) => UiTask.Run(RequestPreviewAsync(transition));
@@ -361,7 +392,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         }
 
         _previewKey = key;
-        PreviewLabel.Text = transition.Type == Tr.Preset ? "Transición de paquete" : EffectUi.Name(transition.Type);
+        PreviewLabel.Text = transition.Type == Tr.Preset ? Label("Package") : EffectUi.Name(_text, transition.Type);
         PreviewNote.Visibility = Thumb.HasAnimation ? Visibility.Collapsed : Visibility.Visible;
         TransitionAnimation? animation = await _previews.GetAsync(transition, PreviewWidth, PreviewHeight);
         if (key != _previewKey)
@@ -370,7 +401,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         }
 
         Thumb.Show(animation);
-        PreviewNote.Text = animation is null ? "Sin vista previa (la GPU no está lista)." : "";
+        PreviewNote.Text = animation is null ? Label("Preview.Unavailable") : "";
         PreviewNote.Visibility = animation is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -422,7 +453,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
 
         _typesShown = (installed, type, preset, kind);
         // Un tipo de imagen en una pista de audio (de antes del formato 12) o un paquete que falta se muestra igual.
-        (ChoiceList<(string Type, string Preset)> types, int index) = TransitionChoices.Types(kind, installed, type, preset);
+        (ChoiceList<(string Type, string Preset)> types, int index) = TransitionChoices.Types(kind, installed, type, preset, _text);
         _updating = true;
         _types = ComboBoxChoices.Show(TypeBox, _types, types, index);
         _updating = false;
@@ -451,7 +482,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
 
             special.Add(group.Green);
             special.Add(group.Blue);
-            string label = type is Tr.LightWipe or Tr.Flash or Tr.FilmBurn ? "Color de la luz" : group.Label;
+            string label = type is Tr.LightWipe or Tr.Flash or Tr.FilmBurn ? "Color.Light" : group.Label;
             ColorRows.Children.Add(SwatchRow(label, group));
         }
 
@@ -472,12 +503,12 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         _rowsType = type;
     }
 
-    private Grid SwatchRow(string label, (string Label, string Red, string Green, string Blue) group)
+    private Grid SwatchRow(string labelKey, (string Label, string Red, string Green, string Blue) group)
     {
         var grid = new Grid { Padding = new Thickness(12, 4, 8, 4), ColumnSpacing = 4 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var text = new TextBlock { Text = label, Style = (Style)Application.Current.Resources["LabelTextStyle"], VerticalAlignment = VerticalAlignment.Center };
+        var text = new TextBlock { Text = Label(labelKey), Style = (Style)Application.Current.Resources["LabelTextStyle"], VerticalAlignment = VerticalAlignment.Center };
         var swatch = new Rectangle { Width = 44, Height = 16, RadiusX = 2, RadiusY = 2, Stroke = (Brush)Application.Current.Resources["ControlBorderBrush"] };
         var picker = new ColorPicker
         {
@@ -495,8 +526,8 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
             Content = swatch,
             Flyout = new Flyout { Content = picker },
         };
-        ToolTipService.SetToolTip(button, "Elegir " + label.ToLowerInvariant());
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, Label(labelKey + ".Pick"));
+        AutomationProperties.SetName(button, Label(labelKey));
         bool opening = false;
         button.Flyout.Opening += (_, _) =>
         {
@@ -697,8 +728,8 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         string folder = FileDialogFolderPolicy.OpenFolder(_services.Settings.Current);
         try
         {
-            IReadOnlyList<string> picked = FileDialogs.Open(owner, "Imagen de la disolución por luma", multiple: false, folder,
-                ("Imágenes", "*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.webp"), FileDialogs.AllFilter);
+            IReadOnlyList<string> picked = FileDialogs.Open(owner, Label("Image.Dialog"), multiple: false, folder,
+                (Label("Image.Filter"), "*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.webp"), FileDialogs.AllFilter);
             FileDialogFolderPolicy.RememberOpen(_services.Settings.Current, picked.Count > 0 ? picked[0] : null);
             if (picked.Count > 0)
             {
@@ -707,7 +738,7 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudo abrir el selector de archivos", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, Label("Image.Error"), ex.Message);
         }
     }
 
@@ -728,9 +759,8 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
 
         DefaultTransition.Remember(_services.Settings.Current.Transitions, target.Transition);
         _services.Settings.Save();
-        string name = target.Transition.Type == Tr.Preset ? "la transición de paquete" : $"«{EffectUi.Name(target.Transition.Type)}»";
-        _services.Session.Notify(NotificationSeverity.Success, "Transición por defecto",
-            string.Format(SpanishNumbers.Format, "Ctrl+T pone {0} de {1:0.##} s en el corte más cercano.", name, target.Transition.Duration.ToSeconds()));
+        _services.Session.Notify(NotificationSeverity.Success, Label("Default.Title"),
+            TransitionText.DefaultMessage(_text, target.Transition.Type, target.Transition.Duration.ToSeconds()));
     }
 
     private void OnDurationToTrackClick(object sender, RoutedEventArgs e) => ApplyDuration(TransitionEditor.DurationScope.Track);
@@ -747,8 +777,8 @@ internal sealed partial class TransitionPanel : UserControl, IEditorView
         FinishChanges();
         int changed = editor.ApplyDuration(id, scope);
         editor.Session.BreakMerge();
-        editor.Session.Notify(NotificationSeverity.Informational, "Duración de las transiciones",
-            changed == 0 ? "Ya tenían todas esa duración." : $"{changed} transiciones con la misma duración (las que no caben, lo más que permiten sus clips).");
+        editor.Session.Notify(NotificationSeverity.Informational, Label("Duration.Title"),
+            TransitionText.DurationMessage(_text, changed));
     }
 
     private void OnRemoveClick(object sender, RoutedEventArgs e)

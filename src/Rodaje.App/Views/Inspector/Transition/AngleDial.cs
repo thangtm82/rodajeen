@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Windows.Foundation;
 using Windows.System;
 
@@ -43,7 +45,7 @@ internal sealed partial class AngleDial : Grid
         PointerReleased += (_, e) => End(e.Pointer);
         PointerCaptureLost += (_, _) => _dragging = false;
         KeyDown += OnKeyDown;
-        AutomationProperties.SetName(this, "Dirección");
+        AutomationProperties.SetName(this, TransitionText.Get(UiText.Current, "Direction"));
         Draw();
     }
 
@@ -72,7 +74,7 @@ internal sealed partial class AngleDial : Grid
         (_arrow.X2, _arrow.Y2) = (c + (Math.Cos(radians) * r), c + (Math.Sin(radians) * r));
         Canvas.SetLeft(_tip, _arrow.X2 - 4);
         Canvas.SetTop(_tip, _arrow.Y2 - 4);
-        ToolTipService.SetToolTip(this, $"{_degrees:0}° · arrastra para girar (Mayús: sin pasos de 15°)");
+        ToolTipService.SetToolTip(this, TransitionText.Format(UiText.Current, "Angle.Help", _degrees));
     }
 
     private void OnPressed(object sender, PointerRoutedEventArgs e)

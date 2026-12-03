@@ -4,9 +4,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Theme;
 using Rodaje.Core.Model;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Windows.Foundation;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 
@@ -66,8 +67,8 @@ internal sealed partial class TransitionCurveControl : Grid
         PointerMoved += OnMoved;
         PointerReleased += (_, e) => Release(e.Pointer);
         PointerCaptureLost += (_, _) => _dragging = 0;
-        AutomationProperties.SetName(this, "Curva del avance de la transición");
-        ToolTipService.SetToolTip(this, "Tiempo (horizontal) contra avance (vertical). Arrastra los manejadores para una curva Bézier propia.");
+        AutomationProperties.SetName(this, TransitionText.Get(UiText.Current, "Curve.Name"));
+        ToolTipService.SetToolTip(this, TransitionText.Get(UiText.Current, "Curve.Help"));
     }
 
     /// <summary>Se arrastra un manejador: la curva nueva (siempre Bézier).</summary>
@@ -165,7 +166,7 @@ internal sealed partial class TransitionCurveControl : Grid
         }
 
         _hint.Text = bezier
-            ? string.Format(SpanishNumbers.Format, "Bézier {0:0.00}; {1:0.00}; {2:0.00}; {3:0.00}", _ease.X1, _ease.Y1, _ease.X2, _ease.Y2)
+            ? TransitionText.Format(UiText.Current, "Curve.BezierCoordinates", _ease.X1, _ease.Y1, _ease.X2, _ease.Y2)
             : "";
         PlaceDot();
     }
