@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Effects;
 using Rodaje.App.Services.Packages;
 using Rodaje.App.Tests.Support;
@@ -18,11 +19,16 @@ public sealed class LibraryFiltersTests : IDisposable
     {
         PackageScan scan = Scan();
 
-        IReadOnlyList<LibraryElement> filters = LibraryElements.For(LibraryCategory.Filters, scan);
+        IReadOnlyList<LibraryElement> filters = LibraryElements.For(new UiText("es"), LibraryCategory.Filters, scan);
 
         Assert.Equal(["Color y LUT", "Ruedas de color", "Curvas", "Corrección secundaria (HSL)", "Cálido", "LUT suelta"], filters.Select(f => f.Name));
         Assert.Equal("looks@1.0.0/lut-suelta", filters[5].Reference);
         Assert.Equal(ItemKind.Lut, filters[5].Kind);
+
+        IReadOnlyList<LibraryElement> english = LibraryElements.For(new UiText("en"), LibraryCategory.Filters, scan);
+        Assert.Equal("Color and LUT", english[0].Name);
+        Assert.Equal(filters.Select(f => f.Reference), english.Select(f => f.Reference));
+        Assert.Equal(filters.Skip(4), english.Skip(4));
     }
 
     [Fact]

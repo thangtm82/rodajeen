@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Rodaje.App.Localization;
 using Rodaje.Core.Effects;
 using Rodaje.Core.Model;
 using A = Rodaje.Core.Model.BuiltInEffects.AudioParameters;
@@ -66,128 +67,12 @@ public sealed record ParameterUi(
     double Maximum = 0);
 
 /// <summary>
-/// Nombres en español, unidades y pasos de cada efecto, transición y parámetro del registro
+/// Nombres, unidades y pasos de cada efecto, transición y parámetro del registro
 /// (<see cref="EffectRegistry"/>). Los límites y valores de fábrica no se repiten aquí: salen del registro.
 /// </summary>
 public static class EffectUi
 {
     private static readonly ParameterUi Percent = new("", "", "%", 100, 1, 0);
-
-    private static readonly FrozenDictionary<string, string> Names = new Dictionary<string, string>
-    {
-        [BuiltInEffects.Transform] = "Transformar",
-        [BuiltInEffects.Color] = "Color y LUT",
-        [BuiltInEffects.Vignette] = "Viñeta",
-        [BuiltInEffects.Blur] = "Desenfoque",
-        [BuiltInEffects.Sharpen] = "Nitidez",
-        [BuiltInEffects.Blend] = "Modo de mezcla",
-        [BuiltInEffects.Audio] = "Volumen y fundidos",
-        [BuiltInEffects.Equalizer] = "Ecualizador",
-        [BuiltInEffects.Compressor] = "Compresor",
-        [BuiltInEffects.GraphicEqualizer] = "Ecualizador gráfico",
-        [BuiltInEffects.Gate] = "Puerta de ruido",
-        [BuiltInEffects.DeEsser] = "De-esser",
-        [BuiltInEffects.Saturation] = "Saturación",
-        [BuiltInEffects.Delay] = "Delay",
-        [BuiltInEffects.Reverb] = "Reverb",
-        [BuiltInEffects.PitchShift] = "Tono",
-        [BuiltInEffects.Limiter] = "Limitador",
-        [BuiltInEffects.Speed] = "Velocidad",
-        [BuiltInEffects.Stabilize] = "Estabilizar",
-        [BuiltInEffects.Mask] = "Máscara",
-        [BuiltInEffects.Crop] = "Recortar",
-        [BuiltInEffects.ChromaKey] = "Croma (fondo verde)",
-        [BuiltInEffects.ColorWheels] = "Ruedas de color",
-        [BuiltInEffects.Curves] = "Curvas",
-        [BuiltInEffects.Pixelate] = "Pixelar",
-        [BuiltInEffects.CornerPin] = "Anclaje de esquinas",
-        [BuiltInEffects.Track] = "Seguimiento",
-        [BuiltInEffects.Grain] = "Grano de película",
-        [BuiltInEffects.Glow] = "Resplandor",
-        [BuiltInEffects.ChromaticAberration] = "Aberración cromática",
-        [BuiltInEffects.Denoise] = "Reducción de ruido",
-        [BuiltInEffects.Mirror] = "Espejo y pantalla dividida",
-        [BuiltInEffects.LensDistortion] = "Distorsión de lente",
-        [BuiltInEffects.Reframe360] = "Reencuadre 360",
-        [BuiltInEffects.HslQualifier] = "Corrección secundaria (HSL)",
-        [Tr.Crossfade] = "Fundido cruzado",
-        [Tr.Dip] = "Fundido a color",
-        [Tr.Wipe] = "Barrido",
-        [Tr.Push] = "Empujar",
-        [Tr.ZoomDissolve] = "Fundido con zoom",
-        [Tr.BlurDissolve] = "Fundido con desenfoque",
-        [Tr.Slide] = "Deslizar",
-        [Tr.ZoomBlur] = "Zoom con desenfoque",
-        [Tr.Spin] = "Giro",
-        [Tr.LightWipe] = "Barrido con luz",
-        [Tr.Glitch] = "Fallo digital",
-        [Tr.FilmBurn] = "Quemado de película",
-        [Tr.Flash] = "Destello",
-        [Tr.Luma] = "Disolución por luma",
-        [Tr.Bounce] = "Empujar con rebote",
-        [Tr.AudioPower] = "Fundido de potencia constante",
-        [Tr.AudioGain] = "Fundido de ganancia constante",
-        [Tr.AudioExponential] = "Fundido exponencial",
-        [Tr.Preset] = "Transición de paquete",
-    }.ToFrozenDictionary(StringComparer.Ordinal);
-
-    private static readonly FrozenDictionary<string, string> Descriptions = new Dictionary<string, string>
-    {
-        [BuiltInEffects.Transform] = "Posición, escala, rotación, opacidad, ancla, inclinación, volteo y desenfoque de movimiento, con keyframes.",
-        [BuiltInEffects.Color] = "Exposición, contraste, saturación, temperatura, luces, sombras y LUT .cube.",
-        [BuiltInEffects.Vignette] = "Oscurece los bordes del fotograma.",
-        [BuiltInEffects.Blur] = "Gaussiano, de lente (con forma de disco), direccional o radial.",
-        [BuiltInEffects.Sharpen] = "Máscara de enfoque con umbral: realza los bordes sin el ruido.",
-        [BuiltInEffects.Blend] = "Cómo se mezcla la capa con lo que tiene debajo.",
-        [BuiltInEffects.Audio] = "Volumen con keyframes y fundidos de entrada y salida.",
-        [BuiltInEffects.Equalizer] = "Corte de graves, graves, medios, presencia y agudos.",
-        [BuiltInEffects.Compressor] = "Empareja el volumen: baja lo que pasa del umbral y compensa.",
-        [BuiltInEffects.GraphicEqualizer] = "Diez bandas de una octava, de 31 Hz a 16 kHz, ±12 dB.",
-        [BuiltInEffects.Gate] = "Calla el ruido entre frases: baja lo que queda por debajo del umbral (puerta o expansor suave).",
-        [BuiltInEffects.DeEsser] = "Suaviza las eses y los silbidos de la voz sin apagarla.",
-        [BuiltInEffects.Saturation] = "Calor de cinta o de válvula: armónicos suaves sin aspereza.",
-        [BuiltInEffects.Delay] = "Ecos con realimentación filtrada, libres o al tempo, y ping-pong.",
-        [BuiltInEffects.Reverb] = "Sala, estudio o hall: la cola de un espacio (algoritmo FDN propio).",
-        [BuiltInEffects.PitchShift] = "Sube o baja el tono sin cambiar la duración.",
-        [BuiltInEffects.Limiter] = "No deja pasar del techo, ni entre muestras (pico verdadero).",
-        [BuiltInEffects.Speed] = "Reservado y oculto: la velocidad se cambia en la pestaña Velocidad.",
-        [BuiltInEffects.Stabilize] = "Quita el temblor de la cámara. Se analiza desde el menú del clip (Estabilizar…).",
-        [BuiltInEffects.Mask] = "Deja ver solo una parte de la capa o de un efecto: rectángulo, elipse, Bézier, pluma, trazo libre o el sujeto de «Quitar fondo».",
-        [BuiltInEffects.Pixelate] = "Bloques del color promedio de su zona; con una máscara tapa caras o matrículas.",
-        [BuiltInEffects.CornerPin] = "Lleva cada esquina de la imagen a otro lugar con perspectiva: reemplazar una pantalla o un cartel.",
-        [BuiltInEffects.Track] = "Puntos seguidos fotograma a fotograma en el clip, para aplicarlos a otro clip, una máscara o una estabilización.",
-        [BuiltInEffects.Crop] = "Quita bordes de la imagen, libre o con proporción fija (16:9, 9:16, 1:1, 4:5, 4:3); se ajusta con asas en el visor.",
-        [BuiltInEffects.ChromaKey] = "Vuelve transparente un color de fondo (pantalla verde o azul) con cuentagotas, suavidad y quitar derrame.",
-        [BuiltInEffects.ColorWheels] = "Sombras, medios y luces: un tinte y un nivel para cada zona.",
-        [BuiltInEffects.Curves] = "Curva general y por canal, y tono contra tono, tono contra saturación y luma contra saturación.",
-        [BuiltInEffects.Grain] = "Grano que cambia en cada fotograma, sobre todo en los medios tonos.",
-        [BuiltInEffects.Glow] = "Las luces se abren en un halo suave, sumado en luz lineal.",
-        [BuiltInEffects.ChromaticAberration] = "Separa el rojo y el azul hacia los bordes, como una lente.",
-        [BuiltInEffects.Denoise] = "Suaviza el ruido respetando los bordes y, al reproducir y exportar, con el fotograma anterior.",
-        [BuiltInEffects.Mirror] = "Refleja una mitad o repite la imagen en mosaico.",
-        [BuiltInEffects.LensDistortion] = "Curva la imagen hacia afuera (barril) o hacia adentro (cojín).",
-        [BuiltInEffects.Reframe360] = "Elige hacia dónde mira la cámara dentro de un video 360 y lo convierte en un video plano.",
-        [BuiltInEffects.HslQualifier] = "Elige un color por tono, saturación y luma y cambia solo ese: tono, saturación y exposición.",
-        [Tr.Crossfade] = "Mezcla un clip con el siguiente.",
-        [Tr.Dip] = "Baja a un color (negro por defecto) y sube desde él.",
-        [Tr.Wipe] = "Un borde suave barre un clip y descubre el otro.",
-        [Tr.Push] = "El clip que entra empuja al que sale.",
-        [Tr.ZoomDissolve] = "Fundido con un acercamiento.",
-        [Tr.BlurDissolve] = "Fundido a través de un desenfoque.",
-        [Tr.Slide] = "El clip que entra se desliza sobre el que sale, con desenfoque de movimiento.",
-        [Tr.ZoomBlur] = "Acercamiento rápido con desenfoque radial hacia un punto.",
-        [Tr.Spin] = "Gira la imagen sobre el centro y la cambia en el medio de la rotación.",
-        [Tr.LightWipe] = "Un barrido con una franja de luz en el borde.",
-        [Tr.Glitch] = "Franjas corridas y canales separados, como una señal que falla.",
-        [Tr.FilmBurn] = "Manchas de luz cálida que queman la película y dejan ver el clip que entra.",
-        [Tr.Flash] = "Un destello de luz tapa el corte.",
-        [Tr.Luma] = "Un degradado o una imagen gris decide qué parte cambia primero.",
-        [Tr.Bounce] = "El clip que entra empuja al que sale, se pasa y vuelve.",
-        [Tr.AudioPower] = "Cruce de audio sin bajón de volumen: la potencia se mantiene (seno y coseno). El más usado.",
-        [Tr.AudioGain] = "Cruce lineal: las ganancias suman 1. Puede sonar con un pequeño bajón en el medio.",
-        [Tr.AudioExponential] = "Cruce lineal en decibelios: el que sale baja rápido y el que entra sube tarde.",
-        [Tr.Preset] = "Curvas de un paquete; si falta, se ve como fundido cruzado.",
-    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static readonly FrozenDictionary<(string Type, string Name), ParameterUi> Parameters =
         new Dictionary<(string, string), ParameterUi>
@@ -527,9 +412,15 @@ public static class EffectUi
     ];
 
     /// <summary>Nombre para mostrar; un tipo desconocido (de un complemento que falta) se muestra tal cual.</summary>
-    public static string Name(string type) => Names.GetValueOrDefault(type, type);
+    public static string Name(string type) => Name(UiText.Current, type);
 
-    public static string Description(string type) => Descriptions.GetValueOrDefault(type, "");
+    internal static string Name(UiText text, string type) =>
+        text.GetOr("Inspector.Effect." + type + ".Name", type);
+
+    public static string Description(string type) => Description(UiText.Current, type);
+
+    internal static string Description(UiText text, string type) =>
+        text.GetOr("Inspector.Effect." + type + ".Description", "");
 
     public static ParameterUi? Find(string type, string parameter) => Parameters.GetValueOrDefault((type, parameter));
 

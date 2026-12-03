@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using System.IO.Compression;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Modules;
@@ -143,7 +144,7 @@ public sealed class PackageServiceTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(service.Locations.Own, "Mi barrido.json"), """{ "kind": "transition", "name": "Mi barrido" }""");
         await service.RefreshAsync();
 
-        IReadOnlyList<LibraryElement> transitions = LibraryElements.For(LibraryCategory.Transitions, service.Installed);
+        IReadOnlyList<LibraryElement> transitions = LibraryElements.For(new UiText("es"), LibraryCategory.Transitions, service.Installed);
         IReadOnlyList<LibraryElement> effects = LibraryElements.For(LibraryCategory.Effects, service.Installed);
 
         Assert.Equal(

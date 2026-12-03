@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Packages;
 using Rodaje.Core.Effects;
@@ -28,7 +29,7 @@ public sealed class Video360FeatureTests : IDisposable
         EffectCatalog.EnabledFeatures = EffectCatalog.FeaturesFrom(with);
         Assert.Equal([EffectFeatures.Video360], EffectCatalog.EnabledFeatures);
         Assert.Contains(EffectCatalog.For(TrackKind.Video), e => e.Type == BuiltInEffects.Reframe360);
-        LibraryElement element = Assert.Single(LibraryElements.BuiltIn(LibraryCategory.Effects), e => e.Reference == BuiltInEffects.Reframe360);
+        LibraryElement element = Assert.Single(LibraryElements.BuiltIn(new UiText("es"), LibraryCategory.Effects), e => e.Reference == BuiltInEffects.Reframe360);
         Assert.Equal("Reencuadre 360", element.Name);
         Assert.Equal("Proyección", EffectUi.OptionLabel(BuiltInEffects.Reframe360Options.Projection));
         Assert.Equal("Pequeño planeta", EffectUi.ChoiceName(BuiltInEffects.Reframe360Options.Projection, "stereographic"));

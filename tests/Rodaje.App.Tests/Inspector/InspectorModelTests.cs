@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using System.Text.Json;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Tests.Support;
@@ -154,7 +155,7 @@ public class EffectCatalogTests
             ["Color y LUT", "Viñeta", "Desenfoque", "Nitidez", "Recortar", "Pixelar", "Anclaje de esquinas", "Croma (fondo verde)",
                 "Ruedas de color", "Curvas", "Grano de película", "Resplandor", "Aberración cromática", "Reducción de ruido",
                 "Espejo y pantalla dividida", "Distorsión de lente", "Corrección secundaria (HSL)"],
-            EffectCatalog.For(TrackKind.Video).Select(e => e.Name));
+            EffectCatalog.For(new UiText("es"), TrackKind.Video).Select(e => e.Name));
         Assert.DoesNotContain(EffectCatalog.For(TrackKind.Video), e => e.Type == BuiltInEffects.Transform);
         Assert.Equal([BuiltInEffects.Audio, BuiltInEffects.Equalizer, BuiltInEffects.Compressor, BuiltInEffects.Gate, BuiltInEffects.DeEsser, BuiltInEffects.Reverb,
             BuiltInEffects.Delay, BuiltInEffects.Saturation, BuiltInEffects.GraphicEqualizer, BuiltInEffects.PitchShift, BuiltInEffects.Limiter],

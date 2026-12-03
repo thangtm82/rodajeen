@@ -50,12 +50,15 @@ public sealed class MotionLocalizationTests
         IReadOnlyList<GraphParameter> en = GraphParameters.For(clip, context, _english);
         IReadOnlyList<GraphParameter> es = GraphParameters.For(clip, context, _spanish);
 
-        Assert.Equal(GraphParameters.For(clip, context), es);
+        Assert.Equal(GraphParameters.For(clip, context, UiText.Current), GraphParameters.For(clip, context));
         Assert.Equal(es.Select(item => (item.ClipId, item.EffectId, item.Spec)), en.Select(item => (item.ClipId, item.EffectId, item.Spec)));
         Assert.Equal("1. Volume and fades · Volume", en[0].Label);
         Assert.Equal("2. Volume and fades · Volume", en[1].Label);
         Assert.Equal(SpeedGraph.EffectId, en[2].EffectId);
         Assert.Equal("Clip speed", en[2].Label);
+        Assert.Equal("1. Volumen y fundidos · Volumen", es[0].Label);
+        Assert.Equal("2. Volumen y fundidos · Volumen", es[1].Label);
+        Assert.Equal("Velocidad del clip", es[2].Label);
         Assert.Equal("“Volume” has no keyframes. Add them with the diamond in the inspector.", MotionText.EmptyGraph(_english, en[0].Spec));
         Assert.Equal("Elige un clip con parámetros animables.", MotionText.EmptyGraph(_spanish, null));
         Assert.Equal("−1.5", InspectorParameterText.Number(_english, -1.5));
