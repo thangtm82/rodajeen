@@ -90,6 +90,10 @@ public static class MediaDetails
 
     internal static string DuplicateTooltip(string name, UiText text) => text.Format("Library.Media.DuplicateTip", name);
 
+    // The suggested name can become stored library data. Keep it the same in every UI language.
+    internal static string SuggestedSubclipName(string mediaName, Time sourceIn) =>
+        $"{mediaName} ({Timecode.Format(sourceIn)})";
+
     internal static string SubclipTooltip(string name, Time offset, UiText text) =>
         text.Format("Library.Media.SubclipTip", name, Timecode.Format(offset));
 
