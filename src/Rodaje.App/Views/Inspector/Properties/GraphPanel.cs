@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Titles;
 using Rodaje.App.Shell;
@@ -11,12 +12,12 @@ namespace Rodaje.App.Views.Inspector.Properties;
 /// <summary>Panel general que reutiliza el editor de curvas del inspector; se desplaza cuando la ventana es baja.</summary>
 internal sealed partial class GraphPanel : Grid, IEditorView
 {
+    private readonly UiText _text = UiText.Current;
     private readonly StackPanel _stack = new() { Margin = new Thickness(12), Spacing = 10 };
-    private readonly ComboBox _parameters = new() { Header = "Parámetro", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _parameters = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly KeyframeGraphControl _graph = new();
     private readonly TextBlock _hint = new()
     {
-        Text = "Clic para seleccionar · Ctrl+clic para sumar o quitar · Arrastra un recuadro para seleccionar varios. Supr o Retroceso borran; Ctrl+C y Ctrl+V copian y pegan en el cursor.",
         TextWrapping = TextWrapping.Wrap,
     };
     private EditorServices? _services;
@@ -27,13 +28,15 @@ internal sealed partial class GraphPanel : Grid, IEditorView
     public GraphPanel()
     {
         Children.Add(new ScrollViewer { Content = _stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        _parameters.Header = _text.Get("Inspector.Graph.Parameter");
+        _hint.Text = _text.Get("Inspector.Graph.KeyboardHelp");
         _stack.Children.Add(_parameters);
-        var fit = new Button { Content = "Ver clip completo", AllowFocusOnInteraction = false };
+        var fit = new Button { Content = _text.Get("Inspector.Graph.FitClip"), AllowFocusOnInteraction = false };
         fit.Click += (_, _) => _graph.FitTime();
         _stack.Children.Add(fit);
         _stack.Children.Add(_graph);
         _stack.Children.Add(_hint);
-        AutomationProperties.SetName(_parameters, "Parámetro de la gráfica");
+        AutomationProperties.SetName(_parameters, _text.Get("Inspector.Transform.Graph.Parameter"));
         _parameters.SelectionChanged += (_, _) =>
         {
             if (!_updating && _parameters.SelectedIndex >= 0 && _parameters.SelectedIndex < _choices.Count)
@@ -72,7 +75,7 @@ internal sealed partial class GraphPanel : Grid, IEditorView
             {
                 Clip clip = found.Clip;
                 IEnumerable<GraphParameter> own = GraphParameters.For(clip, new ParameterSpec.Context(services.Session.Sequence.Width,
-                    services.Session.Sequence.Height, clip.Duration.ToSeconds()));
+                    services.Session.Sequence.Height, clip.Duration.ToSeconds()), _text);
                 choices.AddRange(multi ? own.Select(c => c with { Label = $"{ClipLabels.Name(services.Session.Project, clip, "Clip")} · {c.Label}" }) : own);
             }
         }

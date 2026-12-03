@@ -56,6 +56,8 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         GraphParameterBox.RetryWhenClosed(_graphRetry, Refresh);
         _videoRows = [XRow, YRow, ScaleRow, ScaleXRow, ScaleYRow, RotationRow, OpacityRow, AnchorXRow, AnchorYRow, SkewXRow, SkewYRow, ShutterRow, PhaseRow,
             SamplesRow, HdrRow];
+        PresetsSection.Title = _text.Get("Inspector.Motion.Title");
+        PresetHint.Text = _text.Get("Inspector.Motion.Hint");
         BuildPresetTiles();
         _audioRows = [GainRow, FadeInRow, FadeOutRow];
         foreach ((string mode, _) in EffectUi.BlendModes)
@@ -165,9 +167,10 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         for (int i = 0; i < presets.Count; i++)
         {
             MotionPreset preset = presets[i];
+            string name = MotionText.Name(_text, preset);
             var label = new TextBlock
             {
-                Text = preset.Name,
+                Text = name,
                 FontSize = ThemeResources.Size("CaptionFontSize"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 TextWrapping = TextWrapping.NoWrap,
@@ -184,8 +187,8 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
             };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Animación: " + preset.Name);
-            ToolTipService.SetToolTip(button, preset.Name + ". " + preset.Description);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, _text.Format("Inspector.Motion.Action", name));
+            ToolTipService.SetToolTip(button, name + ". " + MotionText.Help(_text, preset));
             string id = preset.Id;
             button.Click += (_, _) => ApplyPreset(id);
             Grid.SetColumn(button, i % Columns);
