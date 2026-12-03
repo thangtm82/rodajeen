@@ -10,8 +10,7 @@
     xmlns:inspector="using:Rodaje.App.Views.Inspector">
 
     <Grid Background="{StaticResource PanelBrush}">
-        <TextBlock x:Name="EmptyText" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0"
-                   Text="Selecciona un texto en la línea de tiempo, o pulsa T para crear uno en el cursor." />
+        <TextBlock x:Name="EmptyText" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0" />
 
         <ScrollViewer x:Name="Body" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="0,0,0,12">
@@ -19,68 +18,63 @@
                     <TextBlock x:Name="ClipTitle" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" />
                 </Grid>
 
-                <inspector:InspectorSection x:Name="ContentSection" Key="texto-contenido" Title="Texto">
+                <inspector:InspectorSection x:Name="ContentSection" Key="texto-contenido">
                     <StackPanel Padding="12,4,8,8" Spacing="4">
                         <TextBox x:Name="ContentBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="220"
                                  FontSize="{StaticResource BodyFontSize}" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                 AutomationProperties.Name="Contenido del texto" PlaceholderText="Escribe el título"
                                  TextChanged="OnContentChanged" LostFocus="OnContentLostFocus" />
                         <StackPanel x:Name="FormatBar" Orientation="Horizontal" Spacing="4" />
-                        <TextBlock x:Name="FormatHint" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="Elige una o varias palabras para darles negrita, color o tamaño propios. En el visor, doble clic y Ctrl+B, Ctrl+I o Ctrl+U." />
+                        <TextBlock x:Name="FormatHint" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                         <TextBlock x:Name="FontWarning" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
                         <TextBlock x:Name="LegibilityWarning" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="WordsSection" Key="texto-palabras" Title="Palabras" Visibility="Collapsed">
+                <inspector:InspectorSection x:Name="WordsSection" Key="texto-palabras" Visibility="Collapsed">
                     <StackPanel Padding="0,0,0,8" Spacing="4">
                         <StackPanel x:Name="HighlightRows" />
                         <StackPanel x:Name="WordList" Padding="12,0,8,0" Spacing="2" />
-                        <Button x:Name="JoinButton" Content="Unir con el siguiente" Margin="12,4,8,0" Click="OnJoinClick"
-                                ToolTipService.ToolTip="Junta este subtítulo con el que sigue en la pista, con todas sus palabras" />
-                        <TextBlock Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Margin="12,0,12,0"
-                                   Text="Corrige una palabra y pulsa Intro. La tijera parte el subtítulo donde empieza esa palabra; la hora lleva el cursor ahí." />
+                        <Button x:Name="JoinButton" Margin="12,4,8,0" Click="OnJoinClick" />
+                        <TextBlock x:Name="WordsHint" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Margin="12,0,12,0" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="StyleSection" Key="texto-estilo" Title="Estilo">
+                <inspector:InspectorSection x:Name="StyleSection" Key="texto-estilo">
                     <StackPanel x:Name="StyleRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="TypographySection" Key="texto-tipografia" Title="Tipografía" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="TypographySection" Key="texto-tipografia" CollapsedByDefault="True">
                     <StackPanel x:Name="TypographyRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="FillSection" Key="texto-relleno" Title="Degradado" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="FillSection" Key="texto-relleno" CollapsedByDefault="True">
                     <StackPanel x:Name="FillRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="StrokeSection" Key="texto-borde" Title="Borde" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="StrokeSection" Key="texto-borde" CollapsedByDefault="True">
                     <StackPanel x:Name="StrokeRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="ShadowSection" Key="texto-sombra" Title="Sombra" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="ShadowSection" Key="texto-sombra" CollapsedByDefault="True">
                     <StackPanel x:Name="ShadowRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="BackgroundSection" Key="texto-fondo" Title="Fondo" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="BackgroundSection" Key="texto-fondo" CollapsedByDefault="True">
                     <StackPanel x:Name="BackgroundRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="PathSection" Key="texto-arco" Title="Arco" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="PathSection" Key="texto-arco" CollapsedByDefault="True">
                     <StackPanel x:Name="PathRows" />
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="AnimationSection" Key="texto-animacion" Title="Animación">
+                <inspector:InspectorSection x:Name="AnimationSection" Key="texto-animacion">
                     <StackPanel Padding="12,4,8,8" Spacing="8">
                         <StackPanel x:Name="AnimationRows" Margin="-12,0,-8,0" Spacing="4" />
-                        <CheckBox x:Name="InBox" Content="Animar la entrada" FontSize="{StaticResource BodyFontSize}" Click="OnEdgesClick" />
+                        <CheckBox x:Name="InBox" FontSize="{StaticResource BodyFontSize}" Click="OnEdgesClick" />
                         <TextBlock x:Name="InText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Margin="28,-6,0,0" />
-                        <CheckBox x:Name="OutBox" Content="Animar la salida" FontSize="{StaticResource BodyFontSize}" Click="OnEdgesClick" />
+                        <CheckBox x:Name="OutBox" FontSize="{StaticResource BodyFontSize}" Click="OnEdgesClick" />
                         <TextBlock x:Name="OutText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Margin="28,-6,0,0" />
-                        <Button x:Name="ConvertButton" Content="Convertir en keyframes" Click="OnConvertClick"
-                                ToolTipService.ToolTip="Pasa la entrada y la salida a keyframes de Propiedades para editarlas a mano; desde ahí quedan fijas" />
+                        <Button x:Name="ConvertButton" Click="OnConvertClick" />
                         <TextBlock x:Name="AnimationHint" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </inspector:InspectorSection>

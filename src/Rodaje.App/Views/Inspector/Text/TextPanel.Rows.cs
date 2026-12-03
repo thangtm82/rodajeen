@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -21,22 +20,22 @@ internal sealed partial class TextPanel
 
     private void BuildRows()
     {
-        _styleBox = Combo("Estilo de la biblioteca");
+        _styleBox = Combo(TextLabel("Style.Library"));
         _styleBox.SelectionChanged += OnStyleChosen;
-        StyleRows.Children.Add(Row("Estilo", _styleBox));
+        StyleRows.Children.Add(Row(TextLabel("Style"), _styleBox));
         _sourceText = new TextBlock { Style = Resource<Style>("CaptionTextStyle"), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, Margin = new Thickness(12, 0, 12, 4) };
         StyleRows.Children.Add(_sourceText);
-        var saveStyle = new Button { Content = "Guardar como estilo", FontSize = Resource<double>("BodyFontSize") };
-        ToolTipService.SetToolTip(saveStyle, "Guarda este estilo en tus complementos propios para usarlo en otros títulos o publicarlo como paquete");
+        var saveStyle = new Button { Content = TextLabel("Save.Title"), FontSize = Resource<double>("BodyFontSize") };
+        ToolTipService.SetToolTip(saveStyle, TextLabel("Save.Tip"));
         saveStyle.Click += OnSaveStyleClick;
-        _reapplyButton = new Button { Content = "Reaplicar estilo", FontSize = Resource<double>("BodyFontSize") };
-        ToolTipService.SetToolTip(_reapplyButton, "Vuelve a copiar el estilo del paquete del que salió, con lo que ese paquete tenga hoy");
+        _reapplyButton = new Button { Content = TextLabel("Style.Reapply"), FontSize = Resource<double>("BodyFontSize") };
+        ToolTipService.SetToolTip(_reapplyButton, TextLabel("Style.ReapplyTip"));
         _reapplyButton.Click += OnReapplyStyleClick;
         StyleRows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 0, 6, 6), Children = { saveStyle, _reapplyButton } });
 
         StyleRows.Children.Add(FontRow());
         StyleRows.Children.Add(WeightRow());
-        StyleRows.Children.Add(SliderRow("Tamaño", 8, 400, 1, "font-size", s => s.Size, (s, v) =>
+        StyleRows.Children.Add(SliderRow(TextLabel("Size"), 8, 400, 1, "font-size", s => s.Size, (s, v) =>
         {
             s.Size = v;
             if (s.Stroke is { } stroke)
@@ -44,37 +43,37 @@ internal sealed partial class TextPanel
                 stroke.Width = Math.Min(stroke.Width, v / 2);
             }
         }));
-        StyleRows.Children.Add(ColorRow("Color", "fill", s => s.Fill.Color, (s, c) => s.Fill.Color = c));
+        StyleRows.Children.Add(ColorRow(TextLabel("Color"), "fill", s => s.Fill.Color, (s, c) => s.Fill.Color = c));
         StyleRows.Children.Add(AlignRow());
-        StyleRows.Children.Add(SliderRow("Interlineado", 0.5, 3, 0.05, "line-height", s => s.LineHeight, (s, v) => s.LineHeight = v));
-        StyleRows.Children.Add(SliderRow("Espaciado", -20, 100, 1, "letter-spacing", s => s.LetterSpacing, (s, v) => s.LetterSpacing = v));
+        StyleRows.Children.Add(SliderRow(TextLabel("Leading"), 0.5, 3, 0.05, "line-height", s => s.LineHeight, (s, v) => s.LineHeight = v));
+        StyleRows.Children.Add(SliderRow(TextLabel("Spacing"), -20, 100, 1, "letter-spacing", s => s.LetterSpacing, (s, v) => s.LetterSpacing = v));
 
-        StrokeRows.Children.Add(Toggle("Con borde", "stroke-on", s => s.Stroke is not null, (s, on) => s.Stroke = on ? new StyleStroke { Color = "#000000", Width = Math.Min(6, s.Size / 2) } : null));
+        StrokeRows.Children.Add(Toggle(TextLabel("EnableStroke"), "stroke-on", s => s.Stroke is not null, (s, on) => s.Stroke = on ? new StyleStroke { Color = "#000000", Width = Math.Min(6, s.Size / 2) } : null));
         // Con varios títulos, las filas siguen al primero: a los que no tienen borde, sombra o fondo no se les crea.
-        StrokeRows.Children.Add(ColorRow("Color", "stroke-color", s => s.Stroke?.Color, (s, c) => { if (s.Stroke is { } stroke) { stroke.Color = c; } }));
-        StrokeRows.Children.Add(SliderRow("Grosor", 0, 50, 0.5, "stroke-width", s => s.Stroke?.Width, (s, v) => { if (s.Stroke is { } stroke) { stroke.Width = Math.Min(v, s.Size / 2); } }));
+        StrokeRows.Children.Add(ColorRow(TextLabel("Color"), "stroke-color", s => s.Stroke?.Color, (s, c) => { if (s.Stroke is { } stroke) { stroke.Color = c; } }));
+        StrokeRows.Children.Add(SliderRow(TextLabel("Thickness"), 0, 50, 0.5, "stroke-width", s => s.Stroke?.Width, (s, v) => { if (s.Stroke is { } stroke) { stroke.Width = Math.Min(v, s.Size / 2); } }));
 
-        ShadowRows.Children.Add(Toggle("Con sombra", "shadow-on", s => s.Shadow is not null, (s, on) => s.Shadow = on ? new StyleShadow { Color = "#00000099", Dy = 4, Blur = 8 } : null));
-        ShadowRows.Children.Add(ColorRow("Color", "shadow-color", s => s.Shadow?.Color, (s, c) => { if (s.Shadow is { } shadow) { shadow.Color = c; } }));
-        ShadowRows.Children.Add(SliderRow("Distancia X", -100, 100, 1, "shadow-dx", s => s.Shadow?.Dx, (s, v) => { if (s.Shadow is { } shadow) { shadow.Dx = v; } }));
-        ShadowRows.Children.Add(SliderRow("Distancia Y", -100, 100, 1, "shadow-dy", s => s.Shadow?.Dy, (s, v) => { if (s.Shadow is { } shadow) { shadow.Dy = v; } }));
-        ShadowRows.Children.Add(SliderRow("Desenfoque", 0, 64, 1, "shadow-blur", s => s.Shadow?.Blur, (s, v) => { if (s.Shadow is { } shadow) { shadow.Blur = v; } }));
+        ShadowRows.Children.Add(Toggle(TextLabel("EnableShadow"), "shadow-on", s => s.Shadow is not null, (s, on) => s.Shadow = on ? new StyleShadow { Color = "#00000099", Dy = 4, Blur = 8 } : null));
+        ShadowRows.Children.Add(ColorRow(TextLabel("Color"), "shadow-color", s => s.Shadow?.Color, (s, c) => { if (s.Shadow is { } shadow) { shadow.Color = c; } }));
+        ShadowRows.Children.Add(SliderRow(TextLabel("OffsetX"), -100, 100, 1, "shadow-dx", s => s.Shadow?.Dx, (s, v) => { if (s.Shadow is { } shadow) { shadow.Dx = v; } }));
+        ShadowRows.Children.Add(SliderRow(TextLabel("OffsetY"), -100, 100, 1, "shadow-dy", s => s.Shadow?.Dy, (s, v) => { if (s.Shadow is { } shadow) { shadow.Dy = v; } }));
+        ShadowRows.Children.Add(SliderRow(TextLabel("Blur"), 0, 64, 1, "shadow-blur", s => s.Shadow?.Blur, (s, v) => { if (s.Shadow is { } shadow) { shadow.Blur = v; } }));
 
-        BackgroundRows.Children.Add(Toggle("Con fondo", "background-on", s => s.Background is not null, (s, on) => s.Background = on ? new StyleBackground { Color = "#00000080", Padding = [24, 12], Radius = 8 } : null));
-        BackgroundRows.Children.Add(ColorRow("Color", "background-color", s => s.Background?.Color, (s, c) => { if (s.Background is { } background) { background.Color = c; } }));
-        BackgroundRows.Children.Add(SliderRow("Margen", 0, 200, 1, "background-padding", s => s.Background?.Padding[0], (s, v) =>
+        BackgroundRows.Children.Add(Toggle(TextLabel("EnableBackground"), "background-on", s => s.Background is not null, (s, on) => s.Background = on ? new StyleBackground { Color = "#00000080", Padding = [24, 12], Radius = 8 } : null));
+        BackgroundRows.Children.Add(ColorRow(TextLabel("Color"), "background-color", s => s.Background?.Color, (s, c) => { if (s.Background is { } background) { background.Color = c; } }));
+        BackgroundRows.Children.Add(SliderRow(TextLabel("Padding"), 0, 200, 1, "background-padding", s => s.Background?.Padding[0], (s, v) =>
         {
             if (s.Background is { } background)
             {
                 background.Padding = [v, Math.Round(v / 2)];
             }
         }));
-        BackgroundRows.Children.Add(SliderRow("Esquinas", 0, 100, 1, "background-radius", s => s.Background?.Radius, (s, v) => { if (s.Background is { } background) { background.Radius = v; } }));
+        BackgroundRows.Children.Add(SliderRow(TextLabel("Corners"), 0, 100, 1, "background-radius", s => s.Background?.Radius, (s, v) => { if (s.Background is { } background) { background.Radius = v; } }));
     }
 
     private Grid FontRow()
     {
-        ComboBox box = Combo("Fuente");
+        ComboBox box = Combo(TextLabel("Font"));
         _fontBox = box;
         box.IsEditable = true;
         foreach (string family in TitleEditor.CommonFonts)
@@ -108,16 +107,16 @@ internal sealed partial class TextPanel
             box.SelectedItem = box.Items.Contains(s.Font.Family) ? s.Font.Family : null;
             box.Text = s.Font.Family;
         });
-        return Row("Fuente", box);
+        return Row(TextLabel("Font"), box);
     }
 
     private Grid WeightRow()
     {
-        ComboBox box = Combo("Grosor de la letra");
+        ComboBox box = Combo(TextLabel("Weight.Name"));
         _weightBox = box;
-        foreach ((_, string name) in TitleEditor.Weights)
+        foreach ((int weight, string name) in TitleEditor.Weights)
         {
-            box.Items.Add(name);
+            box.Items.Add(WeightLabel(weight, name));
         }
 
         box.SelectionChanged += (_, _) =>
@@ -137,8 +136,8 @@ internal sealed partial class TextPanel
             MinHeight = 28,
             Padding = new Thickness(0),
         };
-        AutomationProperties.SetName(italic, "Cursiva");
-        ToolTipService.SetToolTip(italic, "Cursiva");
+        AutomationProperties.SetName(italic, TextLabel("Italic"));
+        ToolTipService.SetToolTip(italic, TextLabel("Italic"));
         italic.Click += (_, _) =>
         {
             bool on = italic.IsChecked == true;
@@ -150,18 +149,21 @@ internal sealed partial class TextPanel
         _refreshers.Add(s =>
         {
             box.SelectedIndex = TitleEditor.Weights.ToList().FindIndex(w => w.Weight == s.Font.Weight);
-            box.PlaceholderText = TitleEditor.WeightName(s.Font.Weight);
+            box.PlaceholderText = WeightLabel(s.Font.Weight, TitleEditor.WeightName(s.Font.Weight));
             italic.IsChecked = s.Font.Italic;
         });
-        return Row("Grosor", box, italic);
+        return Row(TextLabel("Weight"), box, italic);
     }
+
+    private string WeightLabel(int weight, string fallback) =>
+        _text.GetOr("Inspector.Text.Weight." + weight.ToString(System.Globalization.CultureInfo.InvariantCulture), fallback);
 
     private Grid AlignRow()
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         var buttons = new List<(TextAlign Align, ToggleButton Button)>();
-        foreach ((TextAlign align, string glyph, string name) in (ReadOnlySpan<(TextAlign, string, string)>)
-                 [(TextAlign.Left, "", "A la izquierda"), (TextAlign.Center, "", "Centrado"), (TextAlign.Right, "", "A la derecha")])
+        foreach ((TextAlign align, string glyph, string key) in (ReadOnlySpan<(TextAlign, string, string)>)
+                 [(TextAlign.Left, "", "Align.Left"), (TextAlign.Center, "", "Align.Center"), (TextAlign.Right, "", "Align.Right")])
         {
             var button = new ToggleButton
             {
@@ -171,6 +173,7 @@ internal sealed partial class TextPanel
                 MinHeight = 28,
                 Padding = new Thickness(0),
             };
+            string name = TextLabel(key);
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, name);
             button.Click += (_, _) =>
@@ -193,7 +196,7 @@ internal sealed partial class TextPanel
                 button.IsChecked = s.Align == align;
             }
         });
-        return Row("Alineación", panel);
+        return Row(TextLabel("Align"), panel);
     }
 
     private CheckBox Toggle(string text, string field, Func<TextStyle, bool> get, Action<TextStyle, bool> set)
@@ -235,7 +238,7 @@ internal sealed partial class TextPanel
             MinHeight = 28,
             FontSize = Resource<double>("BodyFontSize"),
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
-            NumberFormatter = new TypedNumberFormatter(step < 1 ? 2 : 0),
+            NumberFormatter = new TypedNumberFormatter(step < 1 ? 2 : 0, _text.NumberFormat),
         };
         AutomationProperties.SetName(number, label);
         NumberBoxCommit.CommitBeforeFocusLeaves(number);
@@ -290,7 +293,7 @@ internal sealed partial class TextPanel
         };
         var flyout = new Flyout { Content = picker };
         var button = new Button { Content = swatch, Width = 28, Height = 28, MinHeight = 28, Padding = new Thickness(0), Flyout = flyout };
-        AutomationProperties.SetName(button, $"Elegir {label.ToLower(CultureInfo.CurrentCulture)}");
+        AutomationProperties.SetName(button, _text.Format("Inspector.Text.ChooseColor", label.ToLowerInvariant()));
         var hex = new TextBox { Height = 28, MinHeight = 28, FontSize = Resource<double>("BodyFontSize"), MinWidth = 0 };
         AutomationProperties.SetName(hex, label);
         if (field == "fill")
