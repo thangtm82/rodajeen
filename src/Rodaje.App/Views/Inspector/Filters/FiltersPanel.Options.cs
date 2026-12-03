@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Views.Inspector.Properties;
@@ -58,6 +59,7 @@ internal sealed partial class FiltersPanel
             return;
         }
 
+        UiText locale = UiText.Current;
         foreach (OptionDefinition option in definition.Options)
         {
             if (option.Kind != OptionKind.Choice || OwnRows.Contains((type, option.Name)))
@@ -68,7 +70,7 @@ internal sealed partial class FiltersPanel
             var row = new Grid { Padding = new Thickness(12, 3, 6, 3), ColumnSpacing = 4 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            string label = EffectUi.OptionLabel(option.Name);
+            string label = FilterControls.OptionLabel(locale, type, option.Name);
             var text = new TextBlock { Text = label, Style = (Style)Application.Current.Resources["LabelTextStyle"] };
             var box = new ComboBox
             {
@@ -81,12 +83,12 @@ internal sealed partial class FiltersPanel
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, label);
             if (option.Name == BuiltInEffects.RegionOptions.Region)
             {
-                ToolTipService.SetToolTip(box, "Con una máscara en uso «Limitar efectos» (pestaña Máscaras), el efecto va solo dentro o solo fuera de ella");
+                ToolTipService.SetToolTip(box, locale.Get("Inspector.Filters.Details.Region.Help"));
             }
 
             foreach (string choice in option.Choices)
             {
-                box.Items.Add(EffectUi.ChoiceName(option.Name, choice));
+                box.Items.Add(FilterControls.ChoiceLabel(locale, type, option.Name, choice));
             }
 
             box.SelectionChanged += OnChoiceSelected;
@@ -125,21 +127,9 @@ internal sealed partial class FiltersPanel
     /// <summary>Los parámetros que no hacen nada con la opción elegida se esconden (el ángulo solo en el desenfoque direccional…).</summary>
     private void ShowRowVisibility(EffectInstance effect)
     {
-        string? Option(string name) => effect.Options.GetValueOrDefault(name);
         foreach (ParameterRow row in _rows)
         {
-            bool visible = (effect.Type, row.Spec.Name) switch
-            {
-                (BuiltInEffects.Blur, BuiltInEffects.BlurParameters.Angle) => Option(BuiltInEffects.BlurOptions.Kind) == "directional",
-                (BuiltInEffects.Blur, BuiltInEffects.BlurParameters.CenterX or BuiltInEffects.BlurParameters.CenterY)
-                    => Option(BuiltInEffects.BlurOptions.Kind) == "radial",
-                (BuiltInEffects.ChromaticAberration, BuiltInEffects.ChromaticAberrationParameters.Angle)
-                    => Option(BuiltInEffects.ChromaticAberrationOptions.Mode) == "lateral",
-                (BuiltInEffects.Mirror, BuiltInEffects.MirrorParameters.Tiles) => Option(BuiltInEffects.MirrorOptions.Mode) == "tiles",
-                (BuiltInEffects.Mirror, BuiltInEffects.MirrorParameters.Axis) => Option(BuiltInEffects.MirrorOptions.Mode) != "tiles",
-                _ => true,
-            };
-            row.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            row.Visibility = FilterControls.IsParameterVisible(effect, row.Spec.Name) ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

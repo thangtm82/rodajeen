@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -43,7 +44,7 @@ internal sealed partial class FiltersPanel
             {
                 foreach (string aspect in EffectRegistry.CropAspects)
                 {
-                    AspectBox.Items.Add(EffectUi.ChoiceName(BuiltInEffects.CropOptions.Aspect, aspect));
+                    AspectBox.Items.Add(FilterControls.ChoiceLabel(UiText.Current, effect.Type, BuiltInEffects.CropOptions.Aspect, aspect));
                 }
             }
 

@@ -163,6 +163,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
     {
         InitializeComponent();
         ApplyStackText();
+        ApplyDetailsText();
         LutBox.RetryWhenClosed(_lutRetry, Refresh);
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
         {
@@ -199,6 +200,37 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         AutomationProperties.SetName(RefreshThumbnailsButton, text.Get("Inspector.Filters.Refresh"));
         ToolTipService.SetToolTip(RefreshThumbnailsButton, text.Get("Inspector.Filters.Refresh.Help"));
         NoPresetsText.Text = text.Get("Inspector.Filters.NoPresets");
+    }
+
+    private void ApplyDetailsText()
+    {
+        UiText text = UiText.Current;
+        string Get(string key) => text.Get("Inspector.Filters.Details." + key);
+        void NameAndTip(FrameworkElement control, string name, string help)
+        {
+            AutomationProperties.SetName(control, Get(name));
+            ToolTipService.SetToolTip(control, Get(help));
+        }
+
+        NameAndTip(ResetAllButton, "ResetAll", "ResetAll.Help");
+        ToolTipService.SetToolTip(LutLabel, Get("Lut.Help"));
+        ToolTipService.SetToolTip(LutBox, Get("Lut.Source"));
+        CropAspectText.Text = Get("Aspect");
+        NameAndTip(AspectBox, "Aspect.A11y", "Aspect.Help");
+        KeyColorText.Text = Get("KeyColor");
+        PickKeyText.Text = Get("Eyedropper");
+        NameAndTip(PickKeyButton, "Eyedropper", "KeyColor.Help");
+        WhiteBalanceText.Text = Get("Balance");
+        PickWhiteText.Text = Get("White");
+        NameAndTip(PickWhiteButton, "White.A11y", "White.Help");
+        ExposureText.Text = Get("Exposure");
+        NameAndTip(ExposureDownButton, "Exposure.Down", "Exposure.Down.Help");
+        NameAndTip(ExposureUpButton, "Exposure.Up", "Exposure.Up.Help");
+        QualifierText.Text = Get("Selection");
+        PickQualifierText.Text = Get("Eyedropper");
+        NameAndTip(PickQualifierButton, "Qualifier.A11y", "Qualifier.Help");
+        MaskViewButton.Content = Get("ViewMask");
+        NameAndTip(MaskViewButton, "ViewMask.A11y", "ViewMask.Help");
     }
 
     public ObservableCollection<FilterItem> Items { get; } = [];
@@ -327,7 +359,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         var targets = Targets();
         bool multi = targets.Count > 1;
         TrackKind commonKind = targets.All(t => t.Track.Kind == TrackKind.Audio) ? TrackKind.Audio : TrackKind.Video;
-        ClipTitle.Text = multi ? $"{targets.Count} clips seleccionados" : ClipLabels.Name(session.Project, clip, "Clip");
+        ClipTitle.Text = multi ? UiText.Current.Format("Inspector.Filters.Details.SelectedClips", targets.Count) : ClipLabels.Name(session.Project, clip, "Clip");
         TransformHeaderButton.Visibility = !multi && clip.Effects.Any(effect => effect.Type == BuiltInEffects.Transform)
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -412,6 +444,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         }
 
         Details.Visibility = Visibility.Visible;
+        UiText text = UiText.Current;
         DetailsSection.Title = EffectUi.Name(effect.Type);
         EffectDefinition? definition = EffectRegistry.Find(effect.Type);
         Sequence sequence = _services.Session.Sequence;
@@ -433,7 +466,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
             row.Show(state, inside, mixed);
         }
 
-        DetailsSection.KeyframeSummary = keyframes == 0 ? "" : KeyframeDialog.Count(keyframes);
+        DetailsSection.KeyframeSummary = keyframes == 0 ? "" : InspectorParameterText.Count(text, keyframes);
         ResetAllButton.Visibility = _rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ResetAllButton.IsEnabled = multi
             ? ClipPropertyEditor.CanReset(editingTargets, effect.Type, Defaults())
@@ -441,19 +474,19 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
 
         string note = definition switch
         {
-            null => "Este filtro es de un complemento que no está instalado: se conserva en el proyecto sin aplicarse.",
-            { Stage: EffectStage.Deferred } => "Se guarda con el proyecto; el motor todavía no lo aplica.",
-            { Type: BuiltInEffects.Blend } => "El modo se elige en Propiedades, sección «Opacidad y mezcla».",
+            null => text.Get("Inspector.Filters.Details.Unknown"),
+            { Stage: EffectStage.Deferred } => text.Get("Inspector.Filters.Details.Deferred"),
+            { Type: BuiltInEffects.Blend } => text.Get("Inspector.Filters.Details.Blend"),
             _ => "",
         };
         if (effect.Options.TryGetValue(BuiltInEffects.CommonOptions.Source, out string? source))
         {
-            note = (note + " Copiado de «" + LutReference.DisplayName(source, _services.Packages.Installed) + "».").Trim();
+            note = (note + " " + text.Format("Inspector.Filters.Details.Copied", LutReference.DisplayName(source, _services.Packages.Installed))).Trim();
         }
 
         if (!effect.Enabled)
         {
-            note = ("Está desactivado: los cambios se guardan pero no se ven. " + note).Trim();
+            note = (text.Get("Inspector.Filters.Details.Disabled") + " " + note).Trim();
         }
 
         DetailsNote.Text = note;
@@ -494,7 +527,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         if (type == BuiltInEffects.Compressor)
         {
             // El compresor tiene su propia pestaña, con curva, medidores, escucha y sidechain.
-            var open = new Button { Content = "Abrir en Dinámica", Margin = new Thickness(12, 4, 12, 4) };
+            var open = new Button { Content = UiText.Current.Get("Inspector.Filters.Details.Dynamics"), Margin = new Thickness(12, 4, 12, 4) };
             open.Click += (_, _) =>
             {
                 if (_services is not null && _clipId is not null)
@@ -850,12 +883,12 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
             if (targets.Count > 1)
             {
                 await editor.ResetAsync(targets, target.Type, [(row.Spec.Name, row.Spec.DefaultValue)], row.Spec.ResetDescription,
-                    KeyframeDialog.ForReset(XamlRoot, row.Spec.Label));
+                    KeyframeDialog.ForLocalized(XamlRoot, UiText.Current, "Inspector.Parameter.Confirm.ResetOne", row.DisplayLabel, reset: true));
             }
             else
             {
                 await editor.ResetAsync(target.Clip, target.Type, [(row.Spec.Name, row.Spec.DefaultValue)], row.Spec.ResetDescription,
-                    KeyframeDialog.ForReset(XamlRoot, row.Spec.Label), target.EffectId);
+                    KeyframeDialog.ForLocalized(XamlRoot, UiText.Current, "Inspector.Parameter.Confirm.ResetOne", row.DisplayLabel, reset: true), target.EffectId);
             }
         }
     }
@@ -869,7 +902,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
             _dragRow = null;
             string label = row.Spec.Label;
             await editor.ClearKeyframesAsync(target.Clip, target.Type, row.Spec.Name,
-                "Quitar keyframes de " + char.ToLowerInvariant(label[0]) + label[1..], KeyframeDialog.ForClear(XamlRoot, label), target.EffectId);
+                "Quitar keyframes de " + char.ToLowerInvariant(label[0]) + label[1..], KeyframeDialog.ForLocalized(XamlRoot, UiText.Current, "Inspector.Parameter.Confirm.ClearOne", row.DisplayLabel, reset: false), target.EffectId);
         }
     }
 
@@ -889,12 +922,12 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         if (targets.Count > 1)
         {
             await editor.ResetAsync(targets, target.Type, [.. Defaults()], "Restablecer " + name,
-                KeyframeDialog.ForResetAll(XamlRoot, "«" + name + "»"));
+                KeyframeDialog.ForLocalized(XamlRoot, UiText.Current, "Inspector.Parameter.Confirm.ResetGroup", name, reset: true));
         }
         else
         {
             await editor.ResetAsync(target.Clip, target.Type, [.. Defaults()], "Restablecer " + name,
-                KeyframeDialog.ForResetAll(XamlRoot, "«" + name + "»"), target.EffectId);
+                KeyframeDialog.ForLocalized(XamlRoot, UiText.Current, "Inspector.Parameter.Confirm.ResetGroup", name, reset: true), target.EffectId);
         }
     }
 }

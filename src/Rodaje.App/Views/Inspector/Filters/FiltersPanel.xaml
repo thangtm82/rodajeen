@@ -170,7 +170,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="48" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="LUT" Style="{StaticResource LabelTextStyle}" ToolTipService.ToolTip="Tabla de color" />
+                        <TextBlock x:Name="LutLabel" Text="LUT" Style="{StaticResource LabelTextStyle}" ToolTipService.ToolTip="Tabla de color" />
                         <ComboBox x:Name="LutBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28" FontSize="{StaticResource BodyFontSize}"
                                   AutomationProperties.Name="LUT" SelectionChanged="OnLutSelected"
                                   ToolTipService.ToolTip="Tabla de color .cube: de un paquete instalado o de un archivo" />
@@ -181,7 +181,7 @@
                             <ColumnDefinition Width="76" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Proporción" Style="{StaticResource LabelTextStyle}" />
+                        <TextBlock x:Name="CropAspectText" Text="Proporción" Style="{StaticResource LabelTextStyle}" />
                         <ComboBox x:Name="AspectBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28" FontSize="{StaticResource BodyFontSize}"
                                   AutomationProperties.Name="Proporción del recorte" SelectionChanged="OnAspectSelected"
                                   ToolTipService.ToolTip="Libre o con proporción fija; al elegir una, el recorte pasa al más grande centrado con ella" />
@@ -193,13 +193,13 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Color clave" Style="{StaticResource LabelTextStyle}" />
+                        <TextBlock x:Name="KeyColorText" Text="Color clave" Style="{StaticResource LabelTextStyle}" />
                         <Border x:Name="KeySwatch" Grid.Column="1" Width="28" Height="22" CornerRadius="{StaticResource ControlCornerRadius}" BorderThickness="1"
                                 BorderBrush="{StaticResource ControlBorderBrush}" />
-                        <Button Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="8,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" HorizontalAlignment="Left"
+                        <Button x:Name="PickKeyButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="8,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" HorizontalAlignment="Left"
                                 Click="OnPickKeyClick" AutomationProperties.Name="Cuentagotas"
                                 ToolTipService.ToolTip="Haz clic en el fondo, en el visor, para tomar su color">
-                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xEF3C;" FontSize="{StaticResource IconFontSize}" /><TextBlock Text="Cuentagotas" FontFamily="{StaticResource UiFontFamily}" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xEF3C;" FontSize="{StaticResource IconFontSize}" /><TextBlock x:Name="PickKeyText" Text="Cuentagotas" FontFamily="{StaticResource UiFontFamily}" /></StackPanel>
                         </Button>
                     </Grid>
                     <!-- Color y LUT: balance de blancos con cuentagotas y exposición en tercios de paso. -->
@@ -211,17 +211,17 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Balance" Style="{StaticResource LabelTextStyle}" />
-                        <Button Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="8,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Click="OnPickWhiteClick"
+                        <TextBlock x:Name="WhiteBalanceText" Text="Balance" Style="{StaticResource LabelTextStyle}" />
+                        <Button x:Name="PickWhiteButton" Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="8,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Click="OnPickWhiteClick"
                                 AutomationProperties.Name="Cuentagotas de blanco"
                                 ToolTipService.ToolTip="Haz clic en el visor sobre algo que debería ser blanco o gris: fija temperatura y matiz">
-                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xEF3C;" FontSize="{StaticResource IconSmallFontSize}" /><TextBlock Text="Blanco" FontFamily="{StaticResource UiFontFamily}" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xEF3C;" FontSize="{StaticResource IconSmallFontSize}" /><TextBlock x:Name="PickWhiteText" Text="Blanco" FontFamily="{StaticResource UiFontFamily}" /></StackPanel>
                         </Button>
-                        <TextBlock Grid.Column="2" Text="Exposición" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <Button Grid.Column="3" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="6,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Content="−1/3" Tag="-1"
+                        <TextBlock x:Name="ExposureText" Grid.Column="2" Text="Exposición" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <Button x:Name="ExposureDownButton" Grid.Column="3" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="6,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Content="−1/3" Tag="-1"
                                 Click="OnExposureStepClick" AutomationProperties.Name="Bajar un tercio de paso"
                                 ToolTipService.ToolTip="Bajar la exposición un tercio de paso (EV)" />
-                        <Button Grid.Column="4" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="6,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Content="+1/3" Tag="1"
+                        <Button x:Name="ExposureUpButton" Grid.Column="4" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="6,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Content="+1/3" Tag="1"
                                 Click="OnExposureStepClick" AutomationProperties.Name="Subir un tercio de paso"
                                 ToolTipService.ToolTip="Subir la exposición un tercio de paso (EV)" />
                     </Grid>
@@ -233,13 +233,13 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Selección" Style="{StaticResource LabelTextStyle}" />
+                        <TextBlock x:Name="QualifierText" Text="Selección" Style="{StaticResource LabelTextStyle}" />
                         <Border x:Name="HueSwatch" Grid.Column="1" Width="28" Height="22" CornerRadius="3" BorderThickness="1"
                                 BorderBrush="{StaticResource ControlBorderBrush}" />
-                        <Button Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="8,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Click="OnPickQualifierClick"
+                        <Button x:Name="PickQualifierButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Height="28" Width="Auto" Padding="8,0" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}" Click="OnPickQualifierClick"
                                 AutomationProperties.Name="Cuentagotas del color"
                                 ToolTipService.ToolTip="Haz clic en el visor sobre el color que quieres cambiar">
-                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xEF3C;" FontSize="{StaticResource IconSmallFontSize}" /><TextBlock Text="Cuentagotas" FontFamily="{StaticResource UiFontFamily}" /></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xEF3C;" FontSize="{StaticResource IconSmallFontSize}" /><TextBlock x:Name="PickQualifierText" Text="Cuentagotas" FontFamily="{StaticResource UiFontFamily}" /></StackPanel>
                         </Button>
                         <ToggleButton x:Name="MaskViewButton" Grid.Column="3" Style="{StaticResource ToolToggleButtonStyle}" Height="28" Padding="8,0"
                                       HorizontalAlignment="Left" Click="OnMaskViewClick" Content="Ver máscara" Width="Auto" FontFamily="{StaticResource UiFontFamily}" FontSize="{StaticResource BodyFontSize}"
