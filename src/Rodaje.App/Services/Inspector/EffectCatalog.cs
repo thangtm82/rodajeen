@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.Core.Effects;
 using Rodaje.Core.Model;
 
@@ -10,22 +11,32 @@ namespace Rodaje.App.Services.Inspector;
 /// <param name="IsRendered">El motor lo aplica (su etapa no es <see cref="EffectStage.Deferred"/>).</param>
 public sealed record EffectDescriptor(string Type, string Name, TrackKind Kind, bool IsRendered);
 
-/// <summary>Los efectos de clip del registro, con su nombre en español y si el motor los aplica. Los ocultos (<c>rodaje.speed</c>) no salen.</summary>
+/// <summary>Los efectos de clip del registro, con su nombre localizado y si el motor los aplica. Los ocultos (<c>rodaje.speed</c>) no salen.</summary>
 public static class EffectCatalog
 {
-    public static IReadOnlyList<EffectDescriptor> All { get; } =
+    public static IReadOnlyList<EffectDescriptor> All =>
+        [.. Definitions.Select(e => Describe(UiText.Current, e))];
+
+    private static readonly (string Type, TrackKind Kind, bool IsRendered)[] Definitions =
     [
         .. EffectRegistry.All
             .Where(d => !d.IsTransition && !d.Hidden)
-            .SelectMany(d => Kinds(d.Target).Select(kind => new EffectDescriptor(d.Type, EffectUi.Name(d.Type), kind, d.Stage != EffectStage.Deferred))),
+            .SelectMany(d => Kinds(d.Target).Select(kind => (d.Type, kind, d.Stage != EffectStage.Deferred))),
     ];
 
     /// <summary>
     /// Los que se ofrecen para un clip de ese tipo de pista: solo los que el motor aplica. «Estabilizar» no, porque
     /// necesita el análisis (se pone desde «Estabilizar...» del menú del clip), ni las máscaras, que tienen su pestaña.
     /// </summary>
-    public static IReadOnlyList<EffectDescriptor> For(TrackKind kind) =>
-        [.. All.Where(e => e.Kind == kind && e.IsRendered && e.Type is not (BuiltInEffects.Stabilize or BuiltInEffects.Mask or BuiltInEffects.Transform or BuiltInEffects.Blend) && IsOffered(e.Type))];
+    public static IReadOnlyList<EffectDescriptor> For(TrackKind kind) => For(UiText.Current, kind);
+
+    internal static IReadOnlyList<EffectDescriptor> For(UiText text, TrackKind kind) =>
+        [.. Definitions.Where(e => e.Kind == kind && e.IsRendered
+            && e.Type is not (BuiltInEffects.Stabilize or BuiltInEffects.Mask or BuiltInEffects.Transform or BuiltInEffects.Blend)
+            && IsOffered(e.Type)).Select(e => Describe(text, e))];
+
+    private static EffectDescriptor Describe(UiText text, (string Type, TrackKind Kind, bool IsRendered) effect) =>
+        new(effect.Type, EffectUi.Name(text, effect.Type), effect.Kind, effect.IsRendered);
 
     /// <summary>
     /// Funciones que activa un complemento instalado (<see cref="EffectFeatures"/>); las pone la ventana al cambiar lo
@@ -55,7 +66,18 @@ public static class EffectCatalog
     /// <summary>El complemento que activa el video 360.</summary>
     public const string Video360Package = "rodaje-360";
 
-    public static EffectDescriptor? Find(string type) => All.FirstOrDefault(e => e.Type == type);
+    public static EffectDescriptor? Find(string type)
+    {
+        foreach (var effect in Definitions)
+        {
+            if (effect.Type == type)
+            {
+                return Describe(UiText.Current, effect);
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Nombre para mostrar; un tipo desconocido (de un complemento que falta) se muestra tal cual.</summary>
     public static string DisplayName(string type) => EffectUi.Name(type);

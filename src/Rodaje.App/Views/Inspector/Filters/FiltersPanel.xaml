@@ -63,14 +63,14 @@
                                 <Grid ColumnSpacing="2" Background="Transparent">
                                     <Grid.ContextFlyout>
                                         <MenuFlyout>
-                                            <MenuFlyoutItem Text="Subir" Tag="{x:Bind EffectId}" IsEnabled="{x:Bind CanMoveUp}" Click="OnMoveUpClick">
+                                            <MenuFlyoutItem Text="{x:Bind MoveUpText}" Tag="{x:Bind EffectId}" IsEnabled="{x:Bind CanMoveUp}" Click="OnMoveUpClick">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70E;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
-                                            <MenuFlyoutItem Text="Bajar" Tag="{x:Bind EffectId}" IsEnabled="{x:Bind CanMoveDown}" Click="OnMoveDownClick">
+                                            <MenuFlyoutItem Text="{x:Bind MoveDownText}" Tag="{x:Bind EffectId}" IsEnabled="{x:Bind CanMoveDown}" Click="OnMoveDownClick">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70D;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutSeparator />
-                                            <MenuFlyoutItem Text="Quitar" Tag="{x:Bind EffectId}" Click="OnRemoveClick">
+                                            <MenuFlyoutItem Text="{x:Bind RemoveText}" Tag="{x:Bind EffectId}" Click="OnRemoveClick">
                                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE711;" /></MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                         </MenuFlyout>
@@ -85,7 +85,7 @@
                                     </Grid.ColumnDefinitions>
                                     <!-- Asa: la fila se arrastra para cambiar el orden de la pila. -->
                                     <FontIcon Glyph="&#xE76F;" FontSize="{StaticResource IconSmallFontSize}" Foreground="{StaticResource TextDisabledBrush}"
-                                              Width="12" Visibility="{x:Bind HandleVisibility}" ToolTipService.ToolTip="Arrastra para cambiar el orden" />
+                                              Width="12" Visibility="{x:Bind HandleVisibility}" ToolTipService.ToolTip="{x:Bind ReorderText}" />
                                     <!-- Como en las cabeceras de pista: ojo para ver u ocultar; marcado (naranja) = desactivado. -->
                                     <ToggleButton Grid.Column="1" Style="{StaticResource ToolToggleButtonStyle}" Width="24" Height="24" FontSize="{StaticResource BodyFontSize}"
                                                   Content="{x:Bind EnabledGlyph}" IsChecked="{x:Bind IsDisabled}" Tag="{x:Bind EffectId}"
@@ -104,11 +104,11 @@
                                     <ToggleButton Grid.Column="4" Style="{StaticResource ToolToggleButtonStyle}" Width="30" Height="24"
                                                   FontSize="{StaticResource CaptionFontSize}" FontFamily="{StaticResource UiFontFamily}" Content="A/B" IsChecked="{x:Bind IsPreviewOff}"
                                                   Tag="{x:Bind EffectId}" Click="OnCompareClick" Visibility="{x:Bind CompareVisibility}"
-                                                  ToolTipService.ToolTip="Comparar: mientras está marcado, el visor muestra el clip sin este efecto (no cambia el proyecto ni la exportación)"
-                                                  AutomationProperties.Name="Comparar sin este efecto" />
+                                                  ToolTipService.ToolTip="{x:Bind CompareHelp}"
+                                                  AutomationProperties.Name="{x:Bind CompareText}" />
                                     <Button Grid.Column="5" Style="{StaticResource ToolButtonStyle}" Width="24" Height="24" Content="&#xE711;"
                                             FontSize="{StaticResource IconSmallFontSize}" Tag="{x:Bind EffectId}" Click="OnRemoveClick"
-                                            ToolTipService.ToolTip="Quitar" AutomationProperties.Name="Quitar" />
+                                            ToolTipService.ToolTip="{x:Bind RemoveText}" AutomationProperties.Name="{x:Bind RemoveText}" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>
@@ -121,7 +121,7 @@
             <!-- Presets: los filtros de los paquetes y los propios, cada uno con su miniatura sobre el cuadro actual. -->
             <inspector:InspectorSection x:Name="PresetsSection" Key="filtros-presets" Title="Presets">
                 <inspector:InspectorSection.Actions>
-                    <Button Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconSmallFontSize}"
+                    <Button x:Name="RefreshThumbnailsButton" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconSmallFontSize}"
                             Content="&#xE72C;" Click="OnRefreshPresetsClick" AutomationProperties.Name="Actualizar las miniaturas"
                             ToolTipService.ToolTip="Volver a hacer las miniaturas con el fotograma del cursor" />
                 </inspector:InspectorSection.Actions>

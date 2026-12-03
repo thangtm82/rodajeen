@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Effects;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Titles;
@@ -56,7 +57,9 @@ public static class LibraryElements
     };
 
     /// <summary>Lo que trae el motor en cada categoría, sacado del registro de efectos; en Texto, los estilos de fábrica.</summary>
-    public static IReadOnlyList<LibraryElement> BuiltIn(LibraryCategory category) => category switch
+    public static IReadOnlyList<LibraryElement> BuiltIn(LibraryCategory category) => BuiltIn(UiText.Current, category);
+
+    internal static IReadOnlyList<LibraryElement> BuiltIn(UiText text, LibraryCategory category) => category switch
     {
         LibraryCategory.Text =>
         [
@@ -64,17 +67,17 @@ public static class LibraryElements
         ],
         LibraryCategory.Effects =>
         [
-            .. EffectCatalog.For(TrackKind.Video).Where(e => !IsColorTool(e.Type))
-                .Select(e => new LibraryElement(e.Name, EffectUi.Description(e.Type), Engine, e.Type, true, null, ItemKind.Effect)),
+            .. EffectCatalog.For(text, TrackKind.Video).Where(e => !IsColorTool(e.Type))
+                .Select(e => new LibraryElement(e.Name, EffectUi.Description(text, e.Type), Engine, e.Type, true, null, ItemKind.Effect)),
         ],
         LibraryCategory.Transitions =>
         [
             .. TransitionEditor.BuiltInTypes
-                .Select(t => new LibraryElement(EffectUi.Name(t.Type), EffectUi.Description(t.Type), Engine, t.Type, true, null, ItemKind.Transition)),
+                .Select(t => new LibraryElement(EffectUi.Name(text, t.Type), EffectUi.Description(text, t.Type), Engine, t.Type, true, null, ItemKind.Transition)),
         ],
         LibraryCategory.Filters =>
         [
-            .. ColorTools.Select(type => new LibraryElement(EffectUi.Name(type), EffectUi.Description(type), Engine, type, true, null, ItemKind.Filter)),
+            .. ColorTools.Select(type => new LibraryElement(EffectUi.Name(text, type), EffectUi.Description(text, type), Engine, type, true, null, ItemKind.Filter)),
         ],
         _ => [],
     };
@@ -99,10 +102,12 @@ public static class LibraryElements
     /// Lo del motor seguido de lo de los paquetes y lo propio. En Filtros no salen las LUT que ya usa un filtro de su mismo
     /// paquete (el look se ve una vez, como filtro); las LUT sueltas sí.
     /// </summary>
-    public static IReadOnlyList<LibraryElement> For(LibraryCategory category, PackageScan installed)
+    public static IReadOnlyList<LibraryElement> For(LibraryCategory category, PackageScan installed) => For(UiText.Current, category, installed);
+
+    internal static IReadOnlyList<LibraryElement> For(UiText text, LibraryCategory category, PackageScan installed)
     {
         ArgumentNullException.ThrowIfNull(installed);
-        var elements = new List<LibraryElement>(BuiltIn(category));
+        var elements = new List<LibraryElement>(BuiltIn(text, category));
         HashSet<(string Package, string Item)> covered = category == LibraryCategory.Filters ? LutsUsedByFilters(installed) : [];
         foreach (ItemKind kind in KindsOf(category))
         {

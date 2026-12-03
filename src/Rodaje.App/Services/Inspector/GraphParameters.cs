@@ -35,7 +35,7 @@ public static class GraphParameters
                 string parameterName = spec.Label;
                 if (text is not null)
                 {
-                    effectName = text.GetOr("Inspector.Effect." + effect.Type + ".Name", effectName);
+                    effectName = EffectUi.Name(text, effect.Type);
                     parameterName = InspectorParameterText.Label(text, spec);
                 }
 

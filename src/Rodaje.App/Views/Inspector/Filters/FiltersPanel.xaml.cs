@@ -3,6 +3,8 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Automation;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Effects;
@@ -23,24 +25,27 @@ namespace Rodaje.App.Views.Inspector.Filters;
 /// <summary>Un efecto de la pila tal como se muestra.</summary>
 internal sealed partial class FilterItem : IEquatable<FilterItem>
 {
+    private readonly UiText _text = UiText.Current;
+
     public FilterItem(EffectInstance effect, EffectSupport support, int index, int count, bool previewOff = false,
         EffectCostEstimate? cost = null, bool reorderable = true)
     {
+        UiText text = _text;
         EffectId = effect.Id;
         Name = EffectCatalog.DisplayName(effect.Type);
         IsEnabled = effect.Enabled;
         IsDisabled = !effect.Enabled;
         EnabledGlyph = effect.Enabled ? "" : "";
-        EnabledTip = (effect.Enabled ? "Desactivar «" : "Activar «") + Name + "»";
+        EnabledTip = text.Format(effect.Enabled ? "Inspector.Filters.Disable" : "Inspector.Filters.Enable", Name);
         TextOpacity = effect.Enabled ? 1 : 0.5;
         Note = support switch
         {
-            EffectSupport.Pending => "Todavía no se aplica",
+            EffectSupport.Pending => text.Get("Inspector.Filters.Pending"),
             EffectSupport.Shadowed => effect.Type == BuiltInEffects.Blend
-                ? "Solo se aplica el primer modo de mezcla activo"
-                : "Solo se aplica la primera transformación activa",
-            EffectSupport.Unknown => "De un complemento que no está: se conserva sin aplicarse",
-            _ when effect.Type == BuiltInEffects.Blend => EffectUi.BlendModeName(
+                ? text.Get("Inspector.Filters.ShadowedBlend")
+                : text.Get("Inspector.Filters.ShadowedTransform"),
+            EffectSupport.Unknown => text.Get("Inspector.Filters.Unknown"),
+            _ when effect.Type == BuiltInEffects.Blend => InspectorParameterText.Blend(text,
                 effect.Options.GetValueOrDefault(BuiltInEffects.BlendOptions.Mode, "normal")),
             _ => "",
         };
@@ -60,17 +65,28 @@ internal sealed partial class FilterItem : IEquatable<FilterItem>
                 CostLevel.Medium => "●●○",
                 _ => "●○○",
             };
-            string level = c.Level switch
+            string costKey = c.Level switch
             {
-                CostLevel.High => "alto",
-                CostLevel.Medium => "medio",
-                _ => "bajo",
+                CostLevel.High => "Inspector.Filters.CostHigh",
+                CostLevel.Medium => "Inspector.Filters.CostMedium",
+                _ => "Inspector.Filters.CostLow",
             };
-            CostTip = string.Create(Services.Format.SpanishNumbers.Format,
-                $"Costo {level}: unos {c.Milliseconds:0.00} ms de GPU por fotograma en la resolución de la secuencia (medido en una RTX 3050).");
+            CostTip = text.Format(costKey, c.Milliseconds.ToString("0.00", text.NumberFormat));
             CostBrush = Theme.ThemeResources.Brush(c.Level == CostLevel.High ? "KeyframeBrush" : "TextMutedBrush");
         }
     }
+
+    public string MoveUpText => _text.Get("Inspector.Filters.MoveUp");
+
+    public string MoveDownText => _text.Get("Inspector.Filters.MoveDown");
+
+    public string RemoveText => _text.Get("Inspector.Filters.Remove");
+
+    public string ReorderText => _text.Get("Inspector.Filters.Reorder");
+
+    public string CompareText => _text.Get("Inspector.Filters.Compare");
+
+    public string CompareHelp => _text.Get("Inspector.Filters.Compare.Help");
 
     public bool IsPreviewOff { get; }
 
@@ -146,6 +162,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
     public FiltersPanel()
     {
         InitializeComponent();
+        ApplyStackText();
         LutBox.RetryWhenClosed(_lutRetry, Refresh);
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
         {
@@ -161,6 +178,27 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         });
         Wheels.WheelChanged += OnWheelChanged;
         CurveEditor.CurveChanged += OnCurveChanged;
+    }
+
+    private void ApplyStackText()
+    {
+        UiText text = UiText.Current;
+        EmptyText.Text = text.Get("Inspector.Filters.Empty");
+        TitleNote.Text = text.Get("Inspector.Filters.TitleNote");
+        StackSection.Title = text.Get("Inspector.Filters.Stack");
+        TransformHeaderButton.Content = text.Get("Inspector.Filters.EditTransform");
+        AutomationProperties.SetName(TransformHeaderButton, text.Get("Inspector.Filters.EditTransform.A11y"));
+        ToolTipService.SetToolTip(TransformHeaderButton, text.Get("Inspector.Filters.EditTransform.Help"));
+        AddBox.PlaceholderText = text.Get("Inspector.Filters.Add");
+        AutomationProperties.SetName(AddBox, AddBox.PlaceholderText);
+        ToolTipService.SetToolTip(AddBox, text.Get("Inspector.Filters.Add.Help"));
+        AutomationProperties.SetName(SavePresetButton, text.Get("Inspector.Filters.Save"));
+        ToolTipService.SetToolTip(SavePresetButton, text.Get("Inspector.Filters.Save.Help"));
+        NoFiltersText.Text = text.Get("Inspector.Filters.None");
+        PresetsSection.Title = text.Get("Inspector.Filters.Presets");
+        AutomationProperties.SetName(RefreshThumbnailsButton, text.Get("Inspector.Filters.Refresh"));
+        ToolTipService.SetToolTip(RefreshThumbnailsButton, text.Get("Inspector.Filters.Refresh.Help"));
+        NoPresetsText.Text = text.Get("Inspector.Filters.NoPresets");
     }
 
     public ObservableCollection<FilterItem> Items { get; } = [];
