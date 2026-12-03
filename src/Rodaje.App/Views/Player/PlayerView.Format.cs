@@ -34,8 +34,8 @@ internal sealed partial class PlayerView
         Sequence sequence = Session.Sequence;
         int shortSide = Math.Min(sequence.Width, sequence.Height);
         string resolution = ProjectFormats.Resolutions.FirstOrDefault(r => r.ShortSide == shortSide).Label ?? $"{sequence.Width}×{sequence.Height}";
-        FormatButton.Content = $"{ProjectFormats.AspectName(sequence.Width, sequence.Height)} · {resolution}";
-        ToolTipService.SetToolTip(FormatButton, $"Formato del proyecto: {ProjectFormats.Describe(sequence)}. Clic para cambiarlo.");
+        FormatButton.Content = $"{ProjectFormatText.Aspect(_viewerText, sequence.Width, sequence.Height)} · {resolution}";
+        ToolTipService.SetToolTip(FormatButton, _viewerText.Format("ProjectFormat.ButtonTip", ProjectFormatText.Describe(_viewerText, sequence)));
     }
 
     /// <summary>
@@ -92,38 +92,38 @@ internal sealed partial class PlayerView
             (int w, int h) = ProjectFormats.Reshape(aspect, sequence.Width, sequence.Height);
             var item = new RadioMenuFlyoutItem
             {
-                Text = $"{aspect.Label}   {aspect.Use}", GroupName = "ProjectAspect", IsChecked = ReferenceEquals(aspect, current),
+                Text = $"{aspect.Label}   {ProjectFormatText.AspectUse(_viewerText, aspect)}", GroupName = "ProjectAspect", IsChecked = ReferenceEquals(aspect, current),
             };
             ToolTipService.SetToolTip(item, $"{w}×{h}");
             item.Click += (_, _) => ApplyFormat(w, h, Session.Sequence.FrameRate);
             FormatMenu.Items.Add(item);
         }
 
-        var custom = new RadioMenuFlyoutItem { Text = "Personalizado…", GroupName = "ProjectAspect", IsChecked = current.Custom };
+        var custom = new RadioMenuFlyoutItem { Text = _viewerText.Get("ProjectFormat.CustomAction"), GroupName = "ProjectAspect", IsChecked = current.Custom };
         custom.Click += (_, _) => UiTask.Run(ShowFormatDialogAsync());
         FormatMenu.Items.Add(custom);
         FormatMenu.Items.Add(new MenuFlyoutSeparator());
 
-        var fit = new MenuFlyoutSubItem { Text = "Ajustar clips" };
-        foreach ((ClipFit value, string label, string help) in FitChoices)
+        var fit = new MenuFlyoutSubItem { Text = _viewerText.Get("ProjectFormat.Fit") };
+        foreach ((ClipFit value, _, _) in FitChoices)
         {
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "ProjectFit", IsChecked = ProjectFormats.Normalize(_services.Settings.Current.FormatClipFit) == value };
-            ToolTipService.SetToolTip(item, help);
+            var item = new RadioMenuFlyoutItem { Text = ProjectFormatText.FitLabel(_viewerText, value), GroupName = "ProjectFit", IsChecked = ProjectFormats.Normalize(_services.Settings.Current.FormatClipFit) == value };
+            ToolTipService.SetToolTip(item, ProjectFormatText.FitHelp(_viewerText, value));
             item.Click += (_, _) => _services.Settings.Current.FormatClipFit = value;
             fit.Items.Add(item);
         }
 
         FormatMenu.Items.Add(fit);
-        var rates = new MenuFlyoutSubItem { Text = $"Cuadros por segundo ({ProjectFormats.Fps(sequence.FrameRate)})" };
-        foreach ((Rational rate, string label) in ProjectFormats.FrameRates)
+        var rates = new MenuFlyoutSubItem { Text = _viewerText.Format("ProjectFormat.RateMenu", ProjectFormatText.FramesPerSecond(_viewerText, sequence.FrameRate)) };
+        foreach ((Rational rate, _) in ProjectFormats.FrameRates)
         {
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "ProjectRate", IsChecked = rate == sequence.FrameRate };
+            var item = new RadioMenuFlyoutItem { Text = ProjectFormatText.FramesPerSecond(_viewerText, rate), GroupName = "ProjectRate", IsChecked = rate == sequence.FrameRate };
             item.Click += (_, _) => ApplyFormat(Session.Sequence.Width, Session.Sequence.Height, rate);
             rates.Items.Add(item);
         }
 
         FormatMenu.Items.Add(rates);
-        var more = new MenuFlyoutItem { Text = "Resolución y más opciones…", Icon = new FontIcon { Glyph = "" } };
+        var more = new MenuFlyoutItem { Text = _viewerText.Get("ProjectFormat.More"), Icon = new FontIcon { Glyph = "" } };
         more.Click += (_, _) => UiTask.Run(ShowFormatDialogAsync());
         FormatMenu.Items.Add(more);
     }
@@ -140,9 +140,10 @@ internal sealed partial class PlayerView
             return;
         }
 
-        string how = ProjectFormats.FitLabel(fit).ToLowerInvariant();
-        session.Notify(NotificationSeverity.Success, "Formato del proyecto", $"Ahora es {ProjectFormats.Describe(session.Sequence)} (clips: {how}).",
-            new NotificationAction("Deshacer", () => session.Undo()));
+        string how = ProjectFormatText.FitLabel(_viewerText, fit);
+        session.Notify(NotificationSeverity.Success, _viewerText.Get("Viewer.ProjectFormat"),
+            _viewerText.Format("ProjectFormat.Changed", ProjectFormatText.Describe(_viewerText, session.Sequence), how),
+            new NotificationAction(_viewerText.Get("Shortcuts.Action.edit.undo.Label"), () => session.Undo()));
     }
 
     /// <summary>El diálogo completo: proporción, resolución o medidas a mano, cuadros por segundo y cómo quedan los clips.</summary>
@@ -155,43 +156,48 @@ internal sealed partial class PlayerView
 
         Sequence sequence = session.Sequence;
         var panel = new StackPanel { Spacing = 8, Width = 420 };
-        var aspectBox = new ComboBox { Header = "Proporción", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var aspectBox = new ComboBox { Header = _viewerText.Get("ProjectFormat.Aspect"), HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (AspectChoice aspect in ProjectFormats.Aspects)
         {
-            aspectBox.Items.Add(aspect.Custom ? aspect.Label : $"{aspect.Label} · {aspect.Use}");
+            string choice = ProjectFormatText.AspectUse(_viewerText, aspect);
+            aspectBox.Items.Add(aspect.Custom ? choice : $"{aspect.Label} · {choice}");
         }
 
-        var resolutionBox = new ComboBox { Header = "Resolución", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var resolutionBox = new ComboBox { Header = _viewerText.Get("ProjectFormat.Resolution"), HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach ((int _, string label) in ProjectFormats.Resolutions)
         {
             resolutionBox.Items.Add(label);
         }
 
-        var widthBox = new NumberBox { Header = "Ancho", Minimum = ProjectFormats.MinSide, Maximum = ProjectFormats.MaxSide, SmallChange = 2, Value = sequence.Width, Width = 120 };
-        var heightBox = new NumberBox { Header = "Alto", Minimum = ProjectFormats.MinSide, Maximum = ProjectFormats.MaxSide, SmallChange = 2, Value = sequence.Height, Width = 120 };
+        var widthBox = new NumberBox { Header = _viewerText.Get("ProjectFormat.Width"), Minimum = ProjectFormats.MinSide, Maximum = ProjectFormats.MaxSide, SmallChange = 2, Value = sequence.Width, Width = 120 };
+        var heightBox = new NumberBox { Header = _viewerText.Get("ProjectFormat.Height"), Minimum = ProjectFormats.MinSide, Maximum = ProjectFormats.MaxSide, SmallChange = 2, Value = sequence.Height, Width = 120 };
         var sizeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { widthBox, heightBox } };
-        var rateBox = new ComboBox { Header = "Cuadros por segundo", HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach ((Rational _, string label) in ProjectFormats.FrameRates)
+        var rateBox = new ComboBox { Header = _viewerText.Get("ProjectFormat.FrameRate"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach ((Rational rate, _) in ProjectFormats.FrameRates)
         {
-            rateBox.Items.Add(label);
+            rateBox.Items.Add(ProjectFormatText.FramesPerSecond(_viewerText, rate));
         }
 
         rateBox.SelectedIndex = Math.Max(0, ProjectFormats.FrameRates.ToList().FindIndex(r => r.Rate == sequence.FrameRate));
-        var colorBox = new ComboBox { Header = "Color", HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach ((SequenceColorSpace _, string label, string help) in ProjectFormats.ColorSpaces)
+        var colorBox = new ComboBox { Header = _viewerText.Get("ProjectFormat.Color"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach ((SequenceColorSpace space, string label, _) in ProjectFormats.ColorSpaces)
         {
             var item = new ComboBoxItem { Content = label };
-            ToolTipService.SetToolTip(item, help);
+            ToolTipService.SetToolTip(item, ProjectFormatText.ColorHelp(_viewerText, space));
             colorBox.Items.Add(item);
         }
 
         colorBox.SelectedIndex = Math.Max(0, ProjectFormats.ColorSpaces.ToList().FindIndex(c => c.Space == sequence.ColorSpace));
         var fitPanel = new StackPanel { Spacing = 2 };
-        fitPanel.Children.Add(new TextBlock { Text = "Ajustar clips", Style = (Style)Application.Current.Resources["LabelTextStyle"] });
+        fitPanel.Children.Add(new TextBlock { Text = _viewerText.Get("ProjectFormat.Fit"), Style = (Style)Application.Current.Resources["LabelTextStyle"] });
         var fitButtons = new List<RadioButton>();
-        foreach ((ClipFit value, string label, string help) in FitChoices)
+        foreach ((ClipFit value, _, _) in FitChoices)
         {
-            var radio = new RadioButton { Content = $"{label}: {help}", GroupName = "DialogFit", Tag = value, IsChecked = ProjectFormats.Normalize(services.Settings.Current.FormatClipFit) == value };
+            string label = ProjectFormatText.FitLabel(_viewerText, value);
+            string help = ProjectFormatText.FitHelp(_viewerText, value);
+            var radio = new RadioButton { Content = new TextBlock { Text = $"{label}: {help}", TextWrapping = TextWrapping.Wrap },
+                GroupName = "DialogFit", Tag = value, IsChecked = ProjectFormats.Normalize(services.Settings.Current.FormatClipFit) == value };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(radio, $"{label}: {help}");
             fitButtons.Add(radio);
             fitPanel.Children.Add(radio);
         }
@@ -221,7 +227,8 @@ internal sealed partial class PlayerView
 
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Formato del proyecto", Content = panel, PrimaryButtonText = "Aplicar", CloseButtonText = "Cancelar",
+            XamlRoot = XamlRoot, Title = _viewerText.Get("Viewer.ProjectFormat"), Content = panel,
+            PrimaryButtonText = _viewerText.Get("ProjectFormat.Apply"), CloseButtonText = _viewerText.Get("Viewer.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -240,10 +247,10 @@ internal sealed partial class PlayerView
             bool valid = ProjectFormats.IsValidSize(w, h);
             dialog.IsPrimaryButtonEnabled = valid;
             SequenceColorSpace space = ProjectFormats.ColorSpaces[Math.Max(0, colorBox.SelectedIndex)].Space;
-            string color = space == SequenceColorSpace.Sdr709 ? "" : $" · {ProjectFormats.ColorSpaceName(space)} (se ve en HDR solo con pantalla HDR; exporta en HEVC, AV1 o ProRes de 10 bits)";
+            string color = space == SequenceColorSpace.Sdr709 ? "" : _viewerText.Format("ProjectFormat.HdrNote", ProjectFormats.ColorSpaceName(space));
             result.Text = valid
-                ? $"Quedará {ProjectFormats.AspectName(w, h)} · {w}×{h} · {rateBox.SelectedItem} fps{color}. Un solo Ctrl+Z lo deshace."
-                : $"Ancho y alto pares, de {ProjectFormats.MinSide} a {ProjectFormats.MaxSide} píxeles.";
+                ? _viewerText.Format("ProjectFormat.Preview", ProjectFormatText.Aspect(_viewerText, w, h), w, h, rateBox.SelectedItem as string ?? "", color)
+                : _viewerText.Format("ProjectFormat.InvalidSize", ProjectFormats.MinSide, ProjectFormats.MaxSide);
             updating = false;
         }
 

@@ -11,8 +11,7 @@
     xmlns:local="using:Rodaje.App.Views.Inspector.Properties">
 
     <Grid Background="{StaticResource PanelBrush}">
-        <TextBlock x:Name="EmptyText" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0"
-                   Text="Selecciona un clip en la línea de tiempo para ver y animar sus propiedades." />
+        <TextBlock x:Name="EmptyText" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0" TextWrapping="Wrap" />
 
         <!-- Sin nada seleccionado: el formato y el contenido de la secuencia (SequenceSummary). -->
         <ScrollViewer x:Name="SequenceInfo" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
@@ -24,10 +23,8 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                 </Grid>
-                <Button x:Name="SequenceFormatButton" Content="Formato del proyecto…" Click="OnSequenceFormatClick" Margin="0,4,0,0"
-                        ToolTipService.ToolTip="Cambia la proporción, la resolución y los cuadros por segundo de la secuencia" />
-                <TextBlock Style="{StaticResource PlaceholderTextStyle}" TextWrapping="Wrap" Margin="0,8,0,0"
-                           Text="Selecciona un clip en la línea de tiempo para ver y animar sus propiedades." />
+                <Button x:Name="SequenceFormatButton" Click="OnSequenceFormatClick" Margin="0,4,0,0" />
+                <TextBlock x:Name="SequenceHint" Style="{StaticResource PlaceholderTextStyle}" TextWrapping="Wrap" Margin="0,8,0,0" />
             </StackPanel>
         </ScrollViewer>
 

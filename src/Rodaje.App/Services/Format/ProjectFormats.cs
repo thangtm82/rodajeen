@@ -196,7 +196,9 @@ public static class ProjectFormats
     public static string ColorSpaceName(SequenceColorSpace space) => ColorSpaces.FirstOrDefault(c => c.Space == space).Label ?? space.ToString();
 
     /// <summary>«16:9», «9:16», «4:5» o «2,35:1».</summary>
-    public static string AspectName(int width, int height)
+    public static string AspectName(int width, int height) => AspectName(width, height, SpanishNumbers.Format);
+
+    internal static string AspectName(int width, int height, NumberFormatInfo format)
     {
         AspectChoice match = Match(width, height);
         if (!match.Custom)
@@ -206,7 +208,7 @@ public static class ProjectFormats
 
         int gcd = Gcd(width, height);
         (int w, int h) = (width / gcd, height / gcd);
-        return w <= 32 && h <= 32 ? $"{w}:{h}" : Number((double)width / height) + ":1";
+        return w <= 32 && h <= 32 ? $"{w}:{h}" : ((double)width / height).ToString("0.###", format) + ":1";
     }
 
     /// <summary>«30», «29,97», «23,976».</summary>
