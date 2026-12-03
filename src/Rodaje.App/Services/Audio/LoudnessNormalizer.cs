@@ -1,4 +1,6 @@
 using System.Globalization;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -98,16 +100,17 @@ internal static class LoudnessNormalizer
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
         {
-            session.Notify(NotificationSeverity.Error, "No se pudo normalizar", ex.Message);
+            session.Notify(NotificationSeverity.Error, UiText.Current.Get("Inspector.Audio.NormalizeError"), ex.Message);
             return false;
         }
 
         string target = Number(targetLufs) + " LUFS";
         if (deltas.Count == 0)
         {
-            session.Notify(NotificationSeverity.Informational, "Normalizar", silent == clipIds.Count
-                ? "El clip está en silencio: no hay nada que normalizar."
-                : $"Ya estaba a {target}.");
+            UiText text = UiText.Current;
+            session.Notify(NotificationSeverity.Informational, text.Get("Inspector.Audio.Normalize"), silent == clipIds.Count
+                ? text.Get(clipIds.Count == 1 ? "Inspector.Audio.SilentClip" : "Inspector.Audio.SilentClips")
+                : text.Format("Inspector.Audio.AtTarget", InspectorParameterText.Number(text, targetLufs)));
             return false;
         }
 

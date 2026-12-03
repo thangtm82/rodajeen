@@ -189,11 +189,10 @@
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="AudioSection" Key="audio" Title="Audio">
+                <inspector:InspectorSection x:Name="AudioSection" Key="audio">
                     <inspector:InspectorSection.Actions>
                         <Button x:Name="AudioReset" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}"
-                                Content="&#xE72C;" Click="OnAudioResetClick" AutomationProperties.Name="Restablecer el audio"
-                                ToolTipService.ToolTip="Restablecer volumen y fundidos" />
+                                Content="&#xE72C;" Click="OnAudioResetClick" />
                     </inspector:InspectorSection.Actions>
                     <StackPanel>
                         <local:ParameterRow x:Name="GainRow" />
@@ -202,10 +201,9 @@
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Sonoridad" Style="{StaticResource LabelTextStyle}" ToolTipService.ToolTip="Sonoridad integrada (EBU R128)" />
-                            <DropDownButton x:Name="NormalizeButton" Grid.Column="1" Content="Normalizar" Height="28" MinWidth="0"
-                                            FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Normalizar la sonoridad del clip"
-                                            ToolTipService.ToolTip="Mide la sonoridad del clip solo (EBU R128) y ajusta su volumen al objetivo, en un paso del historial">
+                            <TextBlock x:Name="LoudnessLabel" Style="{StaticResource LabelTextStyle}" />
+                            <DropDownButton x:Name="NormalizeButton" Grid.Column="1" Height="28" MinWidth="0"
+                                            FontSize="{StaticResource BodyFontSize}">
                                 <DropDownButton.Flyout>
                                     <MenuFlyout x:Name="NormalizeMenu" Placement="BottomEdgeAlignedLeft" />
                                 </DropDownButton.Flyout>
@@ -216,14 +214,11 @@
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Voz y música" Style="{StaticResource LabelTextStyle}"
-                                       ToolTipService.ToolTip="Preajuste de ecualizador y compresor; los valores se ajustan en Filtros" />
+                            <TextBlock x:Name="PresetLabel" Style="{StaticResource LabelTextStyle}" />
                             <ComboBox x:Name="PresetBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28"
-                                      FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Preajuste de ecualizador y compresor"
-                                      SelectionChanged="OnPresetSelected"
-                                      ToolTipService.ToolTip="Ecualizador y compresor en un paso; cada valor se ajusta en la pestaña Filtros" />
+                                      FontSize="{StaticResource BodyFontSize}" SelectionChanged="OnPresetSelected" />
                         </Grid>
-                        <TextBlock Text="Fundidos" Style="{StaticResource CaptionTextStyle}" Margin="12,8,12,0" />
+                        <TextBlock x:Name="FadesLabel" Style="{StaticResource CaptionTextStyle}" Margin="12,8,12,0" />
                         <local:ParameterRow x:Name="FadeInRow" />
                         <local:ParameterRow x:Name="FadeOutRow" />
                         <Grid Padding="12,4,8,4" ColumnSpacing="4">
@@ -231,12 +226,9 @@
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Curva" Style="{StaticResource LabelTextStyle}"
-                                       ToolTipService.ToolTip="Forma de los fundidos de entrada y salida; también se ven en el clip" />
+                            <TextBlock x:Name="FadeShapeLabel" Style="{StaticResource LabelTextStyle}" />
                             <ComboBox x:Name="FadeShapeBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28"
-                                      FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Curva de los fundidos"
-                                      SelectionChanged="OnFadeShapeSelected"
-                                      ToolTipService.ToolTip="Potencia constante (la de siempre, suena pareja), lineal (recta en amplitud) o exponencial (recta en decibelios, se apaga más tarde)" />
+                                      FontSize="{StaticResource BodyFontSize}" SelectionChanged="OnFadeShapeSelected" />
                         </Grid>
                     </StackPanel>
                 </inspector:InspectorSection>

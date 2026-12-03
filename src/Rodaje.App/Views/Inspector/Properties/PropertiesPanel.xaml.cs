@@ -49,6 +49,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
     {
         InitializeComponent();
         ApplyTransformText();
+        ApplyAudioText();
         SequenceHint.Text = EmptyText.Text = _text.Get("Inspector.Sequence.SelectClip");
         SequenceFormatButton.Content = _text.Get("Shell.Menu.Action.project.format");
         ToolTipService.SetToolTip(SequenceFormatButton, _text.Get("Inspector.Sequence.FormatTip"));
@@ -62,38 +63,38 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             BlendBox.Items.Add(InspectorParameterText.Blend(_text, mode));
         }
 
-        foreach ((_, string name) in EffectUi.FadeShapes)
+        foreach ((string value, string name) in EffectUi.FadeShapes)
         {
-            FadeShapeBox.Items.Add(name);
+            FadeShapeBox.Items.Add(ClipAudioText.FadeShape(_text, value, name));
         }
 
         foreach ((double lufs, string name) in LoudnessNormalizer.Targets)
         {
-            var item = new MenuFlyoutItem { Text = name };
+            var item = new MenuFlyoutItem { Text = ClipAudioText.Target(_text, lufs, name) };
             item.Click += (_, _) => UiTask.Run(NormalizeAsync(lufs));
             NormalizeMenu.Items.Add(item);
         }
 
         NormalizeMenu.Items.Add(new MenuFlyoutSeparator());
-        var custom = new MenuFlyoutItem { Text = "Otro objetivo…" };
+        var custom = new MenuFlyoutItem { Text = AudioText("Target.Custom") };
         custom.Click += (_, _) => UiTask.Run(async () =>
         {
-            if (await AskTargetAsync(XamlRoot!, "Normalizar el clip") is { } lufs)
+            if (await AskTargetAsync(XamlRoot!, AudioText("NormalizeClip")) is { } lufs)
             {
                 await NormalizeAsync(lufs);
             }
         });
         NormalizeMenu.Items.Add(custom);
 
-        PresetBox.Items.Add("Sin ecualizador ni compresor");
+        PresetBox.Items.Add(_text.Get("Timeline.Track.NoAudioEffects"));
         foreach (AudioPreset preset in AudioPresets.All)
         {
-            var item = new ComboBoxItem { Content = preset.Name, Tag = preset };
-            ToolTipService.SetToolTip(item, preset.Description);
+            var item = new ComboBoxItem { Content = AudioPresetText.Name(preset, _text), Tag = preset };
+            ToolTipService.SetToolTip(item, AudioPresetText.Help(preset, _text));
             PresetBox.Items.Add(item);
         }
 
-        PresetBox.Items.Add(new ComboBoxItem { Content = "Personalizado (en Filtros)", IsEnabled = false });
+        PresetBox.Items.Add(new ComboBoxItem { Content = AudioText("Preset.Custom"), IsEnabled = false });
     }
 
     /// <summary>Pide un objetivo en LUFS; nulo si se cancela o no es un número entre −60 y 0.</summary>
@@ -104,14 +105,15 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             return null;
         }
 
-        var box = new TextBox { Text = "−18", Header = "Objetivo en LUFS (de −60 a 0)" };
+        UiText text = UiText.Current;
+        var box = new TextBox { Text = "−18", Header = text.Get("Inspector.Audio.Target.Range") };
         var dialog = new ContentDialog
         {
             XamlRoot = root,
             Title = title,
             Content = box,
-            PrimaryButtonText = "Normalizar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Inspector.Audio.Normalize"),
+            CloseButtonText = text.Get("Inspector.Audio.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = LoudnessNormalizer.ParseTarget(box.Text) is not null;
@@ -127,14 +129,14 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
 
         IReadOnlyList<string> clips = LoudnessNormalizer.AudioClips(services.Session);
         NormalizeButton.IsEnabled = false;
-        NormalizeButton.Content = "Midiendo…";
+        NormalizeButton.Content = AudioText("Measuring");
         try
         {
             await LoudnessNormalizer.NormalizeClipsAsync(services.Session, clips.Count > 0 ? clips : [current], lufs);
         }
         finally
         {
-            NormalizeButton.Content = "Normalizar";
+            NormalizeButton.Content = AudioText("Normalize");
             NormalizeButton.IsEnabled = true;
         }
     }
@@ -606,8 +608,8 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
             _audioRange = seconds;
             IReadOnlyList<ParameterSpec> specs = ParameterSpec.Audio(seconds);
             GainRow.Configure(specs[0]);
-            FadeInRow.Configure(specs[1], "Entrada");
-            FadeOutRow.Configure(specs[2], "Salida");
+            FadeInRow.Configure(specs[1], AudioText("FadeInShort"));
+            FadeOutRow.Configure(specs[2], AudioText("FadeOutShort"));
         }
 
         bool inside = clips.Any(editor.IsPlayheadInside);
@@ -638,7 +640,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         _updatingFadeShape = true;
         FadeShapeBox.SelectedIndex = mixedShape ? -1 : Math.Max(0, EffectUi.FadeShapes.ToList().FindIndex(s => s.Value == shape));
         _updatingFadeShape = false;
-        AudioSection.Summary = Number(gain) + " " + GainRow.Spec.Unit + (mixedPreset ? " · —" : hasEffects ? " · " + (preset?.Name ?? "personalizado") : "");
+        AudioSection.Summary = ClipAudioText.Summary(_text, gain, GainRow.Spec.Unit, preset, hasEffects, mixedPreset);
         AudioReset.IsEnabled = ClipPropertyEditor.CanReset(clips, BuiltInEffects.Audio, Defaults(_audioRows));
     }
 
