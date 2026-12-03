@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Effects;
 using Rodaje.App.Services.Inspector;
@@ -324,20 +325,22 @@ public class PanelComboChoiceTests
     [Fact]
     public void Lut_UnArchivo_OUnPaqueteQueFalta_SeMuestranAntesDeCargar()
     {
-        (ChoiceList<string?> list, int none) = LutChoices.Build(Luts, "");
-        Assert.Equal(["Sin LUT", "Cine · Paquete", "Frío · Paquete", LutChoices.LoadCubeLabel], list.Labels);
+        var spanish = new UiText("es");
+        const string loadCube = "Cargar .cube…";
+        (ChoiceList<string?> list, int none) = LutChoices.Build(spanish, Luts, "");
+        Assert.Equal(["Sin LUT", "Cine · Paquete", "Frío · Paquete", loadCube], list.Labels);
         Assert.Equal(0, none);
         Assert.Null(list.Values[^1]);
 
         string file = LutReference.FilePrefix + "mio.cube";
-        (ChoiceList<string?> withFile, int selected) = LutChoices.Build(Luts, file);
+        (ChoiceList<string?> withFile, int selected) = LutChoices.Build(spanish, Luts, file);
         Assert.Equal(3, selected);
         Assert.EndsWith(" (archivo)", withFile.Labels[selected], StringComparison.Ordinal);
-        Assert.Equal(LutChoices.LoadCubeLabel, withFile.Labels[^1]);
+        Assert.Equal(loadCube, withFile.Labels[^1]);
         Assert.Equal(ComboUpdate.Rebuild, ComboChoices.Update(list, withFile, false));
         Assert.Equal(ComboUpdate.Keep, ComboChoices.Update(list, withFile, true));
 
-        (ChoiceList<string?> missing, int missingSelected) = LutChoices.Build(Luts, "otro@1.0.0/lut");
+        (ChoiceList<string?> missing, int missingSelected) = LutChoices.Build(spanish, Luts, "otro@1.0.0/lut");
         Assert.EndsWith(" (falta el paquete)", missing.Labels[missingSelected], StringComparison.Ordinal);
     }
 
