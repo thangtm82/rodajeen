@@ -39,19 +39,15 @@
                     <TextBlock x:Name="ClipTitle" Style="{StaticResource BodyTextStyle}" />
                     <TextBlock x:Name="KeyframeTotal" Grid.Column="1" Style="{StaticResource CaptionTextStyle}"
                                Foreground="{StaticResource KeyframeBrush}" TextTrimming="None" />
-                    <Button x:Name="MoreButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE712;"
-                            AutomationProperties.Name="Más acciones de la transformación"
-                            ToolTipService.ToolTip="Más acciones: restablecer todo, guardar como transición">
+                    <Button x:Name="MoreButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE712;">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuFlyoutItem x:Name="ResetAllItem" Text="Restablecer todo" Click="OnResetAllClick"
-                                                ToolTipService.ToolTip="Vuelve posición, escala, rotación y opacidad a sus valores de fábrica y quita sus keyframes">
+                                <MenuFlyoutItem x:Name="ResetAllItem" Click="OnResetAllClick">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE72C;" />
                                     </MenuFlyoutItem.Icon>
                                 </MenuFlyoutItem>
-                                <MenuFlyoutItem x:Name="SavePresetItem" Text="Guardar como transición…" Click="OnSavePresetClick"
-                                                ToolTipService.ToolTip="Guarda esta animación en tus complementos para usarla en otros clips">
+                                <MenuFlyoutItem x:Name="SavePresetItem" Click="OnSavePresetClick">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon Glyph="&#xE74E;" />
                                     </MenuFlyoutItem.Icon>
@@ -61,17 +57,14 @@
                     </Button>
                 </Grid>
                 <TextBlock x:Name="TransformNote" Style="{StaticResource CaptionTextStyle}" Margin="12,0,12,8"
-                           TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed"
-                           Text="Transformar está desactivado en Filtros: los cambios se guardan pero no se ven." />
+                           TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
                 <TextBlock x:Name="PlayheadNote" Style="{StaticResource CaptionTextStyle}" Margin="12,0,12,8"
-                           TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed"
-                           Text="El cursor está fuera del clip: llévalo dentro para poner o cambiar keyframes." />
+                           TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
 
-                <inspector:InspectorSection x:Name="PlacementSection" Key="posicion" Title="Posición y tamaño">
+                <inspector:InspectorSection x:Name="PlacementSection" Key="posicion">
                     <inspector:InspectorSection.Actions>
                         <Button x:Name="PlacementReset" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}"
-                                Content="&#xE72C;" Click="OnPlacementResetClick" AutomationProperties.Name="Restablecer posición y tamaño"
-                                ToolTipService.ToolTip="Restablecer posición, escala, estiramiento y rotación" />
+                                Content="&#xE72C;" Click="OnPlacementResetClick" />
                     </inspector:InspectorSection.Actions>
                     <StackPanel>
                         <local:ParameterRow x:Name="XRow" />
@@ -86,32 +79,29 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Voltear" Style="{StaticResource LabelTextStyle}" ToolTipService.ToolTip="Espejar la imagen alrededor de su centro" />
+                            <TextBlock x:Name="FlipLabel" Style="{StaticResource LabelTextStyle}" />
                             <ToggleButton x:Name="FlipXButton" Grid.Column="1" HorizontalAlignment="Stretch" Height="28" MinWidth="0" Padding="6,0"
-                                          FontSize="{StaticResource BodyFontSize}" Click="OnFlipClick" Tag="x"
-                                          AutomationProperties.Name="Voltear en horizontal" ToolTipService.ToolTip="Voltear en horizontal (espejo)">
+                                          FontSize="{StaticResource BodyFontSize}" Click="OnFlipClick" Tag="x">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE8AB;" FontSize="{StaticResource BodyFontSize}" />
-                                    <TextBlock Text="Horizontal" />
+                                    <TextBlock x:Name="FlipXLabel" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="FlipYButton" Grid.Column="2" HorizontalAlignment="Stretch" Height="28" MinWidth="0" Padding="6,0"
-                                          FontSize="{StaticResource BodyFontSize}" Click="OnFlipClick" Tag="y"
-                                          AutomationProperties.Name="Voltear en vertical" ToolTipService.ToolTip="Voltear en vertical (cabeza abajo)">
+                                          FontSize="{StaticResource BodyFontSize}" Click="OnFlipClick" Tag="y">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE8CB;" FontSize="{StaticResource BodyFontSize}" />
-                                    <TextBlock Text="Vertical" />
+                                    <TextBlock x:Name="FlipYLabel" />
                                 </StackPanel>
                             </ToggleButton>
                         </Grid>
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="ShapeSection" Key="forma" Title="Ancla e inclinación" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="ShapeSection" Key="forma" CollapsedByDefault="True">
                     <inspector:InspectorSection.Actions>
-                        <Button Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}"
-                                Content="&#xE72C;" Click="OnShapeResetClick" AutomationProperties.Name="Restablecer ancla e inclinación"
-                                ToolTipService.ToolTip="Restablecer ancla e inclinación" />
+                        <Button x:Name="ShapeReset" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}"
+                                Content="&#xE72C;" Click="OnShapeResetClick" />
                     </inspector:InspectorSection.Actions>
                     <StackPanel>
                         <local:ParameterRow x:Name="AnchorXRow" />
@@ -119,25 +109,24 @@
                         <local:ParameterRow x:Name="SkewXRow" />
                         <local:ParameterRow x:Name="SkewYRow" />
                         <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="12,2,12,4" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="Escala, rotación e inclinación pivotan en el ancla. En el visor, arrastra la cruz del ancla: la imagen no se mueve." />
+                                   x:Name="ShapeNote" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="OpacitySection" Key="opacidad" Title="Opacidad y mezcla">
+                <inspector:InspectorSection x:Name="OpacitySection" Key="opacidad">
                     <StackPanel>
                         <local:ParameterRow x:Name="OpacityRow" />
-                        <local:ParameterRow x:Name="HdrRow" ToolTipService.ToolTip="0: automático (blanco PQ de 100 nits; pico HLG de 1000 nits). Solo afecta a HDR." />
+                        <local:ParameterRow x:Name="HdrRow" />
                         <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="12,2,12,4" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="Brillo de referencia HDR: 0 usa 100 nits en PQ o 1000 nits en HLG. En un clip SDR con «Expandir a HDR», el pico (203–1000; 0 usa 1000)." />
+                                   x:Name="HdrNote" />
                         <Grid x:Name="HdrExpandRow" Padding="12,3,6,3" ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Expandir" Style="{StaticResource LabelTextStyle}" ToolTipService.ToolTip="Expandir a HDR" />
-                            <ToggleSwitch x:Name="HdrExpandSwitch" Grid.Column="1" MinWidth="0" OnContent="Sí" OffContent="No"
-                                          Toggled="OnHdrExpandToggled" AutomationProperties.Name="Expandir a HDR"
-                                          ToolTipService.ToolTip="Solo en una secuencia HDR y con un clip SDR: las luces suben hasta el pico (curva inversa de BT.2446 A); el gris del 18 % no se mueve. No recupera lo recortado ni añade gama" />
+                            <TextBlock x:Name="HdrExpandLabel" Style="{StaticResource LabelTextStyle}" />
+                            <ToggleSwitch x:Name="HdrExpandSwitch" Grid.Column="1" MinWidth="0"
+                                          Toggled="OnHdrExpandToggled" />
                         </Grid>
                         <Grid Padding="12,4,8,4" ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
@@ -145,33 +134,31 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="48" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Mezcla" Style="{StaticResource LabelTextStyle}" ToolTipService.ToolTip="Modo de mezcla" />
+                            <TextBlock x:Name="BlendLabel" Style="{StaticResource LabelTextStyle}" />
                             <ComboBox x:Name="BlendBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28"
-                                      FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Modo de mezcla"
-                                      SelectionChanged="OnBlendSelected" ToolTipService.ToolTip="Cómo se mezcla este clip con lo que tiene debajo" />
+                                      FontSize="{StaticResource BodyFontSize}"
+                                      SelectionChanged="OnBlendSelected" />
                         </Grid>
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="MotionBlurSection" Key="desenfoque-movimiento" Title="Desenfoque de movimiento" CollapsedByDefault="True">
+                <inspector:InspectorSection x:Name="MotionBlurSection" Key="desenfoque-movimiento" CollapsedByDefault="True">
                     <StackPanel>
                         <Grid Padding="12,3,6,3" ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Activo" Style="{StaticResource LabelTextStyle}" />
-                            <ToggleSwitch x:Name="MotionBlurSwitch" Grid.Column="1" MinWidth="0" OnContent="Sí" OffContent="No"
-                                          Toggled="OnMotionBlurToggled" AutomationProperties.Name="Desenfoque de movimiento"
-                                          ToolTipService.ToolTip="Promedia la capa a lo largo del obturador: lo que se mueve rápido se ve barrido, como en una cámara" />
+                            <TextBlock x:Name="MotionBlurLabel" Style="{StaticResource LabelTextStyle}" />
+                            <ToggleSwitch x:Name="MotionBlurSwitch" Grid.Column="1" MinWidth="0"
+                                          Toggled="OnMotionBlurToggled" />
                         </Grid>
                         <StackPanel x:Name="MotionBlurRows">
                             <local:ParameterRow x:Name="ShutterRow" />
                             <local:ParameterRow x:Name="PhaseRow" />
                             <local:ParameterRow x:Name="SamplesRow" />
                         </StackPanel>
-                        <TextBlock x:Name="MotionBlurNote" Style="{StaticResource CaptionTextStyle}" Margin="12,2,12,4" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="180° es el obturador de cine. Igual en la vista previa y en la exportación; cada muestra es una pasada más de la capa." />
+                        <TextBlock x:Name="MotionBlurNote" Style="{StaticResource CaptionTextStyle}" Margin="12,2,12,4" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
@@ -183,7 +170,7 @@
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="GraphSection" Key="grafica" Title="Gráfica">
+                <inspector:InspectorSection x:Name="GraphSection" Key="grafica">
                     <StackPanel Spacing="4" Padding="12,4,6,8">
                         <Grid ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
@@ -192,14 +179,11 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ComboBox x:Name="GraphParameterBox" HorizontalAlignment="Stretch" MinWidth="0" Height="28" FontSize="{StaticResource BodyFontSize}"
-                                      SelectionChanged="OnGraphParameterSelected" AutomationProperties.Name="Parámetro de la gráfica"
-                                      ToolTipService.ToolTip="Parámetro animado que se dibuja" />
-                            <ToggleButton x:Name="GraphValueButton" Grid.Column="1" Content="Valor" Height="28" MinWidth="0" Padding="8,0" IsChecked="True"
-                                          FontSize="{StaticResource BodyFontSize}" Click="OnGraphModeClick" Tag="value"
-                                          ToolTipService.ToolTip="Gráfica del valor con los manejadores Bézier" />
-                            <ToggleButton x:Name="GraphSpeedButton" Grid.Column="2" Content="Velocidad" Height="28" MinWidth="0" Padding="8,0"
-                                          FontSize="{StaticResource BodyFontSize}" Click="OnGraphModeClick" Tag="speed"
-                                          ToolTipService.ToolTip="Cuánto cambia por segundo: muestra dónde acelera y frena" />
+                                      SelectionChanged="OnGraphParameterSelected" />
+                            <ToggleButton x:Name="GraphValueButton" Grid.Column="1" Height="28" MinWidth="0" Padding="8,0" IsChecked="True"
+                                          FontSize="{StaticResource BodyFontSize}" Click="OnGraphModeClick" Tag="value" />
+                            <ToggleButton x:Name="GraphSpeedButton" Grid.Column="2" Height="28" MinWidth="0" Padding="8,0"
+                                          FontSize="{StaticResource BodyFontSize}" Click="OnGraphModeClick" Tag="speed" />
                         </Grid>
                         <local:KeyframeGraphControl x:Name="Graph" />
                     </StackPanel>

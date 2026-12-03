@@ -1,5 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Rodaje.App.Shell;
 
 namespace Rodaje.App.Views.Inspector;
@@ -9,7 +11,15 @@ internal static class KeyframeDialog
 {
     public static string Count(int count) => count == 1 ? "1 keyframe" : $"{count} keyframes";
 
-    public static async Task<bool> ConfirmAsync(XamlRoot? root, string message, string confirm)
+    public static Task<bool> ConfirmAsync(XamlRoot? root, string message, string confirm) =>
+        ShowAsync(root, "¿Quitar los keyframes?", message + " Se puede deshacer con Ctrl+Z.", confirm, "Cancelar");
+
+    internal static Func<int, Task<bool>> ForLocalized(XamlRoot? root, UiText text, string messageKey, string label, bool reset) =>
+        count => ShowAsync(root, text.Get("Inspector.Parameter.Confirm.Title"),
+            text.Format(messageKey, InspectorParameterText.Count(text, count), label),
+            text.Get(reset ? "Inspector.Parameter.Confirm.Reset" : "Inspector.Parameter.Clear"), text.Get("Viewer.Cancel"));
+
+    private static async Task<bool> ShowAsync(XamlRoot? root, string title, string message, string confirm, string cancel)
     {
         if (DialogGate.IsOpen || root is null)
         {
@@ -19,10 +29,10 @@ internal static class KeyframeDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Quitar los keyframes?",
-            Content = new TextBlock { Text = message + " Se puede deshacer con Ctrl+Z.", TextWrapping = TextWrapping.Wrap },
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = confirm,
-            CloseButtonText = "Cancelar",
+            CloseButtonText = cancel,
             DefaultButton = ContentDialogButton.Close,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;

@@ -1,10 +1,10 @@
-using System.Globalization;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.Core.Model;
 
@@ -24,6 +24,7 @@ internal sealed partial class ParameterRow : UserControl
     /// <summary>Por debajo de este ancho el deslizador baja a su propia línea (le quedarían menos de ~100 px).</summary>
     private const double OneLineMinWidth = 340;
 
+    private readonly UiText _text = UiText.Current;
     private readonly DispatcherQueueTimer _settle;
     private ParameterSpec? _spec;
     private bool _updating;
@@ -34,10 +35,15 @@ internal sealed partial class ParameterRow : UserControl
     public ParameterRow()
     {
         InitializeComponent();
+        ResetItem.Text = _text.Get("Inspector.Parameter.Reset");
+        ClearKeyframesItem.Text = _text.Get("Inspector.Parameter.Clear");
+        NameAndTip(PreviousButton, _text.Get("Inspector.Parameter.Previous"));
+        NameAndTip(NextButton, _text.Get("Inspector.Parameter.Next"));
+        NameAndTip(EaseBox, _text.Get("Inspector.Parameter.Curve"));
         foreach ((string name, Interpolation value) in KeyframeEase.Options)
         {
-            var item = new ComboBoxItem { Content = name };
-            ToolTipService.SetToolTip(item, KeyframeEase.Help(value));
+            var item = new ComboBoxItem { Content = InspectorParameterText.EaseLabel(_text, value, name) };
+            ToolTipService.SetToolTip(item, InspectorParameterText.EaseHelp(_text, value));
             EaseBox.Items.Add(item);
         }
 
@@ -78,6 +84,14 @@ internal sealed partial class ParameterRow : UserControl
 
     public bool IsChanging => _changing;
 
+    internal string DisplayLabel => InspectorParameterText.Label(_text, Spec);
+
+    private static void NameAndTip(FrameworkElement element, string value)
+    {
+        AutomationProperties.SetName(element, value);
+        ToolTipService.SetToolTip(element, value);
+    }
+
     /// <param name="spec">El parámetro.</param>
     /// <param name="label">Etiqueta más corta que la del registro (en una sección que ya da el contexto).</param>
     /// <param name="axis">Eje a la derecha de la etiqueta: «X» e «Y» de la posición, en dos filas seguidas.</param>
@@ -86,10 +100,11 @@ internal sealed partial class ParameterRow : UserControl
         ArgumentNullException.ThrowIfNull(spec);
         _spec = spec;
         _updating = true;
-        LabelText.Text = label ?? spec.Label;
+        string display = DisplayLabel;
+        LabelText.Text = label ?? display;
         AxisText.Text = axis ?? "";
         AxisText.Visibility = axis is null ? Visibility.Collapsed : Visibility.Visible;
-        ToolTipService.SetToolTip(LabelArea, spec.Label + Environment.NewLine + "Arrastra a los lados para cambiar el valor (Mayús: fino; Ctrl: grueso). Doble clic: restablecer.");
+        ToolTipService.SetToolTip(LabelArea, display + Environment.NewLine + _text.Get("Inspector.Parameter.Scrub"));
         UnitText.Text = spec.Unit;
         ValueSlider.Minimum = spec.Minimum;
         ValueSlider.Maximum = spec.Maximum;
@@ -97,16 +112,12 @@ internal sealed partial class ParameterRow : UserControl
         ValueSlider.SmallChange = spec.Step;
         ValueSlider.LargeChange = spec.Step * 10;
         ValueBox.SmallChange = spec.Step;
-        ValueBox.NumberFormatter = new TypedNumberFormatter(spec.Decimals);
+        ValueBox.NumberFormatter = new TypedNumberFormatter(spec.Decimals, _text.NumberFormat);
         KeyframeButton.Visibility = spec.Animatable ? Visibility.Visible : Visibility.Collapsed;
-        string keyframeHelp = "Añadir o quitar keyframe de " + char.ToLowerInvariant(spec.Label[0]) + spec.Label[1..] + " en el cursor";
-        ToolTipService.SetToolTip(KeyframeButton, keyframeHelp);
-        AutomationProperties.SetName(KeyframeButton, keyframeHelp);
-        AutomationProperties.SetName(ValueSlider, spec.Label);
-        AutomationProperties.SetName(ValueBox, spec.Label);
-        string reset = spec.ResetDescription;
-        ToolTipService.SetToolTip(ResetButton, reset);
-        AutomationProperties.SetName(ResetButton, reset);
+        NameAndTip(KeyframeButton, _text.Format("Inspector.Parameter.Toggle", display));
+        AutomationProperties.SetName(ValueSlider, display);
+        AutomationProperties.SetName(ValueBox, display);
+        NameAndTip(ResetButton, _text.Format("Inspector.Parameter.ResetNamed", display));
         ClearKeyframesItem.Visibility = spec.Animatable ? Visibility.Visible : Visibility.Collapsed;
         _updating = false;
     }
@@ -137,12 +148,7 @@ internal sealed partial class ParameterRow : UserControl
         ValueSlider.IsEnabled = editable;
         ValueBox.IsEnabled = editable;
 
-        CountText.Text = state.KeyframeCount switch
-        {
-            0 => "",
-            1 => "1 keyframe",
-            int n => n.ToString(CultureInfo.InvariantCulture) + " keyframes",
-        };
+        CountText.Text = state.KeyframeCount == 0 ? "" : InspectorParameterText.Count(_text, state.KeyframeCount);
         HereRing.Visibility = state.KeyframeHere is not null ? Visibility.Visible : Visibility.Collapsed;
         DiamondAnimated.Visibility = state.IsAnimated ? Visibility.Visible : Visibility.Collapsed;
         DiamondEmpty.Visibility = state.IsAnimated ? Visibility.Collapsed : Visibility.Visible;
