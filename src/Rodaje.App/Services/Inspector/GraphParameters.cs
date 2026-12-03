@@ -9,9 +9,9 @@ public sealed record GraphParameter(string ClipId, string EffectId, ParameterSpe
 /// <summary>Catálogo de parámetros animables presentes, incluidos audio, máscaras, instancias repetidas y la curva de velocidad.</summary>
 public static class GraphParameters
 {
-    public static IReadOnlyList<GraphParameter> For(Clip clip, ParameterSpec.Context context) => For(clip, context, null);
+    public static IReadOnlyList<GraphParameter> For(Clip clip, ParameterSpec.Context context) => For(clip, context, UiText.Current);
 
-    internal static IReadOnlyList<GraphParameter> For(Clip clip, ParameterSpec.Context context, UiText? text)
+    internal static IReadOnlyList<GraphParameter> For(Clip clip, ParameterSpec.Context context, UiText text)
     {
         ArgumentNullException.ThrowIfNull(clip);
         var result = new List<GraphParameter>();
@@ -31,21 +31,15 @@ public static class GraphParameters
                     : new ParameterSpec(effect.Type, name, name, "Cambiar " + name, definition.Minimum, definition.Maximum,
                         0.01, 1, parameter.Value, 3, "", true)
                     { ModelMinimum = definition.Minimum, ModelMaximum = definition.Maximum };
-                string effectName = EffectUi.Name(effect.Type);
-                string parameterName = spec.Label;
-                if (text is not null)
-                {
-                    effectName = EffectUi.Name(text, effect.Type);
-                    parameterName = InspectorParameterText.Label(text, spec);
-                }
-
+                string effectName = EffectUi.Name(text, effect.Type);
+                string parameterName = InspectorParameterText.Label(text, spec);
                 result.Add(new GraphParameter(clip.Id, effect.Id, spec, $"{i + 1}. {effectName} · {parameterName}"));
             }
         }
 
         if (SpeedGraph.Has(clip))
         {
-            result.Add(new GraphParameter(clip.Id, SpeedGraph.EffectId, SpeedGraph.Spec, text?.Get("Inspector.Graph.ClipSpeed") ?? "Velocidad del clip"));
+            result.Add(new GraphParameter(clip.Id, SpeedGraph.EffectId, SpeedGraph.Spec, text.Get("Inspector.Graph.ClipSpeed")));
         }
 
         return result;
