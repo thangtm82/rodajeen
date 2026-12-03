@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -8,7 +7,6 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Effects;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Packages;
 using Rodaje.App.Services.Titles;
@@ -29,14 +27,9 @@ internal sealed partial class TextPanel
     private const double ThumbWidth = 84;
     private const double ThumbHeight = 44;
 
-    private static readonly (string Tag, string Name, string Help)[] FeatureChoices =
+    private static readonly string[] FeatureChoices =
     [
-        ("-liga", "Sin ligaduras", "Separa «fi», «fl» y las demás uniones de la fuente"),
-        ("tnum", "Números tabulares", "Todos los números del mismo ancho: sirven para contadores y tablas"),
-        ("onum", "Números antiguos", "Números con ascendentes y descendentes, para texto corrido"),
-        ("smcp", "Versalitas de la fuente", "Las versalitas que trae la fuente (si no trae, no cambia nada)"),
-        ("zero", "Cero con barra", "Distingue el cero de la O"),
-        ("ss01", "Variante estilística 1", "La primera variante de letras que proponga la fuente"),
+        "-liga", "tnum", "onum", "smcp", "zero", "ss01",
     ];
 
     private readonly List<Action<ClipGenerator>> _generatorRefreshers = [];
@@ -52,37 +45,37 @@ internal sealed partial class TextPanel
         BuildFormatBar();
         BuildTypographyRows();
         BuildFillRows();
-        StrokeRows.Children.Add(LayerList("Bordes adicionales", "Añadir borde", "extra-strokes", ModelValidator.MaxExtraStrokes,
+        StrokeRows.Children.Add(LayerList(TextLabel("Pro.Outline.More"), TextLabel("Pro.Outline.Add"), "extra-strokes", ModelValidator.MaxExtraStrokes,
             s => s.ExtraStrokes?.Count ?? 0,
             s => (s.ExtraStrokes ??= []).Add(new StyleStroke { Color = "#FFFFFF", Width = Math.Min(12, s.Size / 2), Join = StrokeJoin.Round }),
             (s, i) => { s.ExtraStrokes!.RemoveAt(i); s.ExtraStrokes = s.ExtraStrokes.Count > 0 ? s.ExtraStrokes : null; },
             [
-                ("Grosor", 0, 100, (s, i) => s.ExtraStrokes![i].Width, (s, i, v) => s.ExtraStrokes![i].Width = Math.Min(v, s.Size / 2)),
+                ("Grosor", TextLabel("Thickness"), 0, 100, (s, i) => s.ExtraStrokes![i].Width, (s, i, v) => s.ExtraStrokes![i].Width = Math.Min(v, s.Size / 2)),
             ],
             (s, i) => s.ExtraStrokes![i].Color, (s, i, c) => s.ExtraStrokes![i].Color = c));
-        ShadowRows.Children.Add(LayerList("Sombras adicionales", "Añadir sombra", "extra-shadows", ModelValidator.MaxExtraShadows,
+        ShadowRows.Children.Add(LayerList(TextLabel("Pro.Shadow.More"), TextLabel("Pro.Shadow.Add"), "extra-shadows", ModelValidator.MaxExtraShadows,
             s => s.ExtraShadows?.Count ?? 0,
             s => (s.ExtraShadows ??= []).Add(new StyleShadow { Color = "#FF00FF80", Blur = 24 }),
             (s, i) => { s.ExtraShadows!.RemoveAt(i); s.ExtraShadows = s.ExtraShadows.Count > 0 ? s.ExtraShadows : null; },
             [
-                ("X", -100, 100, (s, i) => s.ExtraShadows![i].Dx, (s, i, v) => s.ExtraShadows![i].Dx = v),
-                ("Y", -100, 100, (s, i) => s.ExtraShadows![i].Dy, (s, i, v) => s.ExtraShadows![i].Dy = v),
-                ("Desenfoque", 0, 64, (s, i) => s.ExtraShadows![i].Blur, (s, i, v) => s.ExtraShadows![i].Blur = v),
+                ("X", "X", -100, 100, (s, i) => s.ExtraShadows![i].Dx, (s, i, v) => s.ExtraShadows![i].Dx = v),
+                ("Y", "Y", -100, 100, (s, i) => s.ExtraShadows![i].Dy, (s, i, v) => s.ExtraShadows![i].Dy = v),
+                ("Desenfoque", TextLabel("Blur"), 0, 64, (s, i) => s.ExtraShadows![i].Blur, (s, i, v) => s.ExtraShadows![i].Blur = v),
             ],
             (s, i) => s.ExtraShadows![i].Color, (s, i, c) => s.ExtraShadows![i].Color = c));
-        PathRows.Children.Add(Toggle("Texto en arco", "path-on", s => s.Path is not null,
+        PathRows.Children.Add(Toggle(TextLabel("Pro.Arc.Enable"), "path-on", s => s.Path is not null,
             (s, on) => s.Path = on ? new StylePath { Kind = TextPathKind.Arc, Bend = 90 } : null));
-        PathRows.Children.Add(SliderRow("Curvatura", -360, 360, 1, "path-bend", s => s.Path?.Bend, (s, v) => (s.Path ??= new StylePath()).Bend = v));
-        PathRows.Children.Add(Caption("Grados que abarca la línea más larga: positivo sube por el centro, negativo baja. Cada letra gira con el arco."));
+        PathRows.Children.Add(SliderRow(TextLabel("Pro.Arc.Bend"), -360, 360, 1, "path-bend", s => s.Path?.Bend, (s, v) => (s.Path ??= new StylePath()).Bend = v));
+        PathRows.Children.Add(Caption(TextLabel("Pro.Arc.Hint")));
         BuildAnimationRows(entry: true);
         BuildAnimationRows(entry: false);
-        AnimationRows.Children.Add(Caption("Movimiento continuo"));
-        AnimationRows.Children.Add(ChoiceRow("Movimiento", "loop-kind", ["Ninguno", "Tambaleo", "Temblor", "Pulso", "Flotar"],
+        AnimationRows.Children.Add(Caption(TextLabel("Pro.Loop")));
+        AnimationRows.Children.Add(ChoiceRow(TextLabel("Pro.Motion"), "loop-kind", [TextLabel("Pro.Loop.None"), TextLabel("Pro.Loop.Wobble"), TextLabel("Pro.Loop.Shake"), TextLabel("Pro.Loop.Pulse"), TextLabel("Pro.Loop.Float")],
             s => s.Loop is { } loop ? (int)loop.Kind + 1 : 0,
             (s, i) => TitleEditor.SetLoop(s, i == 0 ? null : (TextLoopKind)(i - 1))));
-        AnimationRows.Children.Add(SliderRow("Cantidad", StyleLoop.MinAmount, StyleLoop.MaxAmount, 0.05, "loop-amount", s => s.Loop?.Amount,
+        AnimationRows.Children.Add(SliderRow(TextLabel("Pro.Amount"), StyleLoop.MinAmount, StyleLoop.MaxAmount, 0.05, "loop-amount", s => s.Loop?.Amount,
             (s, v) => { if (s.Loop is { } loop) { loop.Amount = v; } }));
-        AnimationRows.Children.Add(SliderRow("Velocidad Hz", StyleLoop.MinSpeed, StyleLoop.MaxSpeed, 0.1, "loop-speed", s => s.Loop?.Speed,
+        AnimationRows.Children.Add(SliderRow(TextLabel("Pro.Speed"), StyleLoop.MinSpeed, StyleLoop.MaxSpeed, 0.1, "loop-speed", s => s.Loop?.Speed,
             (s, v) => { if (s.Loop is { } loop) { loop.Speed = v; } }));
         BuildKaraokeRow();
         BuildStyleGallery();
@@ -99,55 +92,43 @@ internal sealed partial class TextPanel
         TypographySection.Summary = style.Typography is { } t
             ? string.Join(" · ", new[]
             {
-                t.Case switch { TextCase.Upper => "Mayúsculas", TextCase.Lower => "Minúsculas", TextCase.SmallCaps => "Versalitas", _ => null },
-                t.Kerning ? null : "Sin kerning",
+                t.Case switch { TextCase.Upper => TextLabel("Pro.Case.Upper"), TextCase.Lower => TextLabel("Pro.Lower"), TextCase.SmallCaps => TextLabel("Pro.Case.SmallCaps"), _ => null },
+                t.Kerning ? null : TextLabel("Pro.NoKerning"),
                 t.Features.Count > 0 ? string.Join(", ", t.Features) : null,
-                t.Fit switch { TextFit.Shrink => "Achica a la caja", TextFit.Fill => "Llena la caja", _ => null },
-            }.OfType<string>().DefaultIfEmpty("Como la fuente"))
-            : "Como la fuente";
-        FillSection.Summary = style.Fill.Gradient is { } g ? (g.Kind == GradientKind.Radial ? "Radial" : string.Create(SpanishNumbers.Format, $"Lineal {g.Angle:0}°")) : "Color liso";
-        PathSection.Summary = style.Path is { } path ? string.Create(SpanishNumbers.Format, $"{path.Bend:0}°") : "En línea recta";
+                t.Fit switch { TextFit.Shrink => TextLabel("Pro.Fit.ShrinkSummary"), TextFit.Fill => TextLabel("Pro.Fit.FillSummary"), _ => null },
+            }.OfType<string>().DefaultIfEmpty(TextLabel("Pro.AsFont")))
+            : TextLabel("Pro.AsFont");
+        FillSection.Summary = style.Fill.Gradient is { } g ? (g.Kind == GradientKind.Radial ? TextLabel("Pro.Gradient.Radial") : _text.Format("Inspector.Text.Pro.Gradient.Angle", g.Angle.ToString("0", _text.NumberFormat))) : TextLabel("Pro.Fill.Solid");
+        PathSection.Summary = style.Path is { } path ? string.Create(_text.NumberFormat, $"{path.Bend:0}°") : TextLabel("Pro.Arc.Off");
         int strokes = style.AllStrokes().Count();
         int shadows = style.AllShadows().Count();
-        StrokeSection.Summary = strokes == 0 ? "Sin borde" : strokes == 1 ? style.AllStrokes().First().Color : $"{strokes} bordes";
-        ShadowSection.Summary = shadows == 0 ? "Sin sombra" : shadows == 1 ? style.AllShadows().First().Color : $"{shadows} sombras";
-        AnimationSection.Summary = Describe(style.In, "Entra") + " · " + Describe(style.Out, "Sale");
+        StrokeSection.Summary = strokes == 0 ? TextLabel("NoOutline") : strokes == 1 ? style.AllStrokes().First().Color : _text.Format("Inspector.Text.Pro.Outline.Count", strokes);
+        ShadowSection.Summary = shadows == 0 ? TextLabel("NoShadow") : shadows == 1 ? style.AllShadows().First().Color : _text.Format("Inspector.Text.Pro.Shadow.Count", shadows);
+        AnimationSection.Summary = TitleGalleryText.Describe(_text, style.In, entry: true) + " · " + TitleGalleryText.Describe(_text, style.Out, entry: false);
         RefreshGallery();
     }
-
-    private static string Describe(StyleAnimation? animation, string verb) =>
-        animation is null ? $"{verb} sin animación"
-            : $"{verb} {(TextAnimationPresets.Match(animation, verb == "Entra")?.Name ?? "propia").ToLower(CultureInfo.CurrentCulture)}{UnitName(animation.Unit)}";
-
-    private static string UnitName(TextUnit unit) => unit switch
-    {
-        TextUnit.Line => " por línea",
-        TextUnit.Word => " por palabra",
-        TextUnit.Letter => " por letra",
-        _ => "",
-    };
 
     // ---- Formato por tramos ----
 
     private void BuildFormatBar()
     {
-        FormatBar.Children.Add(FormatButton("B", "Negrita (Ctrl+B en el visor)", FontWeights.Bold, null,
+        FormatBar.Children.Add(FormatButton("B", TextLabel("Pro.Span.Bold"), FontWeights.Bold, null,
             (start, length) => _editor?.Toggle(start, length, s => s.Weight >= 600, (s, on) => s with { Weight = on ? 700 : null }, "Negrita")));
-        FormatBar.Children.Add(FormatButton("I", "Cursiva", FontWeights.Normal, Windows.UI.Text.FontStyle.Italic,
+        FormatBar.Children.Add(FormatButton("I", TextLabel("Pro.Span.Italic"), FontWeights.Normal, Windows.UI.Text.FontStyle.Italic,
             (start, length) => _editor?.Toggle(start, length, s => s.Italic == true, (s, on) => s with { Italic = on ? true : null }, "Cursiva")));
-        FormatBar.Children.Add(FormatButton("U", "Subrayado", FontWeights.Normal, null,
+        FormatBar.Children.Add(FormatButton("U", TextLabel("Pro.Span.Underline"), FontWeights.Normal, null,
             (start, length) => _editor?.Toggle(start, length, s => s.Underline == true, (s, on) => s with { Underline = on ? true : null }, "Subrayado")));
-        FormatBar.Children.Add(FormatButton("A−", "Más chico", FontWeights.Normal, null,
+        FormatBar.Children.Add(FormatButton("A−", TextLabel("Pro.Span.Smaller"), FontWeights.Normal, null,
             (start, length) => _editor?.FormatText(start, length, s => s with { Scale = Step(s.Scale, 1 / 1.25) }, "Achicar texto")));
-        FormatBar.Children.Add(FormatButton("A+", "Más grande", FontWeights.Normal, null,
+        FormatBar.Children.Add(FormatButton("A+", TextLabel("Pro.Span.Larger"), FontWeights.Normal, null,
             (start, length) => _editor?.FormatText(start, length, s => s with { Scale = Step(s.Scale, 1.25) }, "Agrandar texto")));
 
         var picker = new ColorPicker { IsAlphaEnabled = true, IsMoreButtonVisible = false, IsColorChannelTextInputVisible = false, IsHexInputVisible = false };
         var flyout = new Flyout { Content = picker };
         var swatch = new Border { Width = 14, Height = 14, CornerRadius = ThemeResources.Corner("ControlCornerRadius"), Background = new SolidColorBrush(Color.FromArgb(255, 255, 212, 0)) };
         var color = new Button { Content = swatch, Width = 32, Height = 28, MinHeight = 28, Padding = new Thickness(0), Flyout = flyout };
-        ToolTipService.SetToolTip(color, "Color de lo elegido");
-        AutomationProperties.SetName(color, "Color de lo elegido");
+        ToolTipService.SetToolTip(color, TextLabel("Pro.Span.Color"));
+        AutomationProperties.SetName(color, TextLabel("Pro.Span.Color"));
         (int Start, int Length) chosen = default;
         flyout.Opening += (_, _) => chosen = Selection();
         flyout.Closed += (_, _) =>
@@ -158,7 +139,7 @@ internal sealed partial class TextPanel
             _editor?.FormatText(chosen.Start, chosen.Length, s => s with { Color = value }, "Color del texto");
         };
         FormatBar.Children.Add(color);
-        FormatBar.Children.Add(FormatButton("✕", "Quitar el formato propio de lo elegido", FontWeights.Normal, null,
+        FormatBar.Children.Add(FormatButton("✕", TextLabel("Pro.Span.Clear"), FontWeights.Normal, null,
             (start, length) => _editor?.FormatText(start, length, _ => new TextSpan(), "Quitar formato")));
     }
 
@@ -222,13 +203,13 @@ internal sealed partial class TextPanel
 
     private void BuildTypographyRows()
     {
-        TypographyRows.Children.Add(Toggle("Kerning (ajuste entre pares de letras)", "kerning", s => s.Typography?.Kerning ?? true,
+        TypographyRows.Children.Add(Toggle(TextLabel("Pro.Kerning"), "kerning", s => s.Typography?.Kerning ?? true,
             (s, on) => Typography(s, t => t.Kerning = on)));
-        TypographyRows.Children.Add(ChoiceRow("Mayúsculas", "case", ["Como se escribe", "MAYÚSCULAS", "minúsculas", "Versalitas"],
+        TypographyRows.Children.Add(ChoiceRow(TextLabel("Pro.Case"), "case", [TextLabel("Pro.Case.AsTyped"), TextLabel("Pro.Case.UpperChoice"), TextLabel("Pro.Case.LowerChoice"), TextLabel("Pro.Case.SmallCaps")],
             s => (int)(s.Typography?.Case ?? TextCase.None), (s, i) => Typography(s, t => t.Case = (TextCase)i)));
-        foreach ((string tag, string name, string help) in FeatureChoices)
+        foreach (string tag in FeatureChoices)
         {
-            CheckBox box = Toggle(name, "feature-" + tag, s => s.Typography?.Features.Contains(tag) == true,
+            CheckBox box = Toggle(TextLabel("Pro.Feature." + tag), "feature-" + tag, s => s.Typography?.Features.Contains(tag) == true,
                 (s, on) => Typography(s, t =>
                 {
                     t.Features.Remove(tag);
@@ -237,15 +218,15 @@ internal sealed partial class TextPanel
                         t.Features.Add(tag);
                     }
                 }));
-            ToolTipService.SetToolTip(box, help);
+            ToolTipService.SetToolTip(box, TextLabel("Pro.Feature." + tag + ".Help"));
             TypographyRows.Children.Add(box);
         }
 
-        TypographyRows.Children.Add(ChoiceRow("Ajuste", "fit", ["Sin ajuste", "Achicar si no cabe", "Llenar la caja"],
+        TypographyRows.Children.Add(ChoiceRow(TextLabel("Pro.Fit"), "fit", [TextLabel("Pro.Fit.None"), TextLabel("Pro.Fit.Shrink"), TextLabel("Pro.Fit.Fill")],
             s => (int)(s.Typography?.Fit ?? TextFit.None), (s, i) => Typography(s, t => t.Fit = (TextFit)i)));
-        TypographyRows.Children.Add(BoxRow("Ancho de caja", 10, 100, g => g.Box?.WidthFraction, (b, v) => b.WidthFraction = v));
-        TypographyRows.Children.Add(BoxRow("Alto de caja", 5, 100, g => g.Box?.HeightFraction, (b, v) => b.HeightFraction = v));
-        TypographyRows.Children.Add(Caption("Con caja, el texto parte sus líneas a ese ancho; el ajuste cambia el tamaño para que quepa en el ancho y el alto."));
+        TypographyRows.Children.Add(BoxRow(TextLabel("Pro.Box.Width"), 10, 100, g => g.Box?.WidthFraction, (b, v) => b.WidthFraction = v));
+        TypographyRows.Children.Add(BoxRow(TextLabel("Pro.Box.Height"), 5, 100, g => g.Box?.HeightFraction, (b, v) => b.HeightFraction = v));
+        TypographyRows.Children.Add(Caption(TextLabel("Pro.Box.Hint")));
     }
 
     /// <summary>Cambia la tipografía; si queda como la de la fuente, el estilo vuelve a no llevarla.</summary>
@@ -260,7 +241,7 @@ internal sealed partial class TextPanel
     private Grid BoxRow(string label, double min, double max, Func<ClipGenerator, double?> get, Action<TextFrame, double?> set)
     {
         var on = new CheckBox { MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(on, $"Usar {label.ToLower(CultureInfo.CurrentCulture)}");
+        AutomationProperties.SetName(on, _text.Format("Inspector.Text.Pro.Box.Use", label.ToLowerInvariant()));
         var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = 1, IsThumbToolTipEnabled = false, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(slider, label);
         var value = new TextBlock { Width = NumberWidth, Style = Resource<Style>("LabelTextStyle"), VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right };
@@ -281,7 +262,7 @@ internal sealed partial class TextPanel
 
         on.Click += (_, _) => Commit(on.IsChecked == true ? slider.Value / 100 : null);
         slider.AddHandler(PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Commit(slider.Value / 100)), true);
-        slider.ValueChanged += (_, e) => value.Text = string.Create(SpanishNumbers.Format, $"{e.NewValue:0} %");
+        slider.ValueChanged += (_, e) => value.Text = string.Create(_text.NumberFormat, $"{e.NewValue:0} %");
         var body = new Grid { ColumnSpacing = 4 };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -295,7 +276,7 @@ internal sealed partial class TextPanel
             on.IsChecked = fraction is not null;
             slider.IsEnabled = fraction is not null;
             slider.Value = Math.Clamp((fraction ?? (max / 100)) * 100, min, max);
-            value.Text = fraction is null ? "—" : string.Create(SpanishNumbers.Format, $"{fraction * 100:0} %");
+            value.Text = fraction is null ? "—" : string.Create(_text.NumberFormat, $"{fraction * 100:0} %");
         });
         return row;
     }
@@ -304,19 +285,19 @@ internal sealed partial class TextPanel
 
     private void BuildFillRows()
     {
-        FillRows.Children.Add(Toggle("Relleno con degradado", "gradient-on", s => s.Fill.Gradient is not null,
+        FillRows.Children.Add(Toggle(TextLabel("Pro.Gradient.Enable"), "gradient-on", s => s.Fill.Gradient is not null,
             (s, on) => s.Fill.Gradient = on
                 ? new StyleGradient { Kind = GradientKind.Linear, Angle = 90, Stops = [new ColorStop(0, s.Fill.Color), new ColorStop(1, "#FF6A00")] }
                 : null));
-        FillRows.Children.Add(ChoiceRow("Tipo", "gradient-kind", ["Lineal", "Radial"], s => (int)(s.Fill.Gradient?.Kind ?? GradientKind.Linear),
+        FillRows.Children.Add(ChoiceRow(TextLabel("Pro.Type"), "gradient-kind", [TextLabel("Pro.Gradient.Linear"), TextLabel("Pro.Gradient.Radial")], s => (int)(s.Fill.Gradient?.Kind ?? GradientKind.Linear),
             (s, i) => { if (s.Fill.Gradient is { } g) { g.Kind = (GradientKind)i; } }));
-        FillRows.Children.Add(SliderRow("Ángulo", 0, 360, 1, "gradient-angle", s => s.Fill.Gradient?.Angle,
+        FillRows.Children.Add(SliderRow(TextLabel("Pro.Angle"), 0, 360, 1, "gradient-angle", s => s.Fill.Gradient?.Angle,
             (s, v) => { if (s.Fill.Gradient is { } g) { g.Angle = v; } }));
-        FillRows.Children.Add(ColorRow("Desde", "gradient-from", s => s.Fill.Gradient?.Stops.FirstOrDefault()?.Color,
+        FillRows.Children.Add(ColorRow(TextLabel("Pro.From"), "gradient-from", s => s.Fill.Gradient?.Stops.FirstOrDefault()?.Color,
             (s, c) => { if (s.Fill.Gradient is { Stops.Count: > 0 } g) { g.Stops[0] = g.Stops[0] with { Color = c }; } }));
-        FillRows.Children.Add(ColorRow("Hasta", "gradient-to", s => s.Fill.Gradient?.Stops.LastOrDefault()?.Color,
+        FillRows.Children.Add(ColorRow(TextLabel("Pro.To"), "gradient-to", s => s.Fill.Gradient?.Stops.LastOrDefault()?.Color,
             (s, c) => { if (s.Fill.Gradient is { Stops.Count: > 0 } g) { g.Stops[^1] = g.Stops[^1] with { Color = c }; } }));
-        FillRows.Children.Add(Caption("Cubre el bloque entero: 90° va de arriba abajo. Un color propio en una palabra manda sobre el degradado."));
+        FillRows.Children.Add(Caption(TextLabel("Pro.Gradient.Hint")));
     }
 
     // ---- Bordes y sombras adicionales ----
@@ -326,7 +307,7 @@ internal sealed partial class TextPanel
     /// si cambia la cantidad, para no quitarle el foco a un número a medio escribir.
     /// </summary>
     private StackPanel LayerList(string title, string add, string field, int max, Func<TextStyle, int> count, Action<TextStyle> create,
-        Action<TextStyle, int> remove, (string Name, double Min, double Max, Func<TextStyle, int, double> Get, Action<TextStyle, int, double> Set)[] numbers,
+        Action<TextStyle, int> remove, (string Key, string Label, double Min, double Max, Func<TextStyle, int, double> Get, Action<TextStyle, int, double> Set)[] numbers,
         Func<TextStyle, int, string> getColor, Action<TextStyle, int, string> setColor)
     {
         var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
@@ -364,7 +345,7 @@ internal sealed partial class TextPanel
     }
 
     private Grid LayerRow(int index, string field, Action<TextStyle, int> remove,
-        (string Name, double Min, double Max, Func<TextStyle, int, double> Get, Action<TextStyle, int, double> Set)[] numbers,
+        (string Key, string Label, double Min, double Max, Func<TextStyle, int, double> Get, Action<TextStyle, int, double> Set)[] numbers,
         Func<TextStyle, int, string> getColor, Action<TextStyle, int, string> setColor, List<Action<TextStyle>> updates)
     {
         var row = new Grid { Padding = new Thickness(12, 2, 6, 2), ColumnSpacing = 4 };
@@ -373,7 +354,7 @@ internal sealed partial class TextPanel
         var flyout = new Flyout { Content = picker };
         var swatch = new Border { Width = 18, Height = 18, CornerRadius = ThemeResources.Corner("ControlCornerRadius"), BorderThickness = new Thickness(1), BorderBrush = Resource<Brush>("ControlBorderBrush") };
         var color = new Button { Content = swatch, Width = 28, Height = 28, MinHeight = 28, Padding = new Thickness(0), Flyout = flyout };
-        AutomationProperties.SetName(color, "Color");
+        AutomationProperties.SetName(color, TextLabel("Color"));
         bool fromCode = false;
         picker.ColorChanged += (_, e) =>
         {
@@ -386,7 +367,7 @@ internal sealed partial class TextPanel
         flyout.Closed += (_, _) => _editor?.EndChange();
         row.Children.Add(color);
         int column = 1;
-        foreach ((string name, double min, double max, Func<TextStyle, int, double> get, Action<TextStyle, int, double> set) in numbers)
+        foreach ((string key, string name, double min, double max, Func<TextStyle, int, double> get, Action<TextStyle, int, double> set) in numbers)
         {
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var number = new NumberBox
@@ -409,7 +390,7 @@ internal sealed partial class TextPanel
                 if (!_updating && double.IsFinite(e.NewValue))
                 {
                     double v = Math.Clamp(e.NewValue, min, max);
-                    _editor?.CommitStyle(field + "-" + name, s => set(s, index, v));
+                    _editor?.CommitStyle(field + "-" + key, s => set(s, index, v));
                 }
             };
             Grid.SetColumn(number, column++);
@@ -438,8 +419,8 @@ internal sealed partial class TextPanel
             MinHeight = 28,
             Padding = new Thickness(0),
         };
-        ToolTipService.SetToolTip(delete, "Quitar");
-        AutomationProperties.SetName(delete, "Quitar");
+        ToolTipService.SetToolTip(delete, TextLabel("Pro.Remove"));
+        AutomationProperties.SetName(delete, TextLabel("Pro.Remove"));
         // Quitar rehace la lista de capas (y esta fila con su botón): después del clic (tarea 91).
         delete.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => _editor?.CommitStyle(field + "-remove", s => remove(s, index)));
         Grid.SetColumn(delete, column);
@@ -482,7 +463,7 @@ internal sealed partial class TextPanel
             }
         }
 
-        AnimationRows.Children.Add(new TextBlock { Text = entry ? "Entrada" : "Salida", Style = Resource<Style>("LabelTextStyle"), Margin = new Thickness(12, 4, 6, 0) });
+        AnimationRows.Children.Add(new TextBlock { Text = entry ? TextLabel("Pro.Entry") : TextLabel("Pro.Exit"), Style = Resource<Style>("LabelTextStyle"), Margin = new Thickness(12, 4, 6, 0) });
         var gallery = new GridView
         {
             SelectionMode = ListViewSelectionMode.Single,
@@ -490,7 +471,7 @@ internal sealed partial class TextPanel
             Padding = new Thickness(8, 0, 4, 0),
             MaxHeight = 220,
         };
-        AutomationProperties.SetName(gallery, entry ? "Animaciones de entrada" : "Animaciones de salida");
+        AutomationProperties.SetName(gallery, entry ? TextLabel("Pro.Entry.Gallery") : TextLabel("Pro.Exit.Gallery"));
         var tiles = new List<(TextAnimationPreset? Preset, FrameworkElement Tile, TextAnimationThumb Thumb)>();
         foreach (TextAnimationPreset? preset in new TextAnimationPreset?[] { null }.Concat(TextAnimationPresets.All))
         {
@@ -500,12 +481,14 @@ internal sealed partial class TextPanel
             tile.Children.Add(thumb);
             tile.Children.Add(new TextBlock
             {
-                Text = preset?.Name ?? "Ninguna",
+                Text = preset is null ? TextLabel("Pro.Animation.None") : TitleGalleryText.Preset(_text, preset),
                 Style = Resource<Style>("CaptionTextStyle"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
-            ToolTipService.SetToolTip(tile, preset?.Description ?? (entry ? "Aparece de golpe" : "Se va de golpe"));
+            ToolTipService.SetToolTip(tile, preset is null
+                ? TextLabel(entry ? "Pro.Entry.Instant" : "Pro.Exit.Instant")
+                : TitleGalleryText.Preset(_text, preset, help: true));
             gallery.Items.Add(tile);
             tiles.Add((preset, tile, thumb));
         }
@@ -527,13 +510,13 @@ internal sealed partial class TextPanel
             }, entry, animated: preset is not null);
         };
         AnimationRows.Children.Add(gallery);
-        AnimationRows.Children.Add(ChoiceRow("Por", field + "-unit", ["Bloque", "Línea", "Palabra", "Letra"], s => (int)(get(s)?.Unit ?? TextUnit.Block),
+        AnimationRows.Children.Add(ChoiceRow(TextLabel("Pro.Unit"), field + "-unit", [TextLabel("Pro.Unit.Block"), TextLabel("Pro.Unit.Line"), TextLabel("Pro.Unit.Word"), TextLabel("Pro.Unit.Letter")], s => (int)(get(s)?.Unit ?? TextUnit.Block),
             (s, i) => { if (get(s) is { } a) { a.Unit = (TextUnit)i; } }));
-        AnimationRows.Children.Add(SliderRow("Desfase %", 0, 100, 1, field + "-stagger", s => get(s) is { } a ? a.Stagger * 100 : null,
+        AnimationRows.Children.Add(SliderRow(TextLabel("Pro.Stagger"), 0, 100, 1, field + "-stagger", s => get(s) is { } a ? a.Stagger * 100 : null,
             (s, v) => { if (get(s) is { } a) { a.Stagger = v / 100; } }));
-        AnimationRows.Children.Add(ChoiceRow("Orden", field + "-order", ["De la primera a la última", "De la última a la primera", "Desde el centro", "Desde los extremos", "Mezclado"],
+        AnimationRows.Children.Add(ChoiceRow(TextLabel("Pro.Order"), field + "-order", [TextLabel("Pro.Order.Forward"), TextLabel("Pro.Order.Backward"), TextLabel("Pro.Order.Center"), TextLabel("Pro.Order.Edges"), TextLabel("Pro.Order.Shuffle")],
             s => (int)(get(s)?.Order ?? UnitOrder.Forward), (s, i) => { if (get(s) is { } a) { a.Order = (UnitOrder)i; } }));
-        AnimationRows.Children.Add(SliderRow("Duración s", 0.1, 5, 0.05, field + "-duration", s => get(s)?.DurationSeconds,
+        AnimationRows.Children.Add(SliderRow(TextLabel("Pro.Duration"), 0.1, 5, 0.05, field + "-duration", s => get(s)?.DurationSeconds,
             (s, v) => { if (get(s) is { } a) { Retime(a, v); } }));
         _refreshers.Add(style =>
         {
@@ -568,12 +551,12 @@ internal sealed partial class TextPanel
     {
         string text = _editor?.Target()?.Generator?.Text ?? "";
         string first = text.Split((char[])[' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-        return first.Length is >= 2 and <= 7 ? first : "Título";
+        return first.Length is >= 2 and <= 7 ? first : TextLabel("Pro.Sample");
     }
 
     private void BuildKaraokeRow()
     {
-        HighlightRows.Children.Add(ChoiceRow("Modo", "highlight-mode", ["Solo la palabra que suena", "Barrido de color"],
+        HighlightRows.Children.Add(ChoiceRow(TextLabel("Pro.Mode"), "highlight-mode", [TextLabel("Pro.Highlight.Word"), TextLabel("Pro.Highlight.Sweep")],
             s => (int)(s.Highlight?.Mode ?? HighlightMode.Word), (s, i) => (s.Highlight ??= new StyleHighlight()).Mode = (HighlightMode)i));
     }
 
@@ -582,7 +565,7 @@ internal sealed partial class TextPanel
     private void BuildStyleGallery()
     {
         _styleGallery = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, Padding = new Thickness(8, 0, 4, 4), MaxHeight = 240 };
-        AutomationProperties.SetName(_styleGallery, "Galería de estilos");
+        AutomationProperties.SetName(_styleGallery, TextLabel("Pro.Style.Gallery"));
         _styleGallery.ItemClick += (_, e) =>
         {
             if (e.ClickedItem is FrameworkElement { Tag: TextStyle style } && _editor is { } editor)
@@ -647,18 +630,19 @@ internal sealed partial class TextPanel
         foreach ((TextStyle style, LibraryElement element) in loaded)
         {
             var thumb = new TextAnimationThumb(ThumbWidth, ThumbHeight);
-            thumb.Show(style.Name is { Length: > 0 and <= 7 } name ? name : "Título", style, style.In);
+            thumb.Show(style.Name is { Length: > 0 and <= 7 } name ? name : TextLabel("Pro.Sample"), style, style.In);
             _thumbs.Add(thumb);
+            string displayName = TitleGalleryText.Style(_text, element.IsBuiltIn, element.Reference, element.Name);
             var tile = new StackPanel { Width = ThumbWidth, Spacing = 2, Tag = style };
             tile.Children.Add(thumb);
             tile.Children.Add(new TextBlock
             {
-                Text = element.Name,
+                Text = displayName,
                 Style = Resource<Style>("CaptionTextStyle"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
-            ToolTipService.SetToolTip(tile, element.IsBuiltIn ? element.Name : $"{element.Name} · {element.Source}");
+            ToolTipService.SetToolTip(tile, element.IsBuiltIn ? displayName : $"{displayName} · {element.Source}");
             _styleGallery.Items.Add(tile);
         }
     }

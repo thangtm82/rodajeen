@@ -370,7 +370,7 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         if (!ReferenceEquals(scan, _stylesScan) && !_styleBox.IsDropDownOpen)
         {
             _stylesScan = scan;
-            styles = TextStyleChoices.Build(scan);
+            styles = TextStyleChoices.Build(scan, element => TitleGalleryText.Style(_text, element.IsBuiltIn, element.Reference, element.Name));
         }
 
         _styles = ComboBoxChoices.Show(_styleBox, _styles, styles, TextStyleChoices.IndexOf(styles, style), retry: _stylesRetry);
