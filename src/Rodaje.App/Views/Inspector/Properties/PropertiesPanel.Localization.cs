@@ -56,6 +56,31 @@ internal sealed partial class PropertiesPanel
         Tip(GraphSpeedButton, "Graph.Speed.Tip");
     }
 
+    private string AudioText(string key) => _text.Get("Inspector.Audio." + key);
+
+    private void ApplyAudioText()
+    {
+        AudioSection.Title = AudioText("Title");
+        AudioNameAndTip(AudioReset, "Reset", "Reset.Tip");
+        LoudnessLabel.Text = AudioText("Loudness");
+        ToolTipService.SetToolTip(LoudnessLabel, AudioText("Loudness.Tip"));
+        NormalizeButton.Content = AudioText("Normalize");
+        AudioNameAndTip(NormalizeButton, "Normalize.Name", "Normalize.Tip");
+        PresetLabel.Text = AudioText("Preset");
+        ToolTipService.SetToolTip(PresetLabel, AudioText("Preset.LabelTip"));
+        AudioNameAndTip(PresetBox, "Preset.Name", "Preset.Tip");
+        FadesLabel.Text = AudioText("Fades");
+        FadeShapeLabel.Text = AudioText("Curve");
+        ToolTipService.SetToolTip(FadeShapeLabel, AudioText("Curve.LabelTip"));
+        AudioNameAndTip(FadeShapeBox, "Curve.Name", "Curve.Tip");
+    }
+
+    private void AudioNameAndTip(FrameworkElement element, string name, string tip)
+    {
+        AutomationProperties.SetName(element, AudioText(name));
+        ToolTipService.SetToolTip(element, AudioText(tip));
+    }
+
     private void Tip(FrameworkElement element, string key) => ToolTipService.SetToolTip(element, TransformText(key));
 
     private void NameAndTip(FrameworkElement element, string key, string? tip = null)
