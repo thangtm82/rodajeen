@@ -1,5 +1,4 @@
 using Rodaje.App.Services.Audio;
-using Rodaje.App.Services.Effects;
 using Rodaje.App.Services.Packages;
 using Rodaje.App.Services.Titles;
 using Rodaje.App.Services.Tracking;
@@ -141,40 +140,6 @@ public static class TransitionChoices
         }
 
         return (types, index);
-    }
-}
-
-/// <summary>El desplegable de LUT de la pestaña «Filtros» (corrección de color).</summary>
-public static class LutChoices
-{
-    /// <summary>El último elemento: abre el diálogo para elegir un archivo (su valor es nulo).</summary>
-    public const string LoadCubeLabel = "Cargar .cube…";
-
-    /// <summary>
-    /// «Sin LUT» (vacío), las LUT de los paquetes instalados, la actual si no es de ellas (un archivo o un paquete que
-    /// falta) y «Cargar .cube…» (nulo); se elige la actual.
-    /// </summary>
-    public static (ChoiceList<string?> List, int Selected) Build(PackageScan installed, string current)
-    {
-        ArgumentNullException.ThrowIfNull(installed);
-        ArgumentNullException.ThrowIfNull(current);
-        // Una LUT propia guardada con su id de la v1.0.0 se elige por el actual.
-        current = installed.Canonical(current, ItemKind.Lut);
-        var luts = new ChoiceList<string?>();
-        luts.Add("Sin LUT", "");
-        foreach (PackageItemEntry entry in installed.Items(ItemKind.Lut))
-        {
-            luts.Add($"{entry.Item.Name} · {entry.Package.Manifest.Name}", entry.Reference.ToString());
-        }
-
-        if (current.Length > 0 && !luts.Contains(current))
-        {
-            string name = LutReference.DisplayName(current, installed);
-            luts.Add(LutReference.IsFile(current) ? name + " (archivo)" : name + " (falta el paquete)", current);
-        }
-
-        luts.Add(LoadCubeLabel, null);
-        return (luts, luts.IndexOf(current));
     }
 }
 

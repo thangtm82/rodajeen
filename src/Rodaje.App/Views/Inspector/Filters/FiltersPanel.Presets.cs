@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Rodaje.App.Localization;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Rodaje.App.Services;
@@ -32,7 +34,7 @@ internal sealed partial class PresetTile(string name, string source, string refe
 
     public FilterPreset Preset { get; } = preset;
 
-    public string Tip => $"{Name} · {Source}. Clic: aplicar al clip (reemplaza el mismo preset si ya estaba).";
+    public string Tip => UiText.Current.Format("Inspector.Filters.Preset.TileHelp", Name, Source);
 
     public WriteableBitmap? Thumbnail
     {
@@ -111,17 +113,12 @@ internal sealed partial class FiltersPanel
         _presets.Clear();
         foreach ((PackageItemEntry entry, FilterPreset preset) in found)
         {
-            string source = entry.Package.Origin == PackageOrigin.Own ? "Mío" : entry.Package.Manifest.Name;
+            string source = FilterPresetText.Source(UiText.Current, entry.Package.Origin == PackageOrigin.Own, entry.Package.Manifest.Name);
             _presets.Add(new PresetTile(entry.Item.Name, source, entry.Reference.ToString(), preset));
         }
 
         NoPresetsText.Visibility = _presets.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PresetsSection.Summary = _presets.Count switch
-        {
-            0 => "ninguno",
-            1 => "1 preset",
-            int n => $"{n} presets",
-        };
+        PresetsSection.Summary = FilterPresetText.Summary(UiText.Current, _presets.Count);
         await RenderThumbnailsAsync(services.Player, version);
     }
 
@@ -245,29 +242,36 @@ internal sealed partial class FiltersPanel
             return;
         }
 
+        UiText text = UiText.Current;
+        string title = text.Get("Inspector.Filters.Save");
         if (!clip.Effects.Exists(FilterPresetFile.Belongs))
         {
-            services.Session.Notify(NotificationSeverity.Informational, "Guardar como preset",
-                "El clip no tiene filtros de imagen activos (color, curvas, desenfoque, grano…).");
+            services.Session.Notify(NotificationSeverity.Informational, title, text.Get("Inspector.Filters.Preset.NoImageFilters"));
             return;
         }
 
-        const string DefaultName = "Mi preset";
-        var nameBox = new TextBox { Text = DefaultName, SelectionStart = 0, SelectionLength = DefaultName.Length };
+        var nameBox = new TextBox
+        {
+            Text = FilterPresetText.DefaultName,
+            SelectionStart = 0,
+            SelectionLength = FilterPresetText.DefaultName.Length,
+            PlaceholderText = text.Get("Inspector.Filters.Preset.Name"),
+        };
+        AutomationProperties.SetName(nameBox, nameBox.PlaceholderText);
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock
         {
-            Text = "Los filtros de imagen del clip, con sus valores en el cursor, quedarán en «Mis filtros»: listos para otros clips o para publicarlos en un paquete.",
+            Text = text.Get("Inspector.Filters.Preset.SaveHelp"),
             TextWrapping = TextWrapping.Wrap,
         });
         content.Children.Add(nameBox);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Guardar como preset",
+            Title = title,
             Content = content,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Inspector.Filters.Preset.Save"),
+            CloseButtonText = text.Get("Viewer.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary || CurrentClip() is not { } current)
@@ -275,17 +279,18 @@ internal sealed partial class FiltersPanel
             return;
         }
 
-        string name = string.IsNullOrWhiteSpace(nameBox.Text) ? DefaultName : nameBox.Text.Trim();
+        string name = FilterPresetText.SavedName(nameBox.Text);
         try
         {
             Directory.CreateDirectory(AnimationPreset.UserFolder);
             Time at = current.ToEffectTime(services.Session.Position);
             string path = FilterPresetFile.Save(AnimationPreset.UserFolder, name, current.Effects, at);
-            services.Session.Notify(NotificationSeverity.Success, "Preset guardado", $"«{name}» quedó en tus complementos propios: {path}");
+            services.Session.Notify(NotificationSeverity.Success, text.Get("Inspector.Filters.Preset.Saved"),
+                text.Format("Inspector.Filters.Preset.SavedDetail", name, path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            services.Session.Notify(NotificationSeverity.Error, "No se pudo guardar el preset", ex.Message);
+            services.Session.Notify(NotificationSeverity.Error, text.Get("Inspector.Filters.Preset.SaveFailed"), ex.Message);
         }
     }
 }

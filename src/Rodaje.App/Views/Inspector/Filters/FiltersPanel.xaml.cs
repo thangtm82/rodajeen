@@ -686,13 +686,15 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
 
     private string? PickCube()
     {
+        UiText text = UiText.Current;
         nint owner = XamlRoot?.ContentIslandEnvironment is { } environment ? Win32Interop.GetWindowFromWindowId(environment.AppWindowId) : 0;
         string? folder = _services is { } services
             ? FileDialogFolderPolicy.OpenFolder(services.Settings.Current)
             : Services.AppDataPaths.UserFolder(Environment.SpecialFolder.MyDocuments);
         try
         {
-            IReadOnlyList<string> picked = FileDialogs.Open(owner, "Cargar LUT", multiple: false, folder, ("Tablas de color", "*.cube"), FileDialogs.AllFilter);
+            IReadOnlyList<string> picked = FileDialogs.Open(owner, text.Get("Inspector.Filters.Lut.PickerTitle"), multiple: false,
+                folder, (text.Get("Inspector.Filters.Lut.Filter"), "*.cube"), FileDialogs.AllFilter);
             if (_services is { } current && picked.Count > 0)
             {
                 FileDialogFolderPolicy.RememberOpen(current.Settings.Current, picked[0]);
@@ -701,7 +703,7 @@ internal sealed partial class FiltersPanel : UserControl, IEditorView
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            _services?.Session.Notify(NotificationSeverity.Error, "No se pudo abrir el selector de archivos", ex.Message);
+            _services?.Session.Notify(NotificationSeverity.Error, text.Get("Inspector.Filters.Lut.PickerFailed"), ex.Message);
             return null;
         }
     }
