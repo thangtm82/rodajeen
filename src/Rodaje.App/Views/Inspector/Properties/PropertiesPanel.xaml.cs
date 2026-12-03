@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Theme;
@@ -30,7 +31,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
     private string? _audioClipId;
     private IReadOnlyList<string> _videoClipIds = [];
     private IReadOnlyList<string> _audioClipIds = [];
-    private string? _emptyText;
+    private readonly UiText _text = UiText.Current;
     private (int Width, int Height) _transformRange;
     private double _audioRange = -1;
     private Time _shownPosition;
@@ -48,6 +49,9 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
     public PropertiesPanel()
     {
         InitializeComponent();
+        SequenceHint.Text = EmptyText.Text = _text.Get("Inspector.Sequence.SelectClip");
+        SequenceFormatButton.Content = _text.Get("Shell.Menu.Action.project.format");
+        ToolTipService.SetToolTip(SequenceFormatButton, _text.Get("Inspector.Sequence.FormatTip"));
         GraphParameterBox.RetryWhenClosed(_graphRetry, Refresh);
         _videoRows = [XRow, YRow, ScaleRow, ScaleXRow, ScaleYRow, RotationRow, OpacityRow, AnchorXRow, AnchorYRow, SkewXRow, SkewYRow, ShutterRow, PhaseRow,
             SamplesRow, HdrRow];
@@ -256,8 +260,8 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
 
     private void ShowSequence(Sequence sequence)
     {
-        SequenceTitle.Text = $"Secuencia «{sequence.Name}»";
-        IReadOnlyList<(string Label, string Value)> rows = SequenceSummary.Describe(sequence);
+        SequenceTitle.Text = _text.Format("Inspector.Sequence.Title", sequence.Name);
+        IReadOnlyList<(string Label, string Value)> rows = SequenceSummary.Describe(sequence, _text);
         if (SequenceRows.Children.Count != rows.Count * 2)
         {
             SequenceRows.Children.Clear();
@@ -314,8 +318,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
         _shownPosition = session.Position;
         int selected = editor.SelectedCount();
         bool any = video is not null || audio is not null;
-        _emptyText ??= EmptyText.Text;
-        EmptyText.Text = !any && selected > 1 ? "Los clips seleccionados no tienen propiedades en común." : _emptyText;
+        EmptyText.Text = _text.Get(!any && selected > 1 ? "Inspector.Sequence.NoCommonProperties" : "Inspector.Sequence.SelectClip");
         EmptyText.Visibility = any || selected == 0 ? Visibility.Collapsed : Visibility.Visible;
         SequenceInfo.Visibility = !any && selected == 0 ? Visibility.Visible : Visibility.Collapsed;
         Body.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
@@ -331,7 +334,7 @@ internal sealed partial class PropertiesPanel : UserControl, IEditorView
 
         Clip titled = (video ?? audio)!;
         ClipTitle.Text = selected > 1
-            ? selected.ToString(CultureInfo.InvariantCulture) + " clips seleccionados"
+            ? _text.Format("Inspector.Sequence.SelectedClips", selected)
             : ClipLabels.Name(session.Project, titled);
         ToolTipService.SetToolTip(ClipTitle, ClipTitle.Text);
         Visibility videoVisible = video is null ? Visibility.Collapsed : Visibility.Visible;
