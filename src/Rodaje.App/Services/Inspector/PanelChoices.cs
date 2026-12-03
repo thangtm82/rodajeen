@@ -3,6 +3,7 @@ using Rodaje.App.Services.Packages;
 using Rodaje.App.Services.Titles;
 using Rodaje.App.Services.Tracking;
 using Rodaje.Core.Editing;
+using Rodaje.Core.Effects;
 using Rodaje.Core.Model;
 using Rodaje.Packages;
 using MaskOptions = Rodaje.Core.Model.BuiltInEffects.MaskOptions;
