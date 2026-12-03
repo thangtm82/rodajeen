@@ -21,7 +21,7 @@ public sealed class TransformLocalizationTests
             Assert.Equal(_english.Raw($"Inspector.Parameter.{spec.EffectType}.{spec.Name}"), InspectorParameterText.Label(_english, spec));
         }
 
-        ParameterSpec rotation = Assert.Single(specs.Where(spec => spec.Name == BuiltInEffects.TransformParameters.Rotation));
+        ParameterSpec rotation = Assert.Single(specs, spec => spec.Name == BuiltInEffects.TransformParameters.Rotation);
         Assert.Equal("Rotation", InspectorParameterText.Label(_english, rotation));
         Assert.Equal("Rotación", InspectorParameterText.Label(_spanish, rotation));
         Assert.Equal("−0.5", InspectorParameterText.Number(_english, -0.5));
