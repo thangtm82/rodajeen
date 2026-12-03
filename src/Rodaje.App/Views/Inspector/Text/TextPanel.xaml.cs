@@ -1,9 +1,10 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Effects;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Packages;
 using Rodaje.App.Services.Titles;
@@ -20,6 +21,7 @@ namespace Rodaje.App.Views.Inspector.Text;
 /// </summary>
 internal sealed partial class TextPanel : UserControl, IEditorView
 {
+    private readonly UiText _text = UiText.Current;
     private readonly List<Action<TextStyle>> _refreshers = [];
     /// <summary>Lo que muestra ahora el desplegable de estilos (ver <see cref="ComboBoxChoices"/>).</summary>
     private ChoiceList<LibraryElement> _styles = new();
@@ -43,6 +45,34 @@ internal sealed partial class TextPanel : UserControl, IEditorView
     {
         InitializeComponent();
         ContentBox.MaxLength = ModelValidator.MaxTextLength;
+        ApplyLabels();
+    }
+
+    private string TextLabel(string key) => _text.Get("Inspector.Text." + key);
+
+    private void ApplyLabels()
+    {
+        EmptyText.Text = TextLabel("Empty");
+        ContentSection.Title = TextLabel("Content");
+        AutomationProperties.SetName(ContentBox, TextLabel("Content.Name"));
+        ContentBox.PlaceholderText = TextLabel("Content.Placeholder");
+        FormatHint.Text = TextLabel("Content.FormatHint");
+        WordsSection.Title = TextLabel("Words");
+        JoinButton.Content = TextLabel("Words.Join");
+        ToolTipService.SetToolTip(JoinButton, TextLabel("Words.JoinTip"));
+        WordsHint.Text = TextLabel("Words.Hint");
+        StyleSection.Title = TextLabel("Style");
+        TypographySection.Title = TextLabel("Typography");
+        FillSection.Title = TextLabel("Gradient");
+        StrokeSection.Title = TextLabel("Stroke");
+        ShadowSection.Title = TextLabel("Shadow");
+        BackgroundSection.Title = TextLabel("Background");
+        PathSection.Title = TextLabel("Arc");
+        AnimationSection.Title = TextLabel("Animation");
+        InBox.Content = TextLabel("AnimateIn");
+        OutBox.Content = TextLabel("AnimateOut");
+        ConvertButton.Content = TextLabel("Convert");
+        ToolTipService.SetToolTip(ConvertButton, TextLabel("Convert.Tip"));
     }
 
     public void Attach(EditorServices services)
@@ -97,7 +127,7 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         _updating = true;
         try
         {
-            ClipTitle.Text = multi ? $"{targets.Count} clips seleccionados" : ClipLabels.TitleName(generator);
+            ClipTitle.Text = multi ? _text.Format("Inspector.Text.Selected", targets.Count) : ClipLabels.TitleName(generator);
             ToolTipService.SetToolTip(ClipTitle, ClipTitle.Text);
 
             // Mientras se escribe no se pisa lo que hay en el campo (el cursor saltaría al principio).
@@ -125,10 +155,10 @@ internal sealed partial class TextPanel : UserControl, IEditorView
             ShowLegibility(clip.Id, style);
             ShowAnimation(generator, style);
             ShowWords(clip, generator);
-            StyleSection.Summary = string.Create(SpanishNumbers.Format, $"{style.Font.Family} · {style.Size:0}");
-            StrokeSection.Summary = style.Stroke is null ? "Sin borde" : style.Stroke.Color;
-            ShadowSection.Summary = style.Shadow is null ? "Sin sombra" : style.Shadow.Color;
-            BackgroundSection.Summary = style.Background is null ? "Sin fondo" : style.Background.Color;
+            StyleSection.Summary = string.Create(_text.NumberFormat, $"{style.Font.Family} · {style.Size:0}");
+            StrokeSection.Summary = style.Stroke is null ? TextLabel("NoOutline") : style.Stroke.Color;
+            ShadowSection.Summary = style.Shadow is null ? TextLabel("NoShadow") : style.Shadow.Color;
+            BackgroundSection.Summary = style.Background is null ? TextLabel("NoBackground") : style.Background.Color;
             RefreshPro(generator, style);
 
             if (multi)
@@ -207,14 +237,14 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         OutBox.IsEnabled = style.Out is not null;
         InBox.IsChecked = style.In is not null && generator.Edges.In;
         OutBox.IsChecked = style.Out is not null && generator.Edges.Out;
-        InText.Text = TitleEditor.DescribeAnimation(style.In, entry: true) ?? "Este estilo no trae animación de entrada.";
-        OutText.Text = TitleEditor.DescribeAnimation(style.Out, entry: false) ?? "Este estilo no trae animación de salida.";
+        InText.Text = TitleInspectorText.Animation(_text, style.In, entry: true);
+        OutText.Text = TitleInspectorText.Animation(_text, style.Out, entry: false);
         bool any = (style.In is not null && generator.Edges.In) || (style.Out is not null && generator.Edges.Out);
         ConvertButton.IsEnabled = any;
         AnimationHint.Text = any
-            ? "Siguen a los bordes del clip: recortar o alargar el título las conserva."
-            : "Elige un estilo con animación para que el título entre o salga solo.";
-        AnimationSection.Summary = any ? "Animado" : "Sin animación";
+            ? TextLabel("FollowsEdges")
+            : TextLabel("ChooseAnimatedStyle");
+        AnimationSection.Summary = any ? TextLabel("Animated") : TextLabel("NotAnimated");
     }
 
     /// <summary>
@@ -227,12 +257,12 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         if (style.Font.Source is { } source && PackageReference.TryParse(source, out PackageReference? reference)
             && _services?.Packages.Installed.Find(reference.PackageId) is null)
         {
-            string fallback = style.Font.Fallback.Count > 0 ? style.Font.Fallback[0] : "la fuente del sistema";
-            warning = $"La fuente «{style.Font.Family}» viene del paquete «{reference.PackageId}», que no está instalado: se verá con «{fallback}».";
+            string? fallback = style.Font.Fallback.Count > 0 ? style.Font.Fallback[0] : null;
+            warning = TitleInspectorText.FontFallback(_text, style.Font.Family, reference.PackageId, fallback);
         }
         else if (_services?.Player.MissingFonts.FirstOrDefault(m => m.ClipId == clipId && m.Family == style.Font.Family) is { } missing)
         {
-            warning = $"La fuente «{missing.Family}» no está en este equipo: se ve con «{missing.UsedFamily}» y al exportar se pedirá confirmación.";
+            warning = _text.Format("Inspector.Text.Font.MissingSystem", missing.Family, missing.UsedFamily);
         }
 
         FontWarning.Text = warning ?? "";
@@ -262,11 +292,11 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         string suggested = style.Name is { Length: > 0 } name ? name : "Mi estilo";
         var nameBox = new TextBox { Text = suggested, SelectionStart = 0, SelectionLength = suggested.Length };
         bool animated = style.In is not null || style.Out is not null;
-        var withAnimation = new CheckBox { Content = "Con su animación de entrada y salida", IsChecked = animated, IsEnabled = animated };
+        var withAnimation = new CheckBox { Content = TextLabel("Save.IncludeAnimation"), IsChecked = animated, IsEnabled = animated };
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock
         {
-            Text = "El estilo quedará en tus complementos propios, en la biblioteca de Texto, listo para otros títulos o para publicarlo como paquete.",
+            Text = TextLabel("Save.Explanation"),
             TextWrapping = TextWrapping.Wrap,
         });
         content.Children.Add(nameBox);
@@ -274,10 +304,10 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Guardar como estilo",
+            Title = TextLabel("Save.Title"),
             Content = content,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = TextLabel("Save.Action"),
+            CloseButtonText = TextLabel("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -291,12 +321,12 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         {
             if (editor.SaveStyle(AnimationPreset.UserFolder, chosen, withAnimation.IsChecked == true) is { } saved)
             {
-                services.Session.Notify(NotificationSeverity.Success, "Estilo guardado", $"«{chosen}» quedó en tus complementos propios: {saved.Path}");
+                services.Session.Notify(NotificationSeverity.Success, TextLabel("Save.Done"), _text.Format("Inspector.Text.Save.Done.Detail", chosen, saved.Path));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            services.Session.Notify(NotificationSeverity.Error, "No se pudo guardar el estilo", ex.Message);
+            services.Session.Notify(NotificationSeverity.Error, TextLabel("Save.Failed"), ex.Message);
         }
     }
 
@@ -314,16 +344,16 @@ internal sealed partial class TextPanel : UserControl, IEditorView
             switch (result)
             {
                 case ReapplyResult.Missing:
-                    services.Session.Notify(NotificationSeverity.Warning, "No se pudo reaplicar el estilo", "El paquete del que salió ya no está instalado.");
+                    services.Session.Notify(NotificationSeverity.Warning, TextLabel("Style.ReapplyFailed"), TextLabel("Style.MissingPackage"));
                     break;
                 case ReapplyResult.Unchanged:
-                    services.Session.Notify(NotificationSeverity.Informational, "El estilo ya está al día", "El título tiene el estilo del paquete tal cual.");
+                    services.Session.Notify(NotificationSeverity.Informational, TextLabel("Style.UpToDate"), TextLabel("Style.UpToDate.Detail"));
                     break;
             }
         }
         catch (Exception ex) when (ex is PackageContentException or IOException or UnauthorizedAccessException)
         {
-            services.Session.Notify(NotificationSeverity.Warning, "No se pudo reaplicar el estilo", ex.Message);
+            services.Session.Notify(NotificationSeverity.Warning, TextLabel("Style.ReapplyFailed"), ex.Message);
         }
     }
 
@@ -344,12 +374,15 @@ internal sealed partial class TextPanel : UserControl, IEditorView
         }
 
         _styles = ComboBoxChoices.Show(_styleBox, _styles, styles, TextStyleChoices.IndexOf(styles, style), retry: _stylesRetry);
-        _styleBox.PlaceholderText = style.Name is { Length: > 0 } name ? $"{name} (cambiado)" : "Personalizado";
+        _styleBox.PlaceholderText = TitleInspectorText.StyleName(_text, style.Name);
         if (_sourceText is not null)
         {
-            bool fromPackage = style.Source is { } source && BuiltInStyles.Find(source) is null;
-            _sourceText.Text = fromPackage ? $"Copiado de {style.Source}: actualizar el paquete no lo cambia." : "";
-            _sourceText.Visibility = fromPackage ? Visibility.Visible : Visibility.Collapsed;
+            string? source = style.Source;
+            string? caption = source is not null && BuiltInStyles.Find(source) is null
+                ? _text.Format("Inspector.Text.Style.Source", source)
+                : null;
+            _sourceText.Text = caption ?? "";
+            _sourceText.Visibility = caption is not null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         if (_reapplyButton is not null)
