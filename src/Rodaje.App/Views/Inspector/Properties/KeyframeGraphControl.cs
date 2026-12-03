@@ -1,10 +1,10 @@
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Theme;
 using Rodaje.App.Services.Effects;
@@ -34,6 +34,7 @@ internal sealed partial class KeyframeGraphControl : Grid, IFocusedShortcutTarge
     private const double Pad = 10;
     private const double KeyRadius = 6;
 
+    private readonly UiText _text = UiText.Current;
     private readonly Canvas _canvas = new();
     private readonly Path _grid = new() { StrokeThickness = 1 };
     private readonly Polyline _curve = new() { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
@@ -107,7 +108,8 @@ internal sealed partial class KeyframeGraphControl : Grid, IFocusedShortcutTarge
         var menu = new MenuFlyout();
         foreach ((string label, Interpolation interpolation) in KeyframeEase.Options)
         {
-            var item = new MenuFlyoutItem { Text = label };
+            var item = new MenuFlyoutItem { Text = InspectorParameterText.EaseLabel(_text, interpolation, label) };
+            ToolTipService.SetToolTip(item, InspectorParameterText.EaseHelp(_text, interpolation));
             item.Click += (_, _) => SetInterpolation(interpolation);
             menu.Items.Add(item);
         }
@@ -120,8 +122,8 @@ internal sealed partial class KeyframeGraphControl : Grid, IFocusedShortcutTarge
             }
         };
         ContextFlyout = menu;
-        AutomationProperties.SetName(this, "Gráfica de keyframes");
-        ToolTipService.SetToolTip(this, "Arrastra un rombo para cambiar su valor (a los lados, su instante). Clic derecho elige la curva; en un tramo Bézier, sus manejadores le dan forma hasta el siguiente.");
+        AutomationProperties.SetName(this, _text.Get("Inspector.Graph.Canvas"));
+        ToolTipService.SetToolTip(this, _text.Get("Inspector.Graph.Canvas.Tip"));
     }
 
     /// <summary>Cambió algo con un arrastre de la gráfica (para refrescar el panel al soltar).</summary>
@@ -250,9 +252,7 @@ internal sealed partial class KeyframeGraphControl : Grid, IFocusedShortcutTarge
         _timeLabels.Clear();
         if (Parameter is not { } parameter || _spec is null || !IsDrawable(parameter))
         {
-            _empty.Text = _spec is null
-                ? "Elige un clip con parámetros animables."
-                : $"«{_spec.Label}» no tiene keyframes. Añádelos con el rombo del inspector.";
+            _empty.Text = MotionText.EmptyGraph(_text, _spec);
             _empty.Visibility = Visibility.Visible;
             _curve.Points = [];
             _keys.Data = null;
@@ -400,8 +400,7 @@ internal sealed partial class KeyframeGraphControl : Grid, IFocusedShortcutTarge
         return geometry;
     }
 
-    private static string Number(double value) =>
-        Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−');
+    private string Number(double value) => InspectorParameterText.Number(_text, value);
 
     private (double Low, double High) CurrentRange(Parameter parameter)
     {

@@ -162,11 +162,10 @@
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="PresetsSection" Key="animaciones" Title="Animaciones">
+                <inspector:InspectorSection x:Name="PresetsSection" Key="animaciones">
                     <StackPanel>
                         <Grid x:Name="PresetGrid" Margin="12,4,6,4" ColumnSpacing="4" RowSpacing="4" />
-                        <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="12,0,12,4" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="Un clic pone sus keyframes a lo largo del clip, desde la posición y el tamaño que tiene; después se editan como cualquiera." />
+                        <TextBlock x:Name="PresetHint" Style="{StaticResource CaptionTextStyle}" Margin="12,0,12,4" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
