@@ -19,6 +19,6 @@ internal static class DynamicsText
 
     internal static string Meter(UiText text, double held, bool reduction, double floor) =>
         reduction
-            ? string.Create(text.NumberFormat, $"{(held > 0.05 ? "−" : "")}{held:0.0}")
+            ? (held > 0.05 ? "−" : "") + held.ToString("0.0", text.NumberFormat)
             : held > floor ? held.ToString("0.0", text.NumberFormat).Replace('-', '−') : "−∞";
 }
