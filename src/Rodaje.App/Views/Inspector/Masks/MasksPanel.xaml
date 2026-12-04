@@ -114,7 +114,7 @@
                                         <TextBlock Text="{x:Bind Note}" Style="{StaticResource CaptionTextStyle}" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="3" Text="{x:Bind ModeLabel}" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"
-                                               ToolTipService.ToolTip="{x:Bind Tooltip}" />
+                                               ToolTipService.ToolTip="{x:Bind ModeHelp}" />
                                     <Button Grid.Column="4" Style="{StaticResource ToolButtonStyle}" Width="24" Height="24" Content="&#xE712;" FontSize="12"
                                             Tag="{x:Bind EffectId}" Click="OnItemMenuClick" ToolTipService.ToolTip="{x:Bind MenuTip}"
                                             AutomationProperties.Name="{x:Bind MenuName}" />
