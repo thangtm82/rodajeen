@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
 using Rodaje.Media.Proxies;
@@ -17,7 +18,10 @@ public static class ReverseProxyNotice
 
     /// <summary>El aviso para <paramref name="clip"/>, o <c>null</c> si no va en reversa o su video no necesita proxy.</summary>
     /// <param name="status">Estado del proxy del medio; <c>null</c> si la vista previa no usa proxies.</param>
-    public static ReverseNotice? For(Clip clip, MediaRef? media, ProxyStatus? status, ProxyPolicy policy)
+    public static ReverseNotice? For(Clip clip, MediaRef? media, ProxyStatus? status, ProxyPolicy policy) =>
+        For(SpeedText.Spanish, clip, media, status, policy);
+
+    internal static ReverseNotice? For(UiText text, Clip clip, MediaRef? media, ProxyStatus? status, ProxyPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(clip);
         ArgumentNullException.ThrowIfNull(policy);
@@ -26,16 +30,16 @@ public static class ReverseProxyNotice
             return null;
         }
 
-        const string Choppy = "Hasta que esté, la vista previa puede ir a saltos.";
+        string choppy = SpeedText.Get(text, "Proxy.Choppy");
         return status?.State switch
         {
-            ProxyState.Ready => new("La reversa usa su proxy, ya listo. La exportación usa el original.", false),
-            ProxyState.Generating => new($"Generando el proxy de la reversa: {Percent(status.Progress)} %. {Choppy}", true),
-            ProxyState.Queued => new($"El proxy de la reversa está en cola. {Choppy}", true),
-            ProxyState.Failed => new($"No se pudo generar el proxy de la reversa: {status.Message ?? "error desconocido"}. La vista previa puede ir a saltos; la exportación no cambia.", true),
-            ProxyState.Unavailable => new((status.Message ?? "No se pueden generar proxies.") + " Sin proxy, la reversa por encima de 1080p puede ir a saltos en la vista previa.", true),
-            null => new("La reversa por encima de 1080p necesita un proxy y la vista previa no los usa: puede ir a saltos.", true),
-            _ => new($"La reversa por encima de 1080p necesita un proxy; se genera solo. {Choppy}", true),
+            ProxyState.Ready => new(SpeedText.Get(text, "Proxy.Ready"), false),
+            ProxyState.Generating => new(SpeedText.Format(text, "Proxy.Generating", Percent(status.Progress), choppy), true),
+            ProxyState.Queued => new(SpeedText.Format(text, "Proxy.Queued", choppy), true),
+            ProxyState.Failed => new(SpeedText.Format(text, "Proxy.Failed", status.Message ?? SpeedText.Get(text, "Proxy.Unknown")), true),
+            ProxyState.Unavailable => new(SpeedText.Format(text, "Proxy.Unavailable", status.Message ?? SpeedText.Get(text, "Proxy.NoSupport")), true),
+            null => new(SpeedText.Get(text, "Proxy.Off"), true),
+            _ => new(SpeedText.Format(text, "Proxy.Auto", choppy), true),
         };
     }
 

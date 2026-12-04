@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
 
@@ -23,12 +24,14 @@ public static class SpeedTabValues
         new(FrameSampling.OpticalFlow, "Flujo óptico"),
     ];
 
-    public static ChoiceList<FrameSampling> SamplingChoices()
+    public static ChoiceList<FrameSampling> SamplingChoices() => SamplingChoices(null);
+
+    internal static ChoiceList<FrameSampling> SamplingChoices(UiText? text)
     {
         var list = new ChoiceList<FrameSampling>();
         foreach (SamplingOption option in SamplingOptions)
         {
-            list.Add(option.Name, option.Sampling);
+            list.Add(text is null ? option.Name : SpeedText.Get(text, "Sampling." + option.Sampling), option.Sampling);
         }
 
         return list;
@@ -95,7 +98,9 @@ public static class SpeedTabValues
     public const double HollowBelow = 0.25;
 
     /// <summary>El aviso de los límites del sonido a esa velocidad; nulo si suena bien o el clip no tiene sonido.</summary>
-    public static string? AudioWarning(double rate, bool hasAudio)
+    public static string? AudioWarning(double rate, bool hasAudio) => AudioWarning(SpeedText.Spanish, rate, hasAudio);
+
+    internal static string? AudioWarning(UiText text, double rate, bool hasAudio)
     {
         if (!hasAudio)
         {
@@ -104,11 +109,11 @@ public static class SpeedTabValues
 
         if (rate > GrainyAbove)
         {
-            return "Por encima de 8× el sonido se oye granuloso. Sigue sonando; si molesta, baja su volumen o silencia el clip.";
+            return SpeedText.Get(text, "Audio.Grainy");
         }
 
         return rate < HollowBelow
-            ? "Por debajo de 0,25× el sonido se oye metálico y con eco. Sigue sonando; si molesta, baja su volumen o silencia el clip."
+            ? SpeedText.Get(text, "Audio.Hollow")
             : null;
     }
 }

@@ -95,22 +95,26 @@ public static class SpeedMath
     }
 
     /// <summary>«1,5×», «0,25×», «13,7×» o «100×».</summary>
-    public static string FormatRate(double rate) =>
-        rate.ToString(rate < 10 ? "0.0#" : "0.#", Spanish) + "×";
+    public static string FormatRate(double rate) => DisplayRate(rate, Spanish);
+
+    internal static string DisplayRate(double rate, IFormatProvider provider) =>
+        rate.ToString(rate < 10 ? "0.0#" : "0.#", provider) + "×";
 
     public static string FormatRate(Rational rate) => FormatRate(rate.ToDouble());
 
     /// <summary>«3,3 s» o, desde un minuto, «1:05,3».</summary>
-    public static string FormatDuration(Time duration)
+    public static string FormatDuration(Time duration) => DisplayDuration(duration, Spanish);
+
+    internal static string DisplayDuration(Time duration, IFormatProvider provider)
     {
         double seconds = Math.Round(duration.ToSeconds(), 1);
         if (seconds < 60)
         {
-            return seconds.ToString("0.0", Spanish) + " s";
+            return seconds.ToString("0.0", provider) + " s";
         }
 
         int minutes = (int)(seconds / 60);
-        return minutes.ToString(CultureInfo.InvariantCulture) + ":" + (seconds - minutes * 60).ToString("00.0", Spanish);
+        return minutes.ToString(CultureInfo.InvariantCulture) + ":" + (seconds - minutes * 60).ToString("00.0", provider);
     }
 
     /// <summary>Lee «1,5×», «1.5», «x2» o «150 %»; fuera de 0,1×–100× se lleva al borde. Nulo si no es un número positivo.</summary>
