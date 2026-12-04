@@ -25,7 +25,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock x:Name="EmptyText" Grid.RowSpan="2" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0"
-                   TextWrapping="Wrap" Text="Selecciona un clip de video y lleva el cursor sobre él para recortarlo o tapar una zona con máscaras." />
+                   TextWrapping="Wrap" />
 
         <StackPanel x:Name="Header" Visibility="Collapsed">
             <Grid Height="36" Padding="12,0,6,0">
@@ -41,52 +41,44 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <ToggleButton x:Name="SelectTool" Style="{StaticResource MaskToolStyle}" Tag="Select" Click="OnToolClick" Content="&#xE8B0;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="Elegir y editar"
-                                  ToolTipService.ToolTip="Elegir y editar (V): mover, tamaño, rotación, puntos y manejadores" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                     <ToggleButton x:Name="RectangleTool" Style="{StaticResource MaskToolStyle}" Tag="Rectangle" Click="OnToolClick" Content="&#xE739;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="Rectángulo"
-                                  ToolTipService.ToolTip="Rectángulo (R): arrastra en el visor; con Mayús, cuadrado" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                     <ToggleButton x:Name="EllipseTool" Style="{StaticResource MaskToolStyle}" Tag="Ellipse" Click="OnToolClick" Content="&#xEA3A;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="Elipse"
-                                  ToolTipService.ToolTip="Elipse (E): arrastra en el visor; con Mayús, círculo" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                     <ToggleButton x:Name="PenTool" Style="{StaticResource MaskToolStyle}" Tag="Pen" Click="OnToolClick" Content="&#xE70F;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="Pluma Bézier"
-                                  ToolTipService.ToolTip="Pluma Bézier (P): clic pone esquinas, arrastrar saca curvas, clic en el primer punto cierra" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                     <ToggleButton x:Name="StrokeTool" Style="{StaticResource MaskToolStyle}" Tag="StrokePen" Click="OnToolClick" Content="&#xE76D;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="Pluma de trazo"
-                                  ToolTipService.ToolTip="Pluma de trazo (Mayús+P): una línea con grosor; Intro la termina" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                     <ToggleButton x:Name="FreehandTool" Style="{StaticResource MaskToolStyle}" Tag="Freehand" Click="OnToolClick" Content="&#xEE56;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="A mano alzada"
-                                  ToolTipService.ToolTip="A mano alzada (F): dibuja el contorno; al soltar queda una Bézier suave" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                     <ToggleButton x:Name="StarTool" Style="{StaticResource MaskToolStyle}" Tag="Star" Click="OnToolClick" Content="&#xE734;"
-                                  FontFamily="{StaticResource IconFontFamily}" AutomationProperties.Name="Estrella"
-                                  ToolTipService.ToolTip="Estrella: arrastra en el visor (queda como Bézier editable)" />
+                                  FontFamily="{StaticResource IconFontFamily}" />
                 </StackPanel>
-                <DropDownButton Grid.Column="2" Height="30" Padding="8,0" AutomationProperties.Name="Más máscaras"
-                                ToolTipService.ToolTip="Formas de partida, máscara del sujeto y zonas para tapar">
+                <DropDownButton x:Name="AddButton" Grid.Column="2" Height="30" Padding="8,0">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE710;" FontSize="12" />
-                        <TextBlock Text="Añadir" />
+                        <TextBlock x:Name="AddLabel" />
                     </StackPanel>
                     <DropDownButton.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuFlyoutItem Text="Rectángulo en el centro" Tag="rectangle" Click="OnAddClick" />
-                            <MenuFlyoutItem Text="Elipse en el centro" Tag="ellipse" Click="OnAddClick" />
-                            <MenuFlyoutItem Text="Polígono de 6 lados" Tag="polygon" Click="OnAddClick" />
-                            <MenuFlyoutItem Text="Estrella de 5 puntas" Tag="star" Click="OnAddClick" />
-                            <MenuFlyoutItem Text="Línea (pluma de dos puntos)" Tag="line" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddRectangle" Tag="rectangle" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddEllipse" Tag="ellipse" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddPolygon" Tag="polygon" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddStar" Tag="star" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddLine" Tag="line" Click="OnAddClick" />
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Text="Sujeto (Quitar fondo)" Tag="removeBackground" Click="OnAddClick" />
-                            <MenuFlyoutItem x:Name="FromSubjectItem" Text="Sujeto de «Quitar fondo» como Bézier" Tag="subject" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddBackgroundMask" Tag="removeBackground" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="FromSubjectItem" Tag="subject" Click="OnAddClick" />
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Text="Desenfocar una zona (caras, matrículas)" Tag="blur" Click="OnAddClick" />
-                            <MenuFlyoutItem Text="Pixelar una zona" Tag="pixelate" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddBlur" Tag="blur" Click="OnAddClick" />
+                            <MenuFlyoutItem x:Name="AddPixelate" Tag="pixelate" Click="OnAddClick" />
                         </MenuFlyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
             </Grid>
 
-            <inspector:InspectorSection x:Name="ListSection" Key="mascaras-lista" Title="Máscaras del clip">
+            <inspector:InspectorSection x:Name="ListSection" Key="mascaras-lista">
                 <StackPanel>
                     <ListView x:Name="List" ItemsSource="{x:Bind Items}" SelectionMode="Single" MaxHeight="232"
                               CanDragItems="True" CanReorderItems="True" AllowDrop="True" DragItemsCompleted="OnDragItemsCompleted"
@@ -122,27 +114,25 @@
                                         <TextBlock Text="{x:Bind Note}" Style="{StaticResource CaptionTextStyle}" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="3" Text="{x:Bind ModeLabel}" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"
-                                               ToolTipService.ToolTip="Cómo se combina con las de arriba" />
+                                               ToolTipService.ToolTip="{x:Bind Tooltip}" />
                                     <Button Grid.Column="4" Style="{StaticResource ToolButtonStyle}" Width="24" Height="24" Content="&#xE712;" FontSize="12"
-                                            Tag="{x:Bind EffectId}" Click="OnItemMenuClick" ToolTipService.ToolTip="Más acciones"
-                                            AutomationProperties.Name="Más acciones de la máscara" />
+                                            Tag="{x:Bind EffectId}" Click="OnItemMenuClick" ToolTipService.ToolTip="{x:Bind MenuTip}"
+                                            AutomationProperties.Name="{x:Bind MenuName}" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
                     <TextBlock x:Name="NoMasksText" Style="{StaticResource CaptionTextStyle}" Margin="12,2,12,4" Visibility="Collapsed"
-                               TextWrapping="Wrap" TextTrimming="None"
-                               Text="Este clip no tiene máscaras. Dibuja una en el visor con las herramientas de arriba o usa «Añadir»." />
+                               TextWrapping="Wrap" TextTrimming="None" />
                 </StackPanel>
             </inspector:InspectorSection>
         </StackPanel>
 
         <ScrollViewer x:Name="Details" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,0,12">
-                <inspector:InspectorSection x:Name="ShapeSection" Key="mascara-forma" Title="Forma">
+                <inspector:InspectorSection x:Name="ShapeSection" Key="mascara-forma">
                     <inspector:InspectorSection.Actions>
-                        <Button x:Name="ConvertButton" Style="{StaticResource ToolButtonStyle}" Height="26" Padding="6,0" Click="OnConvertClick"
-                                ToolTipService.ToolTip="Pasa la forma a vértices Bézier para editarla punto a punto" Content="A Bézier" />
+                        <Button x:Name="ConvertButton" Style="{StaticResource ToolButtonStyle}" Height="26" Padding="6,0" Click="OnConvertClick" />
                     </inspector:InspectorSection.Actions>
                     <StackPanel>
                         <Grid Padding="12,3,6,3" ColumnSpacing="4">
@@ -151,29 +141,26 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Combinar" Style="{StaticResource LabelTextStyle}"
-                                       ToolTipService.ToolTip="Cómo se combina con las máscaras de arriba del mismo destino" />
+                            <TextBlock x:Name="CombineLabel" Style="{StaticResource LabelTextStyle}" />
                             <ComboBox x:Name="ModeBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28"
-                                      FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Combinar" SelectionChanged="OnModeSelected" />
-                            <CheckBox x:Name="InvertBox" Grid.Column="2" Content="Invertir" MinWidth="0" Click="OnInvertClick"
-                                      ToolTipService.ToolTip="Deja ver lo de afuera de la forma" />
+                                      FontSize="{StaticResource BodyFontSize}" SelectionChanged="OnModeSelected" />
+                            <CheckBox x:Name="InvertBox" Grid.Column="2" MinWidth="0" Click="OnInvertClick" />
                         </Grid>
                         <Grid Padding="12,3,6,3" ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Aplicar a" Style="{StaticResource LabelTextStyle}"
-                                       ToolTipService.ToolTip="A toda la capa (recorta el clip) o solo a un efecto de la pila" />
+                            <TextBlock x:Name="ApplyToLabel" Style="{StaticResource LabelTextStyle}" />
                             <ComboBox x:Name="TargetBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28"
-                                      FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Aplicar a" SelectionChanged="OnTargetSelected" />
+                                      FontSize="{StaticResource BodyFontSize}" SelectionChanged="OnTargetSelected" />
                         </Grid>
                         <TextBlock x:Name="ShapeNote" Style="{StaticResource CaptionTextStyle}" Margin="12,2,12,4" TextWrapping="Wrap" TextTrimming="None" />
                         <StackPanel x:Name="BoxRows" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="EdgeSection" Key="mascara-borde" Title="Borde">
+                <inspector:InspectorSection x:Name="EdgeSection" Key="mascara-borde">
                     <StackPanel>
                         <StackPanel x:Name="EdgeRows" />
                         <!-- Borde variable (Bézier) o grosor (pluma) de los puntos elegidos en el visor. -->
@@ -183,51 +170,43 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="44" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="WeightLabel" Text="Puntos" Style="{StaticResource LabelTextStyle}" />
-                            <Slider x:Name="WeightSlider" Grid.Column="1" Minimum="0" Maximum="4" StepFrequency="0.05" VerticalAlignment="Center"
-                                    AutomationProperties.Name="Borde de los puntos elegidos" ValueChanged="OnWeightChanged" />
+                            <TextBlock x:Name="WeightLabel" Style="{StaticResource LabelTextStyle}" />
+                            <Slider x:Name="WeightSlider" Grid.Column="1" Minimum="0" Maximum="4" StepFrequency="0.05" VerticalAlignment="Center" ValueChanged="OnWeightChanged" />
                             <TextBlock x:Name="WeightText" Grid.Column="2" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
                         </Grid>
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="AnimationSection" Key="mascara-forma-animada" Title="Forma animada">
+                <inspector:InspectorSection x:Name="AnimationSection" Key="mascara-forma-animada">
                     <StackPanel Padding="12,3,8,6" Spacing="6">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <Button x:Name="PreviousKeyButton" Style="{StaticResource ToolButtonStyle}" Width="30" Height="28" Content="&#xE76B;"
-                                    FontSize="12" Click="OnPreviousKeyClick" AutomationProperties.Name="Keyframe de forma anterior"
-                                    ToolTipService.ToolTip="Ir al keyframe de forma anterior" />
+                                    FontSize="12" Click="OnPreviousKeyClick" />
                             <ToggleButton x:Name="KeyButton" Style="{StaticResource ToolToggleButtonStyle}" Width="30" Height="28" FontSize="13"
-                                          Content="&#xE915;" Click="OnKeyClick" AutomationProperties.Name="Keyframe de forma en el cursor"
-                                          ToolTipService.ToolTip="Poner o quitar un keyframe de la forma en el cursor" />
+                                          Content="&#xE915;" Click="OnKeyClick" />
                             <Button x:Name="NextKeyButton" Style="{StaticResource ToolButtonStyle}" Width="30" Height="28" Content="&#xE76C;"
-                                    FontSize="12" Click="OnNextKeyClick" AutomationProperties.Name="Keyframe de forma siguiente"
-                                    ToolTipService.ToolTip="Ir al keyframe de forma siguiente" />
+                                    FontSize="12" Click="OnNextKeyClick" />
                             <TextBlock x:Name="KeysText" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" Margin="6,0,0,0" />
                         </StackPanel>
-                        <Button x:Name="ClearKeysButton" Style="{StaticResource ToolButtonStyle}" Height="28" Padding="8,0" Click="OnClearKeysClick"
-                                Content="Quitar la animación (deja la forma del cursor)" HorizontalAlignment="Left" />
+                        <Button x:Name="ClearKeysButton" Style="{StaticResource ToolButtonStyle}" Height="28" Padding="8,0" Click="OnClearKeysClick" HorizontalAlignment="Left" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="TrackSection" Key="mascara-seguimiento" Title="Seguimiento">
+                <inspector:InspectorSection x:Name="TrackSection" Key="mascara-seguimiento">
                     <StackPanel Padding="12,3,8,6" Spacing="6">
-                        <TextBlock Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"
-                                   Text="El movimiento se analiza en Seguimiento. Desde allí puedes aplicarlo a esta máscara, a otro clip o al propio video." />
-                        <Button x:Name="LinkTrackingButton" Height="30" HorizontalAlignment="Left" Click="OnLinkTrackingClick"
-                                Content="Vincular a seguimiento…" AutomationProperties.Name="Vincular máscara a seguimiento"
-                                ToolTipService.ToolTip="Abre Seguimiento con esta máscara como destino." />
+                        <TextBlock x:Name="TrackingHelp" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                        <Button x:Name="LinkTrackingButton" Height="30" HorizontalAlignment="Left" Click="OnLinkTrackingClick" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="ViewSection" Key="mascara-vista" Title="Vista en el visor">
+                <inspector:InspectorSection x:Name="ViewSection" Key="mascara-vista">
                     <StackPanel Orientation="Horizontal" Spacing="2" Padding="12,3,8,6">
                         <ToggleButton x:Name="ViewNormal" Style="{StaticResource ToolToggleButtonStyle}" Height="28" Padding="10,0" Tag="None"
-                                      Click="OnViewClick" Content="Imagen" ToolTipService.ToolTip="La imagen como se exporta" />
+                                      Click="OnViewClick" />
                         <ToggleButton x:Name="ViewMatte" Style="{StaticResource ToolToggleButtonStyle}" Height="28" Padding="10,0" Tag="Matte"
-                                      Click="OnViewClick" Content="Máscara" ToolTipService.ToolTip="La máscara en gris: blanco lo que se ve, negro lo que tapa (solo vista previa)" />
+                                      Click="OnViewClick" />
                         <ToggleButton x:Name="ViewOverlay" Style="{StaticResource ToolToggleButtonStyle}" Height="28" Padding="10,0" Tag="Overlay"
-                                      Click="OnViewClick" Content="Superpuesta" ToolTipService.ToolTip="La imagen entera con lo que tapa la máscara en rojo (solo vista previa)" />
+                                      Click="OnViewClick" />
                     </StackPanel>
                 </inspector:InspectorSection>
             </StackPanel>

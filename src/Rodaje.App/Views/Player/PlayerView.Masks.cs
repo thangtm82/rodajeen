@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Rodaje.App.Services;
+using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
@@ -176,27 +177,29 @@ internal sealed partial class PlayerView
         ShowMaskHint(session, edited);
     }
 
+    private string MaskCaption(string key) => MaskText.Get(_viewerText, key);
+
     private void ShowMaskHint(EditorSession session, MaskBox? edited)
     {
         string hint = session.MaskTool switch
         {
             MaskTool.Pen => _pen.Count == 0
-                ? "Pluma: clic pone una esquina y arrastrar saca una curva."
-                : "Clic: otro punto · arrastrar: curva · clic en el primero o Intro: cerrar · Retroceso: quitar el último · Esc: cancelar",
+                ? MaskCaption("Viewer.Pen.First")
+                : MaskCaption("Viewer.Pen.Next"),
             MaskTool.StrokePen => _pen.Count == 0
-                ? "Pluma de trazo: clic pone un punto y arrastrar curva el trazo."
-                : "Clic: otro punto · arrastrar: curva · Intro: terminar · Retroceso: quitar el último · Esc: cancelar",
-            MaskTool.Rectangle or MaskTool.Ellipse or MaskTool.Star => "Arrastra para dibujar; con Mayús, proporción 1:1.",
-            MaskTool.Freehand => "Dibuja el contorno con el ratón; al soltar se cierra y se suaviza.",
+                ? MaskCaption("Viewer.Stroke.First")
+                : MaskCaption("Viewer.Stroke.Next"),
+            MaskTool.Rectangle or MaskTool.Ellipse or MaskTool.Star => MaskCaption("Viewer.Drag"),
+            MaskTool.Freehand => MaskCaption("Viewer.Freehand"),
             _ when edited is { EditsVertices: true } => session.SelectedMaskVertices.Count > 0
-                ? "Arrastra los puntos o sus manejadores (Alt: quebrar) · Alt+clic: esquina o suave · Ctrl+clic en el contorno: punto nuevo · Supr: quitar"
-                : "Clic en un punto para elegirlo (Mayús: varios) o arrastra un recuadro · Ctrl+clic en el contorno: punto nuevo",
-            _ when edited is not null => "Arrastra para mover · esquinas y bordes: tamaño (Mayús: proporción) · círculo: girar (Mayús: de 15°)",
-            _ => "Elige una máscara de la lista o dibuja una con las herramientas.",
+                ? MaskCaption("Viewer.Vertices.Selected")
+                : MaskCaption("Viewer.Vertices"),
+            _ when edited is not null => MaskCaption("Viewer.Transform"),
+            _ => MaskCaption("Viewer.Empty"),
         };
         if (edited is { Animated: true } && session.MaskTool == MaskTool.Select)
         {
-            hint += " · forma animada: se edita el keyframe del cursor";
+            hint += MaskCaption("Viewer.Animated");
         }
 
         MaskHintText.Text = hint;
@@ -517,7 +520,7 @@ internal sealed partial class PlayerView
                 if (IsAltDown())
                 {
                     SetVertices(shown, [.. shown.Vertices.Select((v, i) => i == hit.Index ? MaskPath.Toggle(shown.Vertices, i, shown.Mask.Shape != MaskShape.Stroke) : v)],
-                        "Cambiar esquina o suave", merge: false);
+                        MaskCaption("Edit.ToggleCorner"), merge: false);
                     session.SelectMaskVertices([hit.Index]);
                     e.Handled = true;
                     return true;
@@ -533,22 +536,22 @@ internal sealed partial class PlayerView
                     session.SelectMaskVertices([hit.Index]);
                 }
 
-                StartMaskDrag(e, MaskDrag.Vertices, "Mover puntos de la máscara");
+                StartMaskDrag(e, MaskDrag.Vertices, MaskCaption("Edit.MoveVertices"));
                 return true;
             case MaskGrip.InHandle or MaskGrip.OutHandle:
-                StartMaskDrag(e, MaskDrag.Handle, "Mover un manejador");
+                StartMaskDrag(e, MaskDrag.Handle, MaskCaption("Edit.MoveHandle"));
                 return true;
             case MaskGrip.Segment when IsControlDown():
                 MaskVertex[] split = MaskPath.Split(shown.Vertices, hit.Index, hit.T, shown.Mask.Shape != MaskShape.Stroke);
-                SetVertices(shown, split, "Añadir un punto", merge: false);
+                SetVertices(shown, split, MaskCaption("Edit.NewPoint"), merge: false);
                 session.SelectMaskVertices([hit.Index + 1]);
                 e.Handled = true;
                 return true;
             case MaskGrip.Rotate:
-                StartMaskDrag(e, MaskDrag.Rotate, "Girar la máscara");
+                StartMaskDrag(e, MaskDrag.Rotate, MaskCaption("Edit.Rotate"));
                 return true;
             case >= MaskGrip.TopLeft and <= MaskGrip.Left:
-                StartMaskDrag(e, MaskDrag.Resize, "Cambiar el tamaño de la máscara");
+                StartMaskDrag(e, MaskDrag.Resize, MaskCaption("Edit.Resize"));
                 return true;
             case MaskGrip.Body or MaskGrip.Segment:
                 if (!IsShiftDown())
@@ -556,7 +559,7 @@ internal sealed partial class PlayerView
                     session.SelectMaskVertices([]);
                 }
 
-                StartMaskDrag(e, MaskDrag.Move, "Mover la máscara");
+                StartMaskDrag(e, MaskDrag.Move, MaskCaption("Edit.Move"));
                 return true;
             default:
                 if (shown.EditsVertices)
@@ -615,7 +618,7 @@ internal sealed partial class PlayerView
             case MaskDrag.Move:
             {
                 (double x, double y) = MaskHandles.Moved(start, _maskFromImage, MaskHandles.ToImage(start.Layer, sequence));
-                Session!.Execute(new SequenceEditCommand("Mover la máscara", session.SequenceId, ctx =>
+                Session!.Execute(new SequenceEditCommand(MaskCaption("Edit.Move"), session.SequenceId, ctx =>
                 {
                     EffectEdits.SetParameter(ctx, clipId, effectId, M.X, Math.Round(x, 5), at);
                     EffectEdits.SetParameter(ctx, clipId, effectId, M.Y, Math.Round(y, 5), at);
@@ -626,7 +629,7 @@ internal sealed partial class PlayerView
             case MaskDrag.Resize:
             {
                 (double width, double height) = MaskHandles.Resized(start, _maskHit.Grip, MaskHandles.ToImage(start.Layer, sequence), IsShiftDown());
-                session.Execute(new SequenceEditCommand("Cambiar el tamaño de la máscara", session.SequenceId, ctx =>
+                session.Execute(new SequenceEditCommand(MaskCaption("Edit.Resize"), session.SequenceId, ctx =>
                 {
                     EffectEdits.SetParameter(ctx, clipId, effectId, M.Width, Math.Round(width, 5), at);
                     EffectEdits.SetParameter(ctx, clipId, effectId, M.Height, Math.Round(height, 5), at);
@@ -637,7 +640,7 @@ internal sealed partial class PlayerView
             case MaskDrag.Rotate:
             {
                 double rotation = MaskHandles.Rotated(start, _maskFromImage, MaskHandles.ToImage(start.Layer, sequence), IsShiftDown());
-                session.Execute(new SequenceEditCommand("Girar la máscara", session.SequenceId,
+                session.Execute(new SequenceEditCommand(MaskCaption("Edit.Rotate"), session.SequenceId,
                     ctx => EffectEdits.SetParameter(ctx, clipId, effectId, M.Rotation, Math.Round(rotation, 3), at), mergeKey: _maskMerge));
                 break;
             }
@@ -645,7 +648,7 @@ internal sealed partial class PlayerView
             case MaskDrag.Vertices:
             {
                 Vector2 delta = MaskHandles.FromPanel(start, frame, panel) - MaskHandles.FromPanel(start, frame, _maskFromPanel);
-                SetVertices(start, MaskHandles.MoveVertices(start.Vertices, session.SelectedMaskVertices, delta), "Mover puntos de la máscara", merge: true);
+                SetVertices(start, MaskHandles.MoveVertices(start.Vertices, session.SelectedMaskVertices, delta), MaskCaption("Edit.MoveVertices"), merge: true);
                 break;
             }
 
@@ -653,7 +656,7 @@ internal sealed partial class PlayerView
             {
                 Vector2 target = MaskHandles.FromPanel(start, frame, panel);
                 SetVertices(start, MaskHandles.MoveHandle(start.Vertices, _maskHit.Index, _maskHit.Grip == MaskGrip.OutHandle, target, IsAltDown()),
-                    "Mover un manejador", merge: true);
+                    MaskCaption("Edit.MoveHandle"), merge: true);
                 break;
             }
 
@@ -766,13 +769,13 @@ internal sealed partial class PlayerView
             if (hit.Grip == MaskGrip.Vertex)
             {
                 SetVertices(box, [.. box.Vertices.Select((v, i) => i == hit.Index ? MaskPath.Toggle(box.Vertices, i, box.Mask.Shape != MaskShape.Stroke) : v)],
-                    "Cambiar esquina o suave", merge: false);
+                    MaskCaption("Edit.ToggleCorner"), merge: false);
                 return true;
             }
 
             if (hit.Grip == MaskGrip.Segment)
             {
-                SetVertices(box, MaskPath.Split(box.Vertices, hit.Index, hit.T, box.Mask.Shape != MaskShape.Stroke), "Añadir un punto", merge: false);
+                SetVertices(box, MaskPath.Split(box.Vertices, hit.Index, hit.T, box.Mask.Shape != MaskShape.Stroke), MaskCaption("Edit.NewPoint"), merge: false);
                 session.SelectMaskVertices([hit.Index + 1]);
                 return true;
             }
@@ -833,7 +836,7 @@ internal sealed partial class PlayerView
         (double x, double y, double width, double height, MaskVertex[] vertices) = MaskPath.Fit(smooth);
         if (vertices.Length >= 3 && width * layer.LocalWidth >= 4 && height * layer.LocalHeight >= 4)
         {
-            SequenceEditCommand command = Edits.AddVertexMask(session.SequenceId, clip.Id, MaskShape.Bezier, x, y, width, height, vertices, "Trazo libre");
+            SequenceEditCommand command = Edits.AddVertexMask(session.SequenceId, clip.Id, MaskShape.Bezier, x, y, width, height, vertices, MaskCaption("Edit.Freehand"));
             if (session.Execute(command))
             {
                 session.PickMask(command.CreatedIds[0]);
@@ -878,15 +881,15 @@ internal sealed partial class PlayerView
         CancelPen();
         if (points.Length < MaskGeometry.MinimumPoints(shape))
         {
-            session.Notify(NotificationSeverity.Informational, "Pluma", shape == MaskShape.Stroke
-                ? "Un trazo necesita al menos dos puntos."
-                : "Una Bézier necesita al menos tres puntos.");
+            session.Notify(NotificationSeverity.Informational, MaskCaption("Viewer.Pen"), shape == MaskShape.Stroke
+                ? MaskCaption("Viewer.Pen.MinStroke")
+                : MaskCaption("Viewer.Pen.MinBezier"));
             return;
         }
 
         (double x, double y, double width, double height, MaskVertex[] vertices) = MaskPath.Fit(points);
         SequenceEditCommand command = Edits.AddVertexMask(session.SequenceId, clipId, shape, x, y, width, height, vertices,
-            shape == MaskShape.Stroke ? "Pluma de trazo" : "Pluma Bézier");
+            shape == MaskShape.Stroke ? MaskCaption("Edit.Stroke") : MaskCaption("Edit.Bezier"));
         if (session.Execute(command))
         {
             session.PickMask(command.CreatedIds[0]);
@@ -969,12 +972,12 @@ internal sealed partial class PlayerView
                 if (MaskHandles.Remove(shown.Vertices, selected, shown.Mask.Shape) is { } left)
                 {
                     _maskAt = _properties?.KeyframeTimeAtPlayhead(session.Sequence.GetClip(shown.ClipId).Clip) ?? _maskAt;
-                    SetVertices(shown, left, "Quitar puntos de la máscara", merge: false);
+                    SetVertices(shown, left, MaskCaption("Edit.RemoveVertices"), merge: false);
                     session.SelectMaskVertices([]);
                 }
                 else
                 {
-                    session.Notify(NotificationSeverity.Informational, "Quitar puntos", "La máscara se quedaría sin forma: quita la máscara desde su lista.");
+                    session.Notify(NotificationSeverity.Informational, MaskCaption("Viewer.RemovePoints"), MaskCaption("Viewer.RemovePoints.TooFew"));
                 }
 
                 return true;
@@ -991,7 +994,7 @@ internal sealed partial class PlayerView
                 Vector2 delta = MaskHandles.ImageToBox(nudged, center + pixels);
                 _maskAt = _properties?.KeyframeTimeAtPlayhead(session.Sequence.GetClip(nudged.ClipId).Clip) ?? _maskAt;
                 session.Execute(Edits.SetMaskVertices(session.SequenceId, nudged.ClipId, nudged.EffectId,
-                    MaskHandles.MoveVertices(nudged.Vertices, selected, delta), _maskAt, "Mover puntos de la máscara", $"mascara-flechas|{nudged.EffectId}"));
+                    MaskHandles.MoveVertices(nudged.Vertices, selected, delta), _maskAt, MaskCaption("Edit.MoveVertices"), $"mascara-flechas|{nudged.EffectId}"));
                 return true;
         }
 

@@ -2,13 +2,14 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Titles;
 using Rodaje.App.Shell;
@@ -28,21 +29,22 @@ namespace Rodaje.App.Views.Inspector.Masks;
 /// <summary>Una máscara de la lista tal como se muestra.</summary>
 internal sealed partial class MaskItem : IEquatable<MaskItem>
 {
-    public MaskItem(EffectInstance mask, string target, int number)
+    public MaskItem(UiText text, EffectInstance mask, string target, int number)
     {
         EffectId = mask.Id;
-        Name = mask.Options.GetValueOrDefault(O.Name) is { Length: > 0 } name ? name : $"Máscara {number}";
+        Name = MaskText.DisplayName(text, mask, number);
         MaskShape shape = MaskGeometry.ParseShape(mask.Options.GetValueOrDefault(O.Shape));
-        string invert = mask.Options.GetValueOrDefault(O.Invert) == "on" ? " · invertida" : "";
-        string animated = MaskGeometry.IsShapeAnimated(mask) ? " · animada" : "";
-        Note = EffectUi.MaskShapeName(MaskGeometry.ShapeName(shape)) + invert + animated + (target.Length > 0 ? " · en " + target : "");
-        ModeLabel = EffectUi.MaskModeName(mask.Options.GetValueOrDefault(O.Mode) ?? "intersect");
+        Note = MaskText.Note(text, mask, shape, target);
+        ModeLabel = MaskText.Mode(text, mask.Options.GetValueOrDefault(O.Mode) ?? "intersect");
+        ModeHelp = MaskText.Get(text, "Tooltip");
+        MenuTip = MaskText.Get(text, "More");
+        MenuName = MaskText.Get(text, "More.Name");
         Color = mask.Options.GetValueOrDefault(O.Color) ?? MaskHandleColors.Default;
         Swatch = new SolidColorBrush(MasksPanel.ParseColor(Color));
         IsEnabled = mask.Enabled;
         IsHidden = !mask.Enabled;
         EnabledGlyph = mask.Enabled ? "" : "";
-        EnabledTip = (mask.Enabled ? "Ocultar «" : "Mostrar «") + Name + "»";
+        EnabledTip = MaskText.Format(text, mask.Enabled ? "Hide.Name" : "Show.Name", Name);
         TextOpacity = mask.Enabled ? 1 : 0.5;
     }
 
@@ -53,6 +55,12 @@ internal sealed partial class MaskItem : IEquatable<MaskItem>
     public string Note { get; }
 
     public string ModeLabel { get; }
+
+    public string ModeHelp { get; }
+
+    public string MenuTip { get; }
+
+    public string MenuName { get; }
 
     public string Color { get; }
 
@@ -87,9 +95,13 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
 
     private static readonly (string Name, string Value)[] ColorNames =
     [
-        ("Celeste", "#4FC3F7"), ("Naranja", "#FFB74D"), ("Verde", "#81C784"), ("Rosa", "#F06292"),
-        ("Violeta", "#BA68C8"), ("Amarillo", "#FFF176"), ("Turquesa", "#4DB6AC"), ("Rojo", "#E57373"),
+        ("Color.Sky", "#4FC3F7"), ("Color.Orange", "#FFB74D"), ("Color.Green", "#81C784"), ("Color.Pink", "#F06292"),
+        ("Color.Purple", "#BA68C8"), ("Color.Yellow", "#FFF176"), ("Color.Turquoise", "#4DB6AC"), ("Color.Red", "#E57373"),
     ];
+
+    private readonly UiText _text = UiText.Current;
+
+    private string Get(string key) => MaskText.Get(_text, key);
 
     private EditorServices? _services;
     private ClipPropertyEditor? _editor;
@@ -107,6 +119,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
     public MasksPanel()
     {
         InitializeComponent();
+        ApplyText();
         TargetBox.RetryWhenClosed(_targetsRetry, Refresh);
         // Los pasos del borde se funden por su clave; soltar o dejar el deslizador (también con el teclado) corta la fusión.
         WeightSlider.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _weightDragging = true), true);
@@ -116,8 +129,74 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Publish());
         foreach (string mode in EffectRegistry.MaskModes)
         {
-            ModeBox.Items.Add(EffectUi.MaskModeName(mode));
+            ModeBox.Items.Add(MaskText.Mode(_text, mode));
         }
+    }
+
+    private void ApplyText()
+    {
+        EmptyText.Text = Get("EmptyText");
+        AutomationProperties.SetName(SelectTool, Get("SelectTool.Name"));
+        ToolTipService.SetToolTip(SelectTool, Get("SelectTool.Help"));
+        AutomationProperties.SetName(RectangleTool, Get("RectangleTool.Name"));
+        ToolTipService.SetToolTip(RectangleTool, Get("RectangleTool.Help"));
+        AutomationProperties.SetName(EllipseTool, Get("EllipseTool.Name"));
+        ToolTipService.SetToolTip(EllipseTool, Get("EllipseTool.Help"));
+        AutomationProperties.SetName(PenTool, Get("PenTool.Name"));
+        ToolTipService.SetToolTip(PenTool, Get("PenTool.Help"));
+        AutomationProperties.SetName(StrokeTool, Get("StrokeTool.Name"));
+        ToolTipService.SetToolTip(StrokeTool, Get("StrokeTool.Help"));
+        AutomationProperties.SetName(FreehandTool, Get("FreehandTool.Name"));
+        ToolTipService.SetToolTip(FreehandTool, Get("FreehandTool.Help"));
+        AutomationProperties.SetName(StarTool, Get("StarTool.Name"));
+        ToolTipService.SetToolTip(StarTool, Get("StarTool.Help"));
+        AutomationProperties.SetName(AddButton, Get("AddButton.Name"));
+        ToolTipService.SetToolTip(AddButton, Get("AddButton.Help"));
+        AddLabel.Text = Get("AddLabel");
+        AddRectangle.Text = Get("AddRectangle");
+        AddEllipse.Text = Get("AddEllipse");
+        AddPolygon.Text = Get("AddPolygon");
+        AddStar.Text = Get("AddStar");
+        AddLine.Text = Get("AddLine");
+        AddBackgroundMask.Text = Get("AddBackgroundMask");
+        FromSubjectItem.Text = Get("FromSubjectItem");
+        AddBlur.Text = Get("AddBlur");
+        AddPixelate.Text = Get("AddPixelate");
+        ListSection.Title = Get("ListSection");
+        NoMasksText.Text = Get("NoMasksText");
+        ShapeSection.Title = Get("ShapeSection");
+        ToolTipService.SetToolTip(ConvertButton, Get("ConvertButton.Help"));
+        ConvertButton.Content = Get("ConvertButton");
+        CombineLabel.Text = Get("Combine");
+        ToolTipService.SetToolTip(CombineLabel, Get("CombineLabel.Help"));
+        AutomationProperties.SetName(ModeBox, Get("Combine"));
+        InvertBox.Content = Get("InvertBox");
+        ToolTipService.SetToolTip(InvertBox, Get("InvertBox.Help"));
+        ApplyToLabel.Text = Get("ApplyTo");
+        ToolTipService.SetToolTip(ApplyToLabel, Get("ApplyToLabel.Help"));
+        AutomationProperties.SetName(TargetBox, Get("ApplyTo"));
+        EdgeSection.Title = Get("EdgeSection");
+        WeightLabel.Text = Get("WeightLabel");
+        AnimationSection.Title = Get("AnimationSection");
+        AutomationProperties.SetName(PreviousKeyButton, Get("PreviousKeyButton.Name"));
+        ToolTipService.SetToolTip(PreviousKeyButton, Get("PreviousKeyButton.Help"));
+        AutomationProperties.SetName(KeyButton, Get("KeyButton.Name"));
+        ToolTipService.SetToolTip(KeyButton, Get("KeyButton.Help"));
+        AutomationProperties.SetName(NextKeyButton, Get("NextKeyButton.Name"));
+        ToolTipService.SetToolTip(NextKeyButton, Get("NextKeyButton.Help"));
+        ClearKeysButton.Content = Get("ClearKeysButton");
+        TrackSection.Title = Get("TrackSection");
+        TrackingHelp.Text = Get("TrackingHelp");
+        LinkTrackingButton.Content = Get("LinkTrackingButton");
+        AutomationProperties.SetName(LinkTrackingButton, Get("LinkTrackingButton.Name"));
+        ToolTipService.SetToolTip(LinkTrackingButton, Get("LinkTrackingButton.Help"));
+        ViewSection.Title = Get("ViewSection");
+        ViewNormal.Content = Get("ViewNormal");
+        ToolTipService.SetToolTip(ViewNormal, Get("ViewNormal.Help"));
+        ViewMatte.Content = Get("ViewMatte");
+        ToolTipService.SetToolTip(ViewMatte, Get("ViewMatte.Help"));
+        ViewOverlay.Content = Get("ViewOverlay");
+        ToolTipService.SetToolTip(ViewOverlay, Get("ViewOverlay.Help"));
     }
 
     public ObservableCollection<MaskItem> Items { get; } = [];
@@ -241,7 +320,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         Header.Visibility = Visibility.Visible;
         var targets = Targets();
         bool multi = targets.Count > 1;
-        ClipTitle.Text = multi ? $"{targets.Count} clips seleccionados" : ClipLabels.Name(session.Project, clip, "Clip");
+        ClipTitle.Text = multi ? MaskText.Format(_text, "MultiClip", targets.Count) : ClipLabels.Name(session.Project, clip, "Clip");
         ShowList(clip);
         ShowDetails(clip);
         Publish();
@@ -269,9 +348,9 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
 
             number++;
             string target = effect.Options.GetValueOrDefault(O.Target) is { Length: > 0 } id
-                ? clip.Effects.Find(e => e.Id == id) is { } limited ? EffectUi.Name(limited.Type) : "un efecto que ya no está"
-                : effect.Options.GetValueOrDefault(O.Use) == "effects" ? "la zona de los efectos" : "";
-            next.Add(new MaskItem(effect, target, number));
+                ? clip.Effects.Find(e => e.Id == id) is { } limited ? EffectUi.Name(_text, limited.Type) : Get("Target.MissingInline")
+                : effect.Options.GetValueOrDefault(O.Use) == "effects" ? Get("Target.ZoneInline") : "";
+            next.Add(new MaskItem(_text, effect, target, number));
         }
 
         if (_maskId is null || !next.Exists(i => i.EffectId == _maskId))
@@ -293,12 +372,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         _updating = false;
         NoMasksText.Visibility = next.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         List.Visibility = next.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        ListSection.Summary = next.Count switch
-        {
-            0 => "ninguna",
-            1 => "1 máscara",
-            _ => $"{next.Count} máscaras",
-        };
+        ListSection.Summary = MaskText.Count(_text, next.Count);
     }
 
     private void ShowDetails(Clip clip)
@@ -321,14 +395,13 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         ShowTargets(clip, mask);
         _updating = false;
 
-        ShapeSection.Title = "Forma · " + EffectUi.MaskShapeName(MaskGeometry.ShapeName(spec.Shape));
+        ShapeSection.Title = MaskText.Format(_text, "ShapeTitle", MaskText.Shape(_text, MaskGeometry.ShapeName(spec.Shape)));
         ConvertButton.Visibility = spec.Shape is MaskShape.Rectangle or MaskShape.Ellipse or MaskShape.Path ? Visibility.Visible : Visibility.Collapsed;
         MaskVertex[] points = vertices ? MaskGeometry.Vertices(mask, at) : [];
         ShapeNote.Text = spec.Shape switch
         {
-            MaskShape.Image => "El sujeto de «Quitar fondo» cambia en cada fotograma solo. Para editarlo a mano, «Añadir» › «Sujeto como Bézier».",
-            MaskShape.Bezier or MaskShape.Stroke => $"{points.Length} puntos" + (session.SelectedMaskVertices.Count > 0
-                ? $", {session.SelectedMaskVertices.Count} elegidos" : "") + ". La caja mueve, escala y gira toda la forma.",
+            MaskShape.Image => Get("SubjectHelp"),
+            MaskShape.Bezier or MaskShape.Stroke => MaskText.Vertices(_text, points.Length, session.SelectedMaskVertices.Count),
             _ => "",
         };
         ShapeNote.Visibility = ShapeNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -353,7 +426,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         _edgeRows!.Build(BuiltInEffects.Mask, edge, context);
         var editingTargets = EditingTargets();
         int keyframes = _boxRows.Show(clip, mask.Id, editingTargets) + _edgeRows.Show(clip, mask.Id, editingTargets);
-        ShapeSection.KeyframeSummary = keyframes == 0 ? "" : KeyframeDialog.Count(keyframes);
+        ShapeSection.KeyframeSummary = keyframes == 0 ? "" : InspectorParameterText.Count(_text, keyframes);
         ShowWeight(spec.Shape, points, session.SelectedMaskVertices);
         ShowShapeKeys(clip, mask, vertices, at);
         TrackSection.Visibility = image ? Visibility.Collapsed : Visibility.Visible;
@@ -369,7 +442,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
     /// </remarks>
     private void ShowTargets(Clip clip, EffectInstance mask)
     {
-        (ChoiceList<string> targets, int selected) = MaskTargetChoices.Build(clip, mask);
+        (ChoiceList<string> targets, int selected) = MaskTargetChoices.Build(_text, clip, mask);
         _targets = ComboBoxChoices.Show(TargetBox, _targets, targets, selected, retry: _targetsRetry);
     }
 
@@ -385,12 +458,13 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
 
         float weight = chosen.Average(i => points[i].Weight);
         _updating = true;
-        WeightLabel.Text = shape == MaskShape.Stroke ? "Grosor ×" : "Borde ×";
-        ToolTipService.SetToolTip(WeightLabel, shape == MaskShape.Stroke
-            ? "Multiplica el grosor del trazo en los puntos elegidos; entre puntos cambia de a poco"
-            : "Multiplica el borde suave en los puntos elegidos (borde variable)");
+        WeightLabel.Text = shape == MaskShape.Stroke ? Get("Weight.Stroke") : Get("Weight.Edge");
+        string weightHelp = shape == MaskShape.Stroke ? Get("Weight.Stroke.Help") : Get("Weight.Edge.Help");
+        AutomationProperties.SetName(WeightSlider, WeightLabel.Text);
+        AutomationProperties.SetHelpText(WeightSlider, weightHelp);
+        ToolTipService.SetToolTip(WeightLabel, weightHelp);
         WeightSlider.Value = weight;
-        WeightText.Text = weight.ToString("0.00", SpanishNumbers.Format);
+        WeightText.Text = MaskText.Weight(_text, weight);
         _updating = false;
     }
 
@@ -412,11 +486,11 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         ClearKeysButton.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         KeysText.Text = count switch
         {
-            0 => "Forma fija: el rombo la anima",
-            1 => "1 keyframe de forma",
-            _ => $"{count} keyframes de forma",
+            0 => Get("ShapeKeys.None"),
+            1 => Get("ShapeKeys.One"),
+            _ => MaskText.Format(_text, "ShapeKeys.Many", count),
         };
-        AnimationSection.Summary = count == 0 ? "fija" : KeyframeDialog.Count(count);
+        AnimationSection.Summary = count == 0 ? Get("ShapeKeys.Fixed") : InspectorParameterText.Count(_text, count);
     }
 
     /// <summary>Con la pestaña a la vista, el visor dibuja las máscaras del clip y las asas de la elegida.</summary>
@@ -456,10 +530,10 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         {
             "rectangle" => Edits.AddMask(SequenceId, target.Id, MaskShape.Rectangle),
             "ellipse" => Edits.AddMask(SequenceId, target.Id, MaskShape.Ellipse),
-            "polygon" => Edits.AddVertexMask(SequenceId, target.Id, MaskShape.Bezier, 0.5, 0.5, side / AspectOf(target), side, MaskPath.Polygon(6), "Añadir un polígono"),
-            "star" => Edits.AddVertexMask(SequenceId, target.Id, MaskShape.Bezier, 0.5, 0.5, side / AspectOf(target), side, MaskPath.Star(5), "Añadir una estrella"),
+            "polygon" => Edits.AddVertexMask(SequenceId, target.Id, MaskShape.Bezier, 0.5, 0.5, side / AspectOf(target), side, MaskPath.Polygon(6), Get("Edit.Polygon")),
+            "star" => Edits.AddVertexMask(SequenceId, target.Id, MaskShape.Bezier, 0.5, 0.5, side / AspectOf(target), side, MaskPath.Star(5), Get("Edit.Star")),
             "line" => Edits.AddVertexMask(SequenceId, target.Id, MaskShape.Stroke, 0.5, 0.5, 0.5, 0.1,
-                [new MaskVertex(-0.5f, 0), new MaskVertex(0.5f, 0)], "Añadir una línea"),
+                [new MaskVertex(-0.5f, 0), new MaskVertex(0.5f, 0)], Get("Edit.Line")),
             "blur" => Edits.AddMaskedZone(SequenceId, target.Id, ZoneEffect.Blur),
             "pixelate" => Edits.AddMaskedZone(SequenceId, target.Id, ZoneEffect.Pixelate),
             "subject" => SubjectCommand(target),
@@ -478,8 +552,8 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
             Refresh();
             if (tag is "blur" or "pixelate")
             {
-                session.Notify(NotificationSeverity.Informational, tag == "blur" ? "Desenfocar zona" : "Pixelar zona",
-                    "Lleva la elipse sobre la cara o la matrícula en el visor y pulsa «Adelante» en Seguimiento para que la siga.");
+                session.Notify(NotificationSeverity.Informational, tag == "blur" ? Get("Notice.Blur") : Get("Notice.Pixelate"),
+                    Get("Notice.Zone.Help"));
             }
         }
     }
@@ -495,7 +569,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         EffectInstance? subject = clip.Effects.Find(e => e.Type == BuiltInEffects.Mask && MaskGeometry.ParseShape(e.Options.GetValueOrDefault(O.Shape)) == MaskShape.Image);
         if (subject?.Options.GetValueOrDefault(O.Matte) is not { Length: > 0 } matte)
         {
-            session.Notify(NotificationSeverity.Informational, "Sujeto como Bézier", "Primero usa «Quitar fondo» en este clip (menú del clip o Herramientas).");
+            session.Notify(NotificationSeverity.Informational, Get("Notice.Subject.Title"), Get("Notice.Subject.NeedRemoval"));
             return null;
         }
 
@@ -504,19 +578,19 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         MatteFrame? frame = null;
         if (_services.Content is not { } content || !content.TryGetMatte(new ResourceKey(matte), seconds, out frame) || frame is null)
         {
-            session.Notify(NotificationSeverity.Informational, "Sujeto como Bézier", "El video del sujeto todavía no se pudo leer; prueba de nuevo en un momento.");
+            session.Notify(NotificationSeverity.Informational, Get("Notice.Subject.Title"), Get("Notice.Subject.Unreadable"));
             return null;
         }
 
         MaskVertex[] contour = MaskContour.Trace(frame.Gray, frame.Width, frame.Height, tolerance: Math.Max(1.5, frame.Width / 400.0));
         if (contour.Length < 3)
         {
-            session.Notify(NotificationSeverity.Informational, "Sujeto como Bézier", "En este fotograma no hay un sujeto que contornear.");
+            session.Notify(NotificationSeverity.Informational, Get("Notice.Subject.Title"), Get("Notice.Subject.Empty"));
             return null;
         }
 
         (double x, double y, double width, double height, MaskVertex[] vertices) = MaskPath.Fit(contour);
-        return Edits.AddVertexMask(SequenceId, clip.Id, MaskShape.Bezier, x, y, width, height, vertices, "Sujeto como Bézier");
+        return Edits.AddVertexMask(SequenceId, clip.Id, MaskShape.Bezier, x, y, width, height, vertices, Get("Notice.Subject.Title"));
     }
 
     private void OnListSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -565,13 +639,13 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
             menu.Items.Add(item);
         }
 
-        Item("Renombrar…", () => Rename(button, clip, mask));
-        var colors = new MenuFlyoutSubItem { Text = "Color" };
+        Item(Get("Rename"), () => Rename(button, clip, mask));
+        var colors = new MenuFlyoutSubItem { Text = Get("Color") };
         foreach ((string name, string value) in ColorNames)
         {
             var item = new MenuFlyoutItem
             {
-                Text = name,
+                Text = Get(name),
                 Icon = new FontIcon { Glyph = "", Foreground = new SolidColorBrush(ParseColor(value)) },
             };
             item.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => Run(Edits.SetEffectOption(SequenceId, clip.Id, id, O.Color, value)));
@@ -579,7 +653,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         }
 
         menu.Items.Add(colors);
-        Item("Duplicar", () =>
+        Item(Get("Duplicate"), () =>
         {
             SequenceEditCommand command = Edits.DuplicateMask(SequenceId, clip.Id, id);
             if (_services!.Session.Execute(command))
@@ -589,14 +663,14 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
             }
         });
         MaskShape shape = MaskGeometry.ParseShape(mask.Options.GetValueOrDefault(O.Shape));
-        Item("Convertir en Bézier", () => Convert(clip, id), shape is MaskShape.Rectangle or MaskShape.Ellipse or MaskShape.Path);
+        Item(Get("Convert"), () => Convert(clip, id), shape is MaskShape.Rectangle or MaskShape.Ellipse or MaskShape.Path);
         menu.Items.Add(new MenuFlyoutSeparator());
         List<EffectInstance> masks = clip.Effects.FindAll(m => m.Type == BuiltInEffects.Mask);
         int order = masks.IndexOf(mask);
-        Item("Subir", () => Run(Edits.MoveEffect(SequenceId, clip.Id, id, clip.Effects.IndexOf(masks[order - 1]))), order > 0);
-        Item("Bajar", () => Run(Edits.MoveEffect(SequenceId, clip.Id, id, clip.Effects.IndexOf(masks[order + 1]))), order < masks.Count - 1);
+        Item(Get("Up"), () => Run(Edits.MoveEffect(SequenceId, clip.Id, id, clip.Effects.IndexOf(masks[order - 1]))), order > 0);
+        Item(Get("Down"), () => Run(Edits.MoveEffect(SequenceId, clip.Id, id, clip.Effects.IndexOf(masks[order + 1]))), order < masks.Count - 1);
         menu.Items.Add(new MenuFlyoutSeparator());
-        Item("Quitar", () => RunOnSameMask(id, (clipId, maskId) => Edits.RemoveEffect(SequenceId, clipId, maskId)));
+        Item(Get("Remove"), () => RunOnSameMask(id, (clipId, maskId) => Edits.RemoveEffect(SequenceId, clipId, maskId)));
         menu.ShowAt(button);
     }
 
@@ -607,7 +681,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
             Text = mask.Options.GetValueOrDefault(O.Name) ?? "",
             Width = 220,
             MaxLength = 120,
-            PlaceholderText = "Nombre de la máscara",
+            PlaceholderText = Get("Name.Placeholder"),
         };
         var flyout = new Flyout { Content = box };
         void Commit()
@@ -710,7 +784,7 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
 
         string clipId = picked.ClipId!;
         string id = picked.Owner;
-        Run(new SequenceEditCommand("Cambiar a qué se aplica la máscara", SequenceId, ctx =>
+        Run(new SequenceEditCommand(Get("Edit.Target"), SequenceId, ctx =>
         {
             MaskEdits.SetTarget(ctx, clipId, id, edit.Target);
             EffectEdits.SetOption(ctx, clipId, id, O.Use, edit.Use);
@@ -727,9 +801,9 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         EditorSession session = _services.Session;
         Time at = _editor.KeyframeTimeAtPlayhead(clip);
         MaskVertex[] vertices = MaskGeometry.Vertices(mask, clip.ToEffectTime(session.Position));
-        WeightText.Text = e.NewValue.ToString("0.00", SpanishNumbers.Format);
+        WeightText.Text = MaskText.Weight(_text, e.NewValue);
         session.Execute(Edits.SetMaskVertices(SequenceId, clip.Id, mask.Id, MaskHandles.Weighted(vertices, session.SelectedMaskVertices, (float)e.NewValue),
-            at, "Cambiar el borde de los puntos", "mascara-peso|" + mask.Id));
+            at, Get("Edit.Weight"), "mascara-peso|" + mask.Id));
     }
 
     private void OnWeightReleased()
@@ -786,10 +860,10 @@ internal sealed partial class MasksPanel : UserControl, IEditorView
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Quitar los keyframes de forma?",
-            Content = $"Se borrarán {KeyframeDialog.Count(track.Count)} y la máscara quedará fija en la forma del cursor. Se puede deshacer con Ctrl+Z.",
-            PrimaryButtonText = "Quitar keyframes",
-            CloseButtonText = "Cancelar",
+            Title = Get("RemoveKeys.Title"),
+            Content = MaskText.Format(_text, "RemoveKeys.Message", InspectorParameterText.Count(_text, track.Count)),
+            PrimaryButtonText = Get("RemoveKeys.Confirm"),
+            CloseButtonText = Get("Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary
