@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Packages;
 using Rodaje.App.Services.Titles;
@@ -152,18 +153,22 @@ public static class MaskTargetChoices
     /// La capa (vacío), la zona de los efectos, cada efecto de <paramref name="clip"/> que admite máscara y, si el destino
     /// guardado ya no está, «Un efecto que ya no está»; se elige el destino de <paramref name="mask"/>.
     /// </summary>
-    public static (ChoiceList<string> List, int Selected) Build(Clip clip, EffectInstance mask)
+    public static (ChoiceList<string> List, int Selected) Build(Clip clip, EffectInstance mask) =>
+        Build(UiText.Current, clip, mask);
+
+    internal static (ChoiceList<string> List, int Selected) Build(UiText text, Clip clip, EffectInstance mask)
     {
         ArgumentNullException.ThrowIfNull(clip);
         ArgumentNullException.ThrowIfNull(mask);
         var targets = new ChoiceList<string>();
-        targets.Add("La capa (recorta el clip)", "");
-        targets.Add("Zona de los efectos con «Dónde» (no recorta)", EffectsZone);
+        targets.Add(MaskText.Get(text, "Target.Layer"), "");
+        targets.Add(MaskText.Get(text, "Target.Zone"), EffectsZone);
         foreach (EffectInstance effect in clip.Effects)
         {
             if (MaskEdits.CanBeMasked(effect.Type))
             {
-                targets.Add("Solo «" + EffectUi.Name(effect.Type) + "»" + (effect.Enabled ? "" : " (desactivado)"), effect.Id);
+                targets.Add(MaskText.Format(text, effect.Enabled ? "Target.Effect" : "Target.Disabled",
+                    EffectUi.Name(text, effect.Type)), effect.Id);
             }
         }
 
@@ -171,7 +176,7 @@ public static class MaskTargetChoices
             : mask.Options.GetValueOrDefault(MaskOptions.Use) == "effects" ? EffectsZone : "";
         if (!targets.Contains(current))
         {
-            targets.Add("Un efecto que ya no está", current);
+            targets.Add(MaskText.Get(text, "Target.Missing"), current);
         }
 
         return (targets, targets.IndexOf(current));

@@ -1,3 +1,6 @@
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
+
 namespace Rodaje.App.Tests.Inspector;
 
 public sealed class DestructiveActionSafetyTests
@@ -10,7 +13,9 @@ public sealed class DestructiveActionSafetyTests
 
         Assert.Contains("DialogGate.ShowAsync(dialog)", action, StringComparison.Ordinal);
         Assert.Contains("DefaultButton = ContentDialogButton.Close", action, StringComparison.Ordinal);
-        Assert.Contains("CloseButtonText = \"Cancelar\"", action, StringComparison.Ordinal);
+        Assert.Contains("CloseButtonText = Get(\"Cancel\")", action, StringComparison.Ordinal);
+        Assert.Equal("Cancel", MaskText.Get(new UiText("en"), "Cancel"));
+        Assert.Equal("Cancelar", MaskText.Get(new UiText("es"), "Cancel"));
         Assert.Contains("!= ContentDialogResult.Primary", action, StringComparison.Ordinal);
         Assert.Contains("Run(Edits.ClearMaskShapeKeys", action, StringComparison.Ordinal);
         Assert.True(action.IndexOf("DialogGate.ShowAsync(dialog)", StringComparison.Ordinal)

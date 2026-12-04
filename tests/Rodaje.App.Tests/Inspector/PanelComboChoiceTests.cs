@@ -505,17 +505,18 @@ public class PanelComboChoiceTests
     [Fact]
     public void Mascaras_Destinos_TextoYUnEfectoQueYaNoEsta()
     {
+        var text = new UiText("es");
         Clip clip = MaskedClip(out EffectInstance mask);
-        (ChoiceList<string> list, int selected) = MaskTargetChoices.Build(clip, mask);
-        Assert.Equal(["La capa (recorta el clip)", "Zona de los efectos con «Dónde» (no recorta)", "Solo «" + EffectUi.Name(BuiltInEffects.Color) + "»",
-            "Solo «" + EffectUi.Name(BuiltInEffects.Color) + "» (desactivado)"], list.Labels);
+        (ChoiceList<string> list, int selected) = MaskTargetChoices.Build(text, clip, mask);
+        Assert.Equal(["La capa (recorta el clip)", "Zona de los efectos con «Dónde» (no recorta)", "Solo «" + EffectUi.Name(text, BuiltInEffects.Color) + "»",
+            "Solo «" + EffectUi.Name(text, BuiltInEffects.Color) + "» (desactivado)"], list.Labels);
         Assert.Equal(0, selected);
 
         mask.Options[O.Use] = "effects";
-        Assert.Equal(1, MaskTargetChoices.Build(clip, mask).Selected);
+        Assert.Equal(1, MaskTargetChoices.Build(text, clip, mask).Selected);
 
         mask.Options[O.Target] = "quitado";
-        (ChoiceList<string> missing, int missingSelected) = MaskTargetChoices.Build(clip, mask);
+        (ChoiceList<string> missing, int missingSelected) = MaskTargetChoices.Build(text, clip, mask);
         Assert.Equal("Un efecto que ya no está", missing.Labels[missingSelected]);
         Assert.Equal(ComboUpdate.Rebuild, ComboChoices.Update(missing, list, false));
 
