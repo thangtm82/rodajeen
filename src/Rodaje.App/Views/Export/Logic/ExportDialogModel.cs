@@ -365,8 +365,15 @@ public sealed class ExportDialogModel
 
         string[] names = [.. presetIds.Select(id => ExportPresetLibrary.Find(_preferences, id))
             .Where(p => p is { Settings.Video: not null } && !FfmpegPipeSinkOptions.AllowsSoftSubtitles(p.Settings.Container))
-            .Select(p => $"«{p!.Name}»")];
-        return names.Length == 0 ? null : $"{string.Join(", ", names)}: el formato no admite subtítulos aparte; irán quemados en la imagen.";
+            .Select(p => _text is { } text ? ExportVersionsText.Quote(text, ExportDialogText.Preset(text, p!).Name) : $"«{p!.Name}»")];
+        if (names.Length == 0)
+        {
+            return null;
+        }
+
+        string list = string.Join(", ", names);
+        return _text is { } ui ? ExportVersionsText.Format(ui, "BurnedSubtitles", list)
+            : $"{list}: el formato no admite subtítulos aparte; irán quemados en la imagen.";
     }
 
     public void SelectPreset(string id)
@@ -491,6 +498,9 @@ public sealed class ExportDialogModel
         return settings;
     }
 
+    internal string VersionFolder => Path.GetDirectoryName(OutputPath) is { Length: > 0 } dir
+        ? dir : Services.AppDataPaths.UserFolder(Environment.SpecialFolder.MyVideos);
+
     /// <summary>
     /// «Exportar varias versiones»: una petición por preajuste, con el rango, el rendimiento, los subtítulos y la carpeta de
     /// ahora y el nombre del archivo más el del preajuste («Viaje - YouTube 1080p.mp4»; con un número si ya existe). Un
@@ -504,18 +514,19 @@ public sealed class ExportDialogModel
     {
         ArgumentNullException.ThrowIfNull(presetIds);
         ArgumentNullException.ThrowIfNull(projectCopy);
-        if (VersionProblems is { Count: > 0 } problems)
+        if (GetVersionProblems(_text) is { Count: > 0 } problems)
         {
             throw new InvalidOperationException(string.Join(" ", problems));
         }
 
-        string folder = Path.GetDirectoryName(OutputPath) is { Length: > 0 } dir ? dir : Services.AppDataPaths.UserFolder(Environment.SpecialFolder.MyVideos);
+        string folder = VersionFolder;
         string baseName = Path.GetFileNameWithoutExtension(OutputPath);
         var requests = new List<ExportRequest>();
         var used = new HashSet<string>(PendingOutputs, StringComparer.OrdinalIgnoreCase);
         foreach (string id in presetIds)
         {
-            ExportPreset preset = ExportPresetLibrary.Find(_preferences, id) ?? throw new ArgumentException($"No hay un preajuste «{id}».", nameof(presetIds));
+            ExportPreset preset = ExportPresetLibrary.Find(_preferences, id) ?? throw new ArgumentException(
+                _text is { } ui ? ExportVersionsText.Format(ui, "UnknownPreset", id) : $"No hay un preajuste «{id}».", nameof(presetIds));
             ExportSettings settings = VersionSettings(preset.Settings) with { Subtitles = Settings.Subtitles };
             settings = ExportSettingsEditor.Coerce(settings, Encoders).Settings with { Performance = Performance };
             if (settings.Video is null || !FfmpegPipeSinkOptions.AllowsSoftSubtitles(settings.Container))
@@ -525,7 +536,11 @@ public sealed class ExportDialogModel
 
             if (ExportSettingsEditor.Validate(settings, Encoders) is { Count: > 0 } invalid)
             {
-                throw new ArgumentException($"«{preset.Name}»: {string.Join(" ", invalid.Select(p => p.Message))}", nameof(presetIds));
+                string details = string.Join(" ", invalid.Select(p => ExportPreflightText.Problem(_text, p)));
+                string message = _text is { } text
+                    ? ExportVersionsText.Format(text, "InvalidPreset", ExportDialogText.Preset(text, preset).Name, details)
+                    : $"«{preset.Name}»: {details}";
+                throw new ArgumentException(message, nameof(presetIds));
             }
 
             (EncoderSpec? video, EncoderSpec? audio) = ExportSettingsEditor.Encoders(settings, Encoders);
