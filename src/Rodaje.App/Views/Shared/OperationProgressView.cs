@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Operations;
 
 namespace Rodaje.App.Views.Shared;
@@ -17,9 +18,10 @@ internal sealed partial class OperationProgressView : UserControl
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
+    private readonly UiText _locale = UiText.Current;
     private readonly ProgressBar _bar = new() { Maximum = 1, MinWidth = 120, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _percent = new() { MinWidth = 40, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _cancel = new() { Content = "Cancelar", VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _cancel = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _stalled = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly StackPanel _root;
@@ -48,8 +50,9 @@ internal sealed partial class OperationProgressView : UserControl
             _cancel.IsEnabled = false;
             OnCancel?.Invoke();
         };
-        AutomationProperties.SetName(_bar, "Progreso de la operación");
-        AutomationProperties.SetName(_cancel, "Cancelar la operación");
+        _cancel.Content = _locale.Get("Operation.Cancel");
+        AutomationProperties.SetName(_bar, _locale.Get("Operation.ProgressName"));
+        AutomationProperties.SetName(_cancel, _locale.Get("Operation.CancelName"));
 
         _root = new StackPanel { Spacing = 4, Visibility = Visibility.Collapsed, Children = { row, _text, _stalled } };
         Content = _root;
@@ -127,10 +130,10 @@ internal sealed partial class OperationProgressView : UserControl
             _bar.Value = value;
         }
 
-        Set(_percent, ShowPercent ? s.PercentText : "");
-        Set(_text, s.TextFor(ShowMessage));
-        Set(_stalled, s.StalledText);
-        _stalled.Visibility = s.StalledText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OperationDisplayText labels = OperationDisplayText.For(_locale, s, ShowMessage);
+        Set(_percent, ShowPercent ? labels.Percent : "");
+        Set(_text, labels.Main);
+        Set(_stalled, labels.Stalled);
         Visibility cancel = s.CanCancel && ShowCancel ? Visibility.Visible : Visibility.Collapsed;
         if (_cancel.Visibility != cancel)
         {

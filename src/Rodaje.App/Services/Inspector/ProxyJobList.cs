@@ -1,4 +1,4 @@
-using System.Globalization;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Operations;
 using Rodaje.Media.Proxies;
 
@@ -23,6 +23,14 @@ public sealed class ProxyJobList
     private readonly List<JobRow> _rows = [];
     private readonly Dictionary<string, OperationProgress> _operations = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly UiText _text;
+
+    public ProxyJobList() : this(JobsText.Spanish)
+    {
+    }
+
+    internal ProxyJobList(UiText text) => _text = text;
+
     public IReadOnlyList<JobRow> Rows => _rows;
 
     public int ActiveCount => _rows.Count(r => r.IsActive);
@@ -35,12 +43,15 @@ public sealed class ProxyJobList
         bool tracked = index >= 0;
         JobRow? row = status.State switch
         {
-            ProxyState.Queued => Row(status, "En cola", 0, active: true, operation: Operation(status, null, "En cola")),
-            ProxyState.Generating => Row(status, GeneratingText(status), status.Progress, active: true, operation: Operation(status, status.Progress, null)),
-            ProxyState.Failed => Row(status, "Falló: " + (status.Message ?? "error desconocido"), 0, error: true),
-            ProxyState.Ready when tracked => Row(status, "Listo", 1),
-            ProxyState.Unavailable when tracked => Row(status, status.Message ?? "No se pueden generar proxies", 0, error: true),
-            _ when tracked && _rows[index].IsActive => Row(status, "Cancelado", 0),
+            ProxyState.Queued => QueuedRow(status),
+            ProxyState.Generating => Row(status, JobsText.Generating(_text, status), status.Progress, active: true, operation: Operation(status, status.Progress, null)),
+            ProxyState.Failed => Row(status, JobsText.Format(_text, "Proxy.Failed",
+                status.Message ?? JobsText.Get(_text, "Proxy.UnknownError")), 0, error: true),
+            ProxyState.Ready when tracked => Row(status, JobsText.Get(_text, "Proxy.Ready"), 1),
+            ProxyState.Unavailable when tracked => Row(status, status.Message is { } detail
+                ? JobsText.Format(_text, "Proxy.UnavailableDetail", detail)
+                : JobsText.Get(_text, "Proxy.Unavailable"), 0, error: true),
+            _ when tracked && _rows[index].IsActive => Row(status, JobsText.Get(_text, "Proxy.Cancelled"), 0),
             _ => null,
         };
 
@@ -89,14 +100,9 @@ public sealed class ProxyJobList
         return operation;
     }
 
-    private static string GeneratingText(ProxyStatus status)
+    private JobRow QueuedRow(ProxyStatus status)
     {
-        string text = "Generando · " + Math.Round(status.Progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
-        if (status.Detail is { Speed: > 0 } detail)
-        {
-            text += " · " + detail.Speed.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + "x";
-        }
-
-        return text;
+        string label = JobsText.Get(_text, "Proxy.Queued");
+        return Row(status, label, 0, active: true, operation: Operation(status, null, label));
     }
 }

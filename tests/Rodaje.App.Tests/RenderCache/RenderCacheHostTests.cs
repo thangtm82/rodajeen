@@ -112,6 +112,28 @@ public sealed class RenderCacheHostTests : IDisposable
     }
 
     [Fact]
+    public async Task CancelarNoBorraUnFragmentoYaGuardado()
+    {
+        Project project = Titles(seconds: 4);
+        var sources = new AppRecipeSources(null, _ => false, RenderCacheJob.Chain(""));
+        RenderCacheScan scan = RenderCacheScan.Run(project, "sec", 0, sources.Options(null), true, CancellationToken.None);
+        string movie = Commit(new RenderCacheStore(_folder), scan, first: 30, count: 30);
+        var player = new FakePlayer();
+        using var host = new RenderCacheHost(player, RenderCacheMode.Manual, _folder, 10, null, null, _ => false, () => null,
+            tick: Timeout.InfiniteTimeSpan);
+        host.OnPlan(new RenderCachePlan(project, "sec", 1, 0, 0));
+        await player.NextAsync();
+        host.Request(Time.Zero, Time.FromSeconds(3));
+        Assert.True(host.Status.Pending > 0);
+
+        host.Cancel();
+
+        Assert.Equal(0, host.Status.Pending);
+        Assert.True(File.Exists(movie));
+        Assert.Contains(host.Strip, span => span is { Start: 30, End: 60, State: CacheStripState.Cached });
+    }
+
+    [Fact]
     public async Task Un_trozo_se_calcula_con_el_proyecto_del_que_salieron_sus_huellas_aunque_llegue_otro_plan()
     {
         Project first = Titles(seconds: 3);
