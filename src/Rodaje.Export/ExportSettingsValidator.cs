@@ -32,7 +32,8 @@ public static class ExportSettingsValidator
             {
                 problems.Add(new(v.Alpha && !video.SupportsAlpha ? ExportProblemCode.AlphaNotSupported : ExportProblemCode.PixelFormatNotInEncoder,
                     string.Create(CultureInfo.InvariantCulture,
-                        $"{video.Id} no codifica {v.BitDepth} bits {Name(v.Chroma)}{(v.Alpha ? " con alfa" : "")}.")));
+                        $"{video.Id} no codifica {v.BitDepth} bits {Name(v.Chroma)}{(v.Alpha ? " con alfa" : "")}."),
+                    v.Alpha ? ExportProblemReason.EncoderPixelFormatWithAlpha : ExportProblemReason.EncoderPixelFormat, video.Id, v.BitDepth, Name(v.Chroma)));
             }
 
             CheckRate(v.RateControl, video, problems);
@@ -55,7 +56,7 @@ public static class ExportSettingsValidator
     {
         if (encoder.Codec != codec)
         {
-            problems.Add(new(ExportProblemCode.InvalidValue, $"{encoder.Id} codifica {encoder.Codec}, no {codec}."));
+            problems.Add(new(ExportProblemCode.InvalidValue, $"{encoder.Id} codifica {encoder.Codec}, no {codec}.", ExportProblemReason.CodecMismatch, encoder.Id, encoder.Codec, codec));
         }
     }
 
@@ -63,22 +64,22 @@ public static class ExportSettingsValidator
     {
         if (!encoder.Supports(rate.Mode))
         {
-            problems.Add(new(ExportProblemCode.RateControlNotSupported, $"{encoder.Id} no admite el control de tasa {rate.Mode}."));
+            problems.Add(new(ExportProblemCode.RateControlNotSupported, $"{encoder.Id} no admite el control de tasa {rate.Mode}.", ExportProblemReason.RateControlNotSupported, encoder.Id, rate.Mode));
         }
 
         if (rate.Passes is < 1 or > 2)
         {
-            problems.Add(new(ExportProblemCode.InvalidValue, "Las pasadas son 1 o 2."));
+            problems.Add(new(ExportProblemCode.InvalidValue, "Las pasadas son 1 o 2.", ExportProblemReason.PassCount));
         }
         else if (rate.Passes == 2 && !encoder.SupportsTwoPass)
         {
-            problems.Add(new(ExportProblemCode.TwoPassNotSupported, $"{encoder.Id} no hace dos pasadas."));
+            problems.Add(new(ExportProblemCode.TwoPassNotSupported, $"{encoder.Id} no hace dos pasadas.", ExportProblemReason.TwoPassNotSupported, encoder.Id));
         }
 
         if (rate.Quality is { } quality && encoder.Quality is { } scale && !scale.Contains(quality))
         {
             problems.Add(new(ExportProblemCode.QualityOutOfRange, string.Create(CultureInfo.InvariantCulture,
-                $"{scale.Name} {quality} está fuera de {scale.Min}–{scale.Max} en {encoder.Id}.")));
+                $"{scale.Name} {quality} está fuera de {scale.Min}–{scale.Max} en {encoder.Id}."), ExportProblemReason.QualityOutOfRange, scale.Name, quality, scale.Min, scale.Max, encoder.Id));
         }
 
         bool needsBitrate = rate.Mode is RateControlMode.Vbr or RateControlMode.Cbr
@@ -86,7 +87,7 @@ public static class ExportSettingsValidator
         if ((needsBitrate && rate.BitrateKbps is not > 0) || rate.BitrateKbps <= 0 || rate.MaxBitrateKbps < rate.BitrateKbps
             || rate.TargetSizeBytes <= 0)
         {
-            problems.Add(new(ExportProblemCode.InvalidValue, "La tasa de bits falta o no es coherente (la máxima no puede ser menor que la media)."));
+            problems.Add(new(ExportProblemCode.InvalidValue, "La tasa de bits falta o no es coherente (la máxima no puede ser menor que la media).", ExportProblemReason.Bitrate));
         }
     }
 
@@ -94,19 +95,19 @@ public static class ExportSettingsValidator
     {
         if (v.Level is { } level && encoder.Levels.Count > 0 && !encoder.Levels.Contains(level))
         {
-            problems.Add(new(ExportProblemCode.LevelUnknown, $"{encoder.Id} no tiene el nivel {level}."));
+            problems.Add(new(ExportProblemCode.LevelUnknown, $"{encoder.Id} no tiene el nivel {level}.", ExportProblemReason.LevelUnknown, encoder.Id, level));
         }
 
         if (v.Gop.BFrames > encoder.MaxBFrames)
         {
             problems.Add(new(ExportProblemCode.TooManyBFrames, string.Create(CultureInfo.InvariantCulture,
-                $"{encoder.Id} admite hasta {encoder.MaxBFrames} cuadros B.")));
+                $"{encoder.Id} admite hasta {encoder.MaxBFrames} cuadros B."), ExportProblemReason.TooManyBFrames, encoder.Id, encoder.MaxBFrames));
         }
 
         if (v.Width <= 0 || v.Height <= 0 || v.Width > ExportVideoFormat.MaxDimension || v.Height > ExportVideoFormat.MaxDimension
             || v.Crop is { Width: <= 0 } or { Height: <= 0 } or { X: < 0 } or { Y: < 0 } || v.Gop.KeyframeSeconds <= 0 || v.Gop.Length <= 0)
         {
-            problems.Add(new(ExportProblemCode.InvalidValue, "El tamaño, el recorte o el GOP tienen un valor imposible."));
+            problems.Add(new(ExportProblemCode.InvalidValue, "El tamaño, el recorte o el GOP tienen un valor imposible.", ExportProblemReason.GeometryOrGop));
         }
 
         // Las mismas tasas que una secuencia: una de un preajuste importado a mano (por ejemplo {"num": 9223372036854775807})
@@ -114,7 +115,7 @@ public static class ExportSettingsValidator
         if (v.FrameRate is { } rate && !Sequence.IsValidFrameRate(rate))
         {
             problems.Add(new(ExportProblemCode.InvalidValue, string.Create(CultureInfo.InvariantCulture,
-                $"La tasa de la salida ({rate}) tiene que estar entre 1 y {Sequence.MaxFrameRate} cuadros por segundo.")));
+                $"La tasa de la salida ({rate}) tiene que estar entre 1 y {Sequence.MaxFrameRate} cuadros por segundo."), ExportProblemReason.FrameRate, rate, Sequence.MaxFrameRate));
         }
     }
 
@@ -129,18 +130,18 @@ public static class ExportSettingsValidator
         {
             if (encoder.Codec != ExportCodec.ProRes)
             {
-                problems.Add(new(ExportProblemCode.InvalidValue, $"{encoder.Id} no codifica entrelazado: usa ProRes."));
+                problems.Add(new(ExportProblemCode.InvalidValue, $"{encoder.Id} no codifica entrelazado: usa ProRes.", ExportProblemReason.InterlaceCodec, encoder.Id));
             }
 
             if (v.FrameRate is null)
             {
-                problems.Add(new(ExportProblemCode.InvalidValue, "Un video entrelazado necesita una tasa de cuadros fija."));
+                problems.Add(new(ExportProblemCode.InvalidValue, "Un video entrelazado necesita una tasa de cuadros fija.", ExportProblemReason.InterlaceFrameRate));
             }
 
             // Sin formato de píxel ya hay un problema que lo dice; el paso del alto depende de su croma.
             if (v.Height is { } h && pixels is { } format && h % format.InterlacedHeightStep() != 0)
             {
-                problems.Add(new(ExportProblemCode.InvalidValue, InterlacedHeightMessage(format)));
+                problems.Add(new(ExportProblemCode.InvalidValue, InterlacedHeightMessage(format), ExportProblemReason.InterlaceHeight, format.InterlacedHeightStep()));
             }
         }
 
@@ -148,12 +149,12 @@ public static class ExportSettingsValidator
         {
             if (container is not (ExportContainer.Mp4 or ExportContainer.Mov))
             {
-                problems.Add(new(ExportProblemCode.InvalidValue, "Los metadatos de video 360 van en MP4 o MOV."));
+                problems.Add(new(ExportProblemCode.InvalidValue, "Los metadatos de video 360 van en MP4 o MOV.", ExportProblemReason.ProjectionContainer));
             }
 
             if (v.Width is { } w && v.Height is { } h && w != 2 * h)
             {
-                problems.Add(new(ExportProblemCode.InvalidValue, "Un video 360 equirectangular es 2:1 (por ejemplo 3840×1920)."));
+                problems.Add(new(ExportProblemCode.InvalidValue, "Un video 360 equirectangular es 2:1 (por ejemplo 3840×1920).", ExportProblemReason.ProjectionRatio));
             }
         }
     }
@@ -169,13 +170,13 @@ public static class ExportSettingsValidator
         if (encoder.MaxSide is { } side && Math.Max(width, height) > side)
         {
             problems.Add(new(ExportProblemCode.InvalidValue, string.Create(CultureInfo.InvariantCulture,
-                $"{encoder.Id} codifica hasta {side} px por lado y la salida sería de {width}×{height}: elige un tamaño menor, o HEVC o AV1.")));
+                $"{encoder.Id} codifica hasta {side} px por lado y la salida sería de {width}×{height}: elige un tamaño menor, o HEVC o AV1."), ExportProblemReason.MaxSide, encoder.Id, side, width, height));
         }
 
         if (encoder.MaxFrameRate is { } fps && frameRate.ToDouble() > fps)
         {
             problems.Add(new(ExportProblemCode.InvalidValue, string.Create(CultureInfo.InvariantCulture,
-                $"{encoder.Id} codifica hasta {fps} cuadros por segundo y la salida va a {frameRate.ToDouble():0.###}: elige una tasa menor u otro codificador.")));
+                $"{encoder.Id} codifica hasta {fps} cuadros por segundo y la salida va a {frameRate.ToDouble():0.###}: elige una tasa menor u otro codificador."), ExportProblemReason.MaxFrameRate, encoder.Id, fps, frameRate.ToDouble()));
         }
 
         return problems;
@@ -191,18 +192,18 @@ public static class ExportSettingsValidator
         if (encoder.SampleRates.Count > 0 && !encoder.SampleRates.Contains(a.SampleRate))
         {
             problems.Add(new(ExportProblemCode.SampleRateNotSupported, string.Create(CultureInfo.InvariantCulture,
-                $"{encoder.Id} no admite {a.SampleRate} Hz.")));
+                $"{encoder.Id} no admite {a.SampleRate} Hz."), ExportProblemReason.SampleRateNotSupported, encoder.Id, a.SampleRate));
         }
 
         if (a.Channels < 1 || (encoder.MaxChannels > 0 && a.Channels > encoder.MaxChannels))
         {
             problems.Add(new(ExportProblemCode.TooManyChannels, string.Create(CultureInfo.InvariantCulture,
-                $"{encoder.Id} no admite {a.Channels} canales.")));
+                $"{encoder.Id} no admite {a.Channels} canales."), ExportProblemReason.TooManyChannels, encoder.Id, a.Channels));
         }
 
         if (a.Loudness is { } loudness && (loudness.Lufs is < -70 or > 0 || loudness.MaxTruePeakDbtp is < -20 or > 0))
         {
-            problems.Add(new(ExportProblemCode.InvalidValue, "El objetivo de sonoridad está fuera de −70…0 LUFS o el pico fuera de −20…0 dBTP."));
+            problems.Add(new(ExportProblemCode.InvalidValue, "El objetivo de sonoridad está fuera de −70…0 LUFS o el pico fuera de −20…0 dBTP.", ExportProblemReason.Loudness));
         }
     }
 

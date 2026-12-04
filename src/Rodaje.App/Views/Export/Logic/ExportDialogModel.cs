@@ -273,50 +273,62 @@ public sealed class ExportDialogModel
             : check;
 
     /// <summary>Lo que impide exportar (vacío si se puede); la ruta que ya existe no impide, pide confirmar.</summary>
-    public IReadOnlyList<string> Problems => [.. ExportSettingsEditor.Validate(Settings, Encoders).Select(p => p.Message), .. OutputProblems, .. VersionProblems];
+    public IReadOnlyList<string> Problems => GetProblems(null);
+
+    internal IReadOnlyList<string> GetProblems(UiText? text) =>
+        [.. ExportSettingsEditor.Validate(Settings, Encoders).Select(p => ExportPreflightText.Problem(text, p)),
+            .. OutputProblems.Select(p => ExportPreflightText.Problem(text, p)), .. GetVersionProblems(text)];
 
     /// <summary>Lo que el codificador no hace con el tamaño y la tasa reales (H.264 por GPU sobre una secuencia 8K, 240 fps).</summary>
-    private IEnumerable<string> OutputProblems => Settings.Video is not null && VideoEncoder is { } encoder
-        ? ExportSettingsValidator.CheckOutput(encoder, OutputSize.Width, OutputSize.Height, FrameRate).Select(p => p.Message)
+    private IReadOnlyList<ExportProblem> OutputProblems => Settings.Video is not null && VideoEncoder is { } encoder
+        ? ExportSettingsValidator.CheckOutput(encoder, OutputSize.Width, OutputSize.Height, FrameRate)
         : [];
 
     /// <summary>Los nombres de los medios del proyecto que solo tienen la copia ligera de la sala (B14).</summary>
     public IReadOnlyList<string> ProxyOnlyMedia { get; }
 
     /// <summary>Lo que impide exportar sea cual sea el preajuste (duración y destino): es lo que frena «Varias versiones».</summary>
-    public IReadOnlyList<string> VersionProblems
+    public IReadOnlyList<string> VersionProblems => GetVersionProblems(null);
+
+    private List<string> GetVersionProblems(UiText? text)
     {
-        get
+        var problems = new List<string>();
+        if (Duration.Ticks <= 0)
         {
-            var problems = new List<string>();
-            if (Duration.Ticks <= 0)
-            {
-                problems.Add("La secuencia está vacía: no hay nada que exportar.");
-            }
-
-            // La copia ligera es para editar, no para sacar la película: con el original faltando, exportar aquí
-            // produciría un archivo con la calidad del proxy. B16 traerá la exportación encargada al anfitrión.
-            if (ProxyOnlyMedia.Count > 0)
-            {
-                problems.Add(ProxyOnlyMedia.Count == 1
-                    ? $"«{ProxyOnlyMedia[0]}» solo tiene su copia ligera de la sala. Exporta en el anfitrión."
-                    : $"{ProxyOnlyMedia.Count} medios solo tienen su copia ligera de la sala. Exporta en el anfitrión.");
-            }
-
-            if (OutputCheck is not (OutputCheck.Ok or OutputCheck.Exists))
-            {
-                problems.Add(ExportRanges.Describe(OutputCheck)!);
-            }
-
-            if (RoomGuest && MissingOriginals)
-            {
-                problems.Add("No están los archivos originales de los medios en este equipo: exportar aquí no se ofrece. "
-                    + "Usa «Exportar en el anfitrión»: sale en el equipo de quien hospeda la sala, con la copia compartida del proyecto.");
-            }
-
-            return problems;
+            problems.Add(EmptySequence(text));
         }
+
+        // La copia ligera es para editar, no para sacar la película: no se exporta con calidad de proxy.
+        if (ProxyOnlyMedia.Count == 1)
+        {
+            problems.Add(text is null ? $"«{ProxyOnlyMedia[0]}» solo tiene su copia ligera de la sala. Exporta en el anfitrión."
+                : ExportPreflightText.Format(text, "SingleRoomProxy", ProxyOnlyMedia[0]));
+        }
+        else if (ProxyOnlyMedia.Count > 1)
+        {
+            problems.Add(text is null ? $"{ProxyOnlyMedia.Count} medios solo tienen su copia ligera de la sala. Exporta en el anfitrión."
+                : ExportPreflightText.Format(text, "MultipleRoomProxies", ProxyOnlyMedia.Count));
+        }
+
+        OutputCheck check = OutputCheck;
+        if (check is not (OutputCheck.Ok or OutputCheck.Exists))
+        {
+            problems.Add((text is null ? ExportRanges.Describe(check) : ExportDialogText.OutputNote(text, check))!);
+        }
+
+        if (RoomGuest && MissingOriginals)
+        {
+            problems.Add(text is null
+                ? "No están los archivos originales de los medios en este equipo: exportar aquí no se ofrece. "
+                    + "Usa «Exportar en el anfitrión»: sale en el equipo de quien hospeda la sala, con la copia compartida del proyecto."
+                : ExportPreflightText.Format(text, "RoomOriginalsMissing"));
+        }
+
+        return problems;
     }
+
+    private static string EmptySequence(UiText? text) => text is null ? "La secuencia está vacía: no hay nada que exportar."
+        : ExportPreflightText.Format(text, "EmptySequence");
 
     /// <summary>Lo que impide «Exportar en el anfitrión» (los ajustes y la duración; el destino lo elige el anfitrión, no la ruta de aquí).</summary>
     public IReadOnlyList<string> HostProblems
@@ -326,7 +338,7 @@ public sealed class ExportDialogModel
             var problems = new List<string>();
             if (Duration.Ticks <= 0)
             {
-                problems.Add("La secuencia está vacía: no hay nada que exportar.");
+                problems.Add(EmptySequence(null));
             }
 
             problems.AddRange(ExportSettingsEditor.Validate(Settings, Encoders).Select(p => p.Message));
@@ -554,7 +566,7 @@ public sealed class ExportDialogModel
 
     private void ApplySettings(ExportSettings settings, bool keepPreset)
     {
-        CoercedSettings coerced = ExportSettingsEditor.Coerce(settings, Encoders);
+        CoercedSettings coerced = ExportSettingsEditor.CoerceForDisplay(settings, Encoders, _text);
         Settings = coerced.Settings;
         Adjustments = coerced.Changes;
         if (Settings.Video is { } video && !SizeChoices.Any(z => z.Width == video.Width && z.Height == video.Height))

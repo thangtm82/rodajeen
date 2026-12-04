@@ -24,8 +24,55 @@ public enum ExportProblemCode
     InvalidValue,
 }
 
-/// <summary>Un problema de la combinación elegida, con el motivo en español.</summary>
-public sealed record ExportProblem(ExportProblemCode Code, string Message);
+/// <summary>An export problem with its original diagnostic and optional structured display detail.</summary>
+public sealed record ExportProblem(ExportProblemCode Code, string Message)
+{
+    public ExportProblem(ExportProblemCode code, string message, ExportProblemReason reason, params object[] arguments) : this(code, message)
+    {
+        Display = new ExportProblemDisplay(reason, arguments);
+    }
+
+    public ExportProblemDisplay? Display { get; }
+}
+
+/// <summary>Stable reasons for display. Several distinct reasons may share the same broad problem code.</summary>
+public enum ExportProblemReason
+{
+    NoStreams,
+    NoAudioInContainer,
+    AudioCodecNotInContainer,
+    AudioOnlyContainer,
+    VideoCodecNotInContainer,
+    PixelFormatNotAccepted,
+    ProfileUnknown,
+    PixelFormatNotInProfile,
+    EncoderPixelFormatWithAlpha,
+    EncoderPixelFormat,
+    CodecMismatch,
+    RateControlNotSupported,
+    PassCount,
+    TwoPassNotSupported,
+    QualityOutOfRange,
+    Bitrate,
+    LevelUnknown,
+    TooManyBFrames,
+    GeometryOrGop,
+    FrameRate,
+    InterlaceCodec,
+    InterlaceFrameRate,
+    InterlaceHeight,
+    ProjectionContainer,
+    ProjectionRatio,
+    MaxSide,
+    MaxFrameRate,
+    SampleRateNotSupported,
+    TooManyChannels,
+    Loudness,
+    NoH26xEncoder,
+    NoEncoder,
+}
+
+public sealed record ExportProblemDisplay(ExportProblemReason Reason, IReadOnlyList<object> Arguments);
 
 /// <summary>
 /// Matriz contenedor × códec (y, con <see cref="EncoderSpec"/>, × píxel × perfil): qué se puede ofrecer en el diálogo.
@@ -96,7 +143,7 @@ public static class ExportCompatibility
         Row row = Get(container);
         if (video is null && audio is null)
         {
-            problems.Add(new(ExportProblemCode.NoStreams, "No hay ni video ni audio que exportar."));
+            problems.Add(new(ExportProblemCode.NoStreams, "No hay ni video ni audio que exportar.", ExportProblemReason.NoStreams));
         }
 
         if (video is not null)
@@ -108,12 +155,13 @@ public static class ExportCompatibility
         {
             if (row.Audio.Count == 0)
             {
-                problems.Add(new(ExportProblemCode.NoAudioInContainer, $"{Name(container)} no lleva audio."));
+                problems.Add(new(ExportProblemCode.NoAudioInContainer, $"{Name(container)} no lleva audio.", ExportProblemReason.NoAudioInContainer, container));
             }
             else if (!row.Audio.Contains(audio.Codec))
             {
                 problems.Add(new(ExportProblemCode.AudioCodecNotInContainer,
-                    $"{Name(container)} no admite audio {audio.Codec}; admite {string.Join(", ", row.Audio)}."));
+                    $"{Name(container)} no admite audio {audio.Codec}; admite {string.Join(", ", row.Audio)}.",
+                    ExportProblemReason.AudioCodecNotInContainer, container, audio.Codec, row.Audio));
             }
         }
 
@@ -140,20 +188,21 @@ public static class ExportCompatibility
 
         if (row.Video.Count == 0)
         {
-            problems.Add(new(ExportProblemCode.AudioOnlyContainer, $"{Name(container)} es solo de audio."));
+            problems.Add(new(ExportProblemCode.AudioOnlyContainer, $"{Name(container)} es solo de audio.", ExportProblemReason.AudioOnlyContainer, container));
             return;
         }
 
         if (!row.Video.Contains(video.Codec))
         {
             problems.Add(new(ExportProblemCode.VideoCodecNotInContainer,
-                $"{Name(container)} no admite {video.Codec}; admite {string.Join(", ", row.Video)}."));
+                $"{Name(container)} no admite {video.Codec}; admite {string.Join(", ", row.Video)}.",
+                ExportProblemReason.VideoCodecNotInContainer, container, video.Codec, row.Video));
         }
 
         if (pixelFormat is { } pixels && !video.PixelFormats.Contains(pixels))
         {
             problems.Add(new(pixels.HasAlpha() && !video.SupportsAlpha ? ExportProblemCode.AlphaNotSupported : ExportProblemCode.PixelFormatNotInEncoder,
-                $"{video.Id} no acepta {pixels.FfmpegName()}."));
+                $"{video.Id} no acepta {pixels.FfmpegName()}.", ExportProblemReason.PixelFormatNotAccepted, video.Id, pixels.FfmpegName()));
         }
 
         if (profile is not null)
@@ -161,11 +210,11 @@ public static class ExportCompatibility
             EncoderProfile? match = video.Profiles.FirstOrDefault(p => p.Id == profile);
             if (match is null)
             {
-                problems.Add(new(ExportProblemCode.ProfileUnknown, $"{video.Id} no tiene el perfil «{profile}»."));
+                problems.Add(new(ExportProblemCode.ProfileUnknown, $"{video.Id} no tiene el perfil «{profile}».", ExportProblemReason.ProfileUnknown, video.Id, profile));
             }
             else if (pixelFormat is { } chosen && !match.Allows(chosen))
             {
-                problems.Add(new(ExportProblemCode.PixelFormatNotInProfile, $"El perfil {match.Name} no admite {chosen.FfmpegName()}."));
+                problems.Add(new(ExportProblemCode.PixelFormatNotInProfile, $"El perfil {match.Name} no admite {chosen.FfmpegName()}.", ExportProblemReason.PixelFormatNotInProfile, match.Name, chosen.FfmpegName()));
             }
         }
     }

@@ -1,9 +1,10 @@
+using Rodaje.App.Localization;
 using Rodaje.Export;
 using Rodaje.Media.Export;
 
 namespace Rodaje.App.Views.Export;
 
-/// <summary>Unos ajustes llevados a lo que se puede exportar, y qué se cambió para lograrlo (en español).</summary>
+/// <summary>Unos ajustes llevados a lo que se puede exportar, y qué se cambió para lograrlo.</summary>
 public sealed record CoercedSettings(ExportSettings Settings, IReadOnlyList<string> Changes);
 
 /// <summary>
@@ -13,7 +14,9 @@ public sealed record CoercedSettings(ExportSettings Settings, IReadOnlyList<stri
 /// </summary>
 public static class ExportSettingsEditor
 {
-    public static CoercedSettings Coerce(ExportSettings settings, IReadOnlyList<EncoderSpec> encoders)
+    public static CoercedSettings Coerce(ExportSettings settings, IReadOnlyList<EncoderSpec> encoders) => CoerceForDisplay(settings, encoders, null);
+
+    internal static CoercedSettings CoerceForDisplay(ExportSettings settings, IReadOnlyList<EncoderSpec> encoders, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(encoders);
@@ -23,12 +26,13 @@ public static class ExportSettingsEditor
         if (!containers.Contains(container) && containers.Count > 0)
         {
             ExportContainer next = containers.Contains(ExportContainer.Mp4) ? ExportContainer.Mp4 : containers[0];
-            changes.Add($"No hay codificadores para {ExportChoices.ContainerName(container)} en este equipo: se usa {ExportChoices.ContainerName(next)}.");
+            changes.Add(text is null ? $"No hay codificadores para {ExportChoices.ContainerName(container)} en este equipo: se usa {ExportChoices.ContainerName(next)}."
+                : ExportPreflightText.Format(text, "Coerce.Container", ExportAdvancedText.Container(text, container), ExportAdvancedText.Container(text, next)));
             container = next;
         }
 
-        VideoExportSettings? video = CoerceVideo(settings.Video, container, encoders, changes);
-        AudioExportSettings? audio = CoerceAudio(settings.Audio, container, encoders, changes);
+        VideoExportSettings? video = CoerceVideo(settings.Video, container, encoders, changes, text);
+        AudioExportSettings? audio = CoerceAudio(settings.Audio, container, encoders, changes, text);
         if (audio is null && video is null && container.IsAudioOnly() && ExportChoices.AudioCodecs(container, encoders) is [var first, ..])
         {
             audio = DefaultAudio(first, encoders);
@@ -55,9 +59,10 @@ public static class ExportSettingsEditor
         (EncoderSpec? video, EncoderSpec? audio) = Encoders(settings, encoders);
         if ((settings.Video is not null && video is null) || (settings.Audio is not null && audio is null))
         {
-            return [new ExportProblem(ExportProblemCode.InvalidValue, settings.Video?.Codec is ExportCodec.H264 or ExportCodec.Hevc && video is null
-                ? NoH26xMessage
-                : "Este equipo no tiene un codificador para el formato elegido.")];
+            bool noH26x = settings.Video?.Codec is ExportCodec.H264 or ExportCodec.Hevc && video is null;
+            return [new ExportProblem(ExportProblemCode.InvalidValue,
+                noH26x ? NoH26xMessage : "Este equipo no tiene un codificador para el formato elegido.",
+                noH26x ? ExportProblemReason.NoH26xEncoder : ExportProblemReason.NoEncoder)];
         }
 
         return ExportSettingsValidator.Validate(settings, video, audio);
@@ -92,7 +97,7 @@ public static class ExportSettingsEditor
     }
 
     private static VideoExportSettings? CoerceVideo(VideoExportSettings? video, ExportContainer container, IReadOnlyList<EncoderSpec> encoders,
-        List<string> changes)
+        List<string> changes, UiText? text)
     {
         string where = ExportChoices.ContainerName(container);
         if (container.IsAudioOnly())
@@ -122,7 +127,8 @@ public static class ExportSettingsEditor
         if (!codecs.Contains(codec) || ExportChoices.Resolve(codec, video.EncoderId, encoders) is null)
         {
             codec = codecs.FirstOrDefault(c => ExportChoices.DefaultEncoder(c, encoders) is not null, codecs[0]);
-            changes.Add($"{where} no admite {ExportChoices.CodecName(video.Codec)} en este equipo: se usa {ExportChoices.CodecName(codec)}.");
+            changes.Add(text is null ? $"{where} no admite {ExportChoices.CodecName(video.Codec)} en este equipo: se usa {ExportChoices.CodecName(codec)}."
+                : ExportPreflightText.Format(text, "Coerce.VideoCodec", ExportAdvancedText.Container(text, container), ExportAdvancedText.Codec(text, video.Codec), ExportAdvancedText.Codec(text, codec)));
             video = DefaultVideo(codec, encoders) with
             {
                 Width = video.Width, Height = video.Height, Fit = video.Fit, FrameRate = video.FrameRate,
@@ -137,13 +143,15 @@ public static class ExportSettingsEditor
         if (!depths.Contains(bitDepth))
         {
             bitDepth = depths.Contains(8) ? 8 : depths[0];
-            changes.Add($"{spec.Id} no codifica {video.BitDepth} bits: se usan {bitDepth}.");
+            changes.Add(text is null ? $"{spec.Id} no codifica {video.BitDepth} bits: se usan {bitDepth}."
+                : ExportPreflightText.Format(text, "Coerce.BitDepth", spec.Id, video.BitDepth, bitDepth));
         }
 
         bool alpha = video.Alpha && spec.PixelFormats.Any(f => f.HasAlpha() && f.BitDepth() == bitDepth);
         if (video.Alpha && !alpha)
         {
-            changes.Add($"{spec.Id} no guarda transparencia: se exporta sin alfa.");
+            changes.Add(text is null ? $"{spec.Id} no guarda transparencia: se exporta sin alfa."
+                : ExportPreflightText.Format(text, "Coerce.Alpha", spec.Id));
         }
 
         ChromaSubsampling chroma = video.Chroma;
@@ -163,13 +171,21 @@ public static class ExportSettingsEditor
         if (profile is not null && (spec.Profiles.FirstOrDefault(p => p.Id == profile) is not { } known || (pixels is { } px && !known.Allows(px))))
         {
             string? next = ExportChoices.Profiles(spec, pixels) is [var firstProfile, ..] ? firstProfile.Id : null;
-            changes.Add(next is null
-                ? $"{spec.Id} no tiene el perfil «{profile}»: se deja el de por defecto."
-                : $"El perfil «{profile}» no vale aquí: se usa «{spec.Profiles.First(p => p.Id == next).Name}».");
+            if (next is null)
+            {
+                changes.Add(text is null ? $"{spec.Id} no tiene el perfil «{profile}»: se deja el de por defecto."
+                    : ExportPreflightText.Format(text, "Coerce.ProfileDefault", spec.Id, profile));
+            }
+            else
+            {
+                string name = spec.Profiles.First(p => p.Id == next).Name;
+                changes.Add(text is null ? $"El perfil «{profile}» no vale aquí: se usa «{name}»."
+                    : ExportPreflightText.Format(text, "Coerce.Profile", profile, name));
+            }
             profile = next;
         }
 
-        RateControl rate = CoerceRate(video.RateControl, spec, changes);
+        RateControl rate = CoerceRate(video.RateControl, spec, changes, text);
         GopSettings gop = video.Gop;
         if (gop.BFrames > spec.MaxBFrames)
         {
@@ -193,7 +209,7 @@ public static class ExportSettingsEditor
     }
 
     private static AudioExportSettings? CoerceAudio(AudioExportSettings? audio, ExportContainer container, IReadOnlyList<EncoderSpec> encoders,
-        List<string> changes)
+        List<string> changes, UiText? text)
     {
         string where = ExportChoices.ContainerName(container);
         if (audio is null)
@@ -203,21 +219,24 @@ public static class ExportSettingsEditor
 
         if (!container.AllowsAudio())
         {
-            changes.Add($"{where} no lleva sonido: se exporta sin audio.");
+            changes.Add(text is null ? $"{where} no lleva sonido: se exporta sin audio."
+                : ExportPreflightText.Format(text, "Coerce.NoAudio", ExportAdvancedText.Container(text, container)));
             return null;
         }
 
         IReadOnlyList<ExportCodec> codecs = ExportChoices.AudioCodecs(container, encoders);
         if (codecs.Count == 0)
         {
-            changes.Add($"No hay codificador de audio para {where}: se exporta sin audio.");
+            changes.Add(text is null ? $"No hay codificador de audio para {where}: se exporta sin audio."
+                : ExportPreflightText.Format(text, "Coerce.NoAudioEncoder", ExportAdvancedText.Container(text, container)));
             return null;
         }
 
         if (!codecs.Contains(audio.Codec))
         {
             ExportCodec codec = codecs[0];
-            changes.Add($"{where} no admite audio {ExportChoices.CodecName(audio.Codec)}: se usa {ExportChoices.CodecName(codec)}.");
+            changes.Add(text is null ? $"{where} no admite audio {ExportChoices.CodecName(audio.Codec)}: se usa {ExportChoices.CodecName(codec)}."
+                : ExportPreflightText.Format(text, "Coerce.AudioCodec", ExportAdvancedText.Container(text, container), ExportAdvancedText.Codec(text, audio.Codec), ExportAdvancedText.Codec(text, codec)));
             audio = DefaultAudio(codec, encoders) with { Channels = audio.Channels, SampleRate = audio.SampleRate, Loudness = audio.Loudness };
         }
 
@@ -242,7 +261,7 @@ public static class ExportSettingsEditor
         };
     }
 
-    private static RateControl CoerceRate(RateControl rate, EncoderSpec spec, List<string> changes)
+    private static RateControl CoerceRate(RateControl rate, EncoderSpec spec, List<string> changes, UiText? text)
     {
         if (!spec.Supports(rate.Mode) || (rate.TargetSizeBytes is not null && !spec.SupportsTwoPass))
         {
@@ -250,7 +269,10 @@ public static class ExportSettingsEditor
             if (rate.Mode is not (RateControlMode.Lossless or RateControlMode.ProfileDefined)
                 || next.Mode is not (RateControlMode.Lossless or RateControlMode.ProfileDefined))
             {
-                changes.Add($"{spec.Id} no admite «{ExportChoices.RateChoiceName(ExportChoices.RateChoiceOf(rate.Mode, rate.TargetSizeBytes is not null))}»: se usa «{ExportChoices.RateChoiceName(ExportChoices.RateChoiceOf(next.Mode))}».");
+                RateChoice from = ExportChoices.RateChoiceOf(rate.Mode, rate.TargetSizeBytes is not null);
+                RateChoice to = ExportChoices.RateChoiceOf(next.Mode);
+                changes.Add(text is null ? $"{spec.Id} no admite «{ExportChoices.RateChoiceName(from)}»: se usa «{ExportChoices.RateChoiceName(to)}»."
+                    : ExportPreflightText.Format(text, "Coerce.Rate", spec.Id, ExportAdvancedText.Rate(text, from), ExportAdvancedText.Rate(text, to)));
             }
 
             return next;
