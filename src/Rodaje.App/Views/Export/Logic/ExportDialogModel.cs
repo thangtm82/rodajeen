@@ -16,6 +16,7 @@ public sealed class ExportDialogModel
 {
     private readonly ExportPreferences _preferences;
     private readonly Sequence _sequence;
+    private readonly UiText? _text;
     private readonly List<SizeChoice> _presetSizes = [];
 
     /// <param name="marks">Las marcas I y O de la secuencia: con ellas, el rango propuesto es «Entre la entrada y la salida».</param>
@@ -36,6 +37,7 @@ public sealed class ExportDialogModel
         ArgumentNullException.ThrowIfNull(encoders);
         _preferences = preferences;
         _sequence = sequence;
+        _text = text;
         Encoders = encoders;
         ProxyOnlyMedia = proxyOnlyMedia ?? [];
         Ranges = ExportRanges.Choices(sequence, selectedClipIds ?? [], marks, text);
@@ -176,13 +178,24 @@ public sealed class ExportDialogModel
 
     /// <summary>Los textos del desplegable de tasas, en el orden de <see cref="ExportGeometry.FrameRates"/>.</summary>
     public IReadOnlyList<string> FrameRateLabels =>
-        [.. ExportGeometry.FrameRates.Select(f => f.Rate is null ? $"Como la secuencia ({ExportText.Number(SequenceFrameRate.ToDouble(), 3)})" : f.Label)];
+        [.. ExportGeometry.FrameRates.Select(FrameRateLabel)];
+
+    private string FrameRateLabel(FrameRateChoice choice)
+    {
+        if (_text is not { } text)
+        {
+            return choice.Rate is null ? $"Como la secuencia ({ExportText.Number(SequenceFrameRate.ToDouble(), 3)})" : choice.Label;
+        }
+
+        string rate = ExportDialogText.Number(text, (choice.Rate ?? SequenceFrameRate).ToDouble(), 3);
+        return choice.Rate.HasValue ? rate : ExportAdvancedText.Format(text, "FrameRate.Sequence", rate);
+    }
 
     /// <summary>
     /// Los tamaños del desplegable: los de <see cref="ExportGeometry.Sizes"/> y, al final, los que trajo algún preajuste
     /// mientras el diálogo está abierto (se quedan aunque se elija otro).
     /// </summary>
-    public IReadOnlyList<SizeChoice> SizeChoices => [.. ExportGeometry.Sizes(SequenceWidth, SequenceHeight), .. _presetSizes];
+    public IReadOnlyList<SizeChoice> SizeChoices => [.. ExportGeometry.Sizes(SequenceWidth, SequenceHeight, _text), .. _presetSizes];
 
     /// <summary>
     /// El preajuste elegido es de redes con otra forma que la del proyecto (Reels 9:16 con un proyecto 16:9): la salida
@@ -547,7 +560,8 @@ public sealed class ExportDialogModel
         if (Settings.Video is { } video && !SizeChoices.Any(z => z.Width == video.Width && z.Height == video.Height))
         {
             (int w, int h) = OutputSize;
-            _presetSizes.Add(new SizeChoice($"{w}×{h} (del preajuste)", video.Width, video.Height));
+            string label = _text is { } text ? ExportAdvancedText.Format(text, "Size.Preset", w, h) : $"{w}×{h} (del preajuste)";
+            _presetSizes.Add(new SizeChoice(label, video.Width, video.Height));
         }
 
         if (!keepPreset && ExportPresetLibrary.Find(_preferences, PresetId) is { } preset && !PresetMatches(preset, Settings))
