@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.MotionTemplates;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Model;
@@ -29,7 +30,7 @@ public sealed partial class EditorSession
         }
         catch (PackageContentException ex)
         {
-            Notify(NotificationSeverity.Warning, $"No se pudo usar «{entry.Name}»", ex.Message);
+            Notify(NotificationSeverity.Warning, TemplateInspectorText.Format(UiText.Current, "Error.Use", entry.Name), ex.Message);
             return false;
         }
 
@@ -79,13 +80,13 @@ public sealed partial class EditorSession
         }
         catch (PackageContentException ex)
         {
-            Notify(NotificationSeverity.Warning, "No se pudo cambiar la plantilla", ex.Message);
+            Notify(NotificationSeverity.Warning, TemplateInspectorText.Get(UiText.Current, "Error.Change"), ex.Message);
             return false;
         }
     }
 
     /// <summary>«Actualizar a X»: reaplica la versión instalada más nueva conservando los valores que sigan valiendo.</summary>
-    /// <returns>Los parámetros que volvieron a su defecto; nulo si no se pudo.</returns>
+    /// <returns>Las etiquetas originales o los identificadores de valores descartados; nulo si no se pudo.</returns>
     public IReadOnlyList<string>? UpdateTemplate(string clipId, MotionTemplateEntry newer)
     {
         VerifyAccess();
@@ -102,7 +103,7 @@ public sealed partial class EditorSession
         }
         catch (PackageContentException ex)
         {
-            Notify(NotificationSeverity.Warning, "No se pudo actualizar la plantilla", ex.Message);
+            Notify(NotificationSeverity.Warning, TemplateInspectorText.Get(UiText.Current, "Error.Update"), ex.Message);
             return null;
         }
     }

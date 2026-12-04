@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Rodaje.App.Services.Inspector;
+using Rodaje.App.Services.MotionTemplates;
 using Rodaje.App.Services.Titles;
 using Rodaje.App.Theme;
 using Rodaje.Packages.Content;
@@ -37,6 +38,7 @@ internal sealed partial class TemplatePanel
             });
         }
 
+        EmptyText.Text = TemplateInspectorText.Get(_text, _document is null ? "UnavailableDocument" : "NoFields");
         EmptyText.Visibility = _refreshers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -78,7 +80,7 @@ internal sealed partial class TemplatePanel
         var picker = new ColorPicker { IsAlphaEnabled = true, IsMoreButtonVisible = false, IsColorChannelTextInputVisible = false, IsHexInputVisible = false };
         var flyout = new Flyout { Content = picker };
         var button = new Button { Content = swatch, Width = 28, Height = 28, MinHeight = 28, Padding = new Thickness(0), Flyout = flyout };
-        AutomationProperties.SetName(button, $"Elegir {parameter.Label}");
+        AutomationProperties.SetName(button, TemplateInspectorText.Format(_text, "Color.Choose", parameter.Label));
         var hex = new TextBox { Height = 28, MinHeight = 28, FontSize = ThemeResources.Size("BodyFontSize"), MinWidth = 0 };
         AutomationProperties.SetName(hex, parameter.Label);
         bool fromCode = false;
@@ -204,7 +206,7 @@ internal sealed partial class TemplatePanel
             MinHeight = 28,
             FontSize = ThemeResources.Size("BodyFontSize"),
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
-            NumberFormatter = new TypedNumberFormatter(fractional ? 2 : 0),
+            NumberFormatter = new TypedNumberFormatter(fractional ? 2 : 0, _text.NumberFormat),
         };
         AutomationProperties.SetName(number, parameter.Label);
         NumberBoxCommit.CommitBeforeFocusLeaves(number);
@@ -292,7 +294,7 @@ internal sealed partial class TemplatePanel
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = trailing is null ? new GridLength(0) : GridLength.Auto });
-        var text = new TextBlock { Text = label, Style = ThemeResources.Style("LabelTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        var text = new TextBlock { Text = label, Style = ThemeResources.Style("LabelTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         ToolTipService.SetToolTip(text, label);
         grid.Children.Add(text);
         Grid.SetColumn(control, 1);

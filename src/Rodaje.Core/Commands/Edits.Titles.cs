@@ -50,20 +50,20 @@ public static partial class Edits
         var valuesCopy = new Dictionary<string, System.Text.Json.JsonElement>(values);
         List<TemplateLayer> layersCopy = layers.ConvertAll(l => l.Clone());
         return new("Cambiar la plantilla", sequenceId, ctx => TemplateEdits.SetValues(ctx, clipId, valuesCopy, layersCopy), ids,
-            mergeKey is null ? null : $"template-values:{clipId}:{mergeKey}");
+            mergeKey is null ? null : $"template-values:{clipId}:{mergeKey}") { HistoryLabelId = "ChangeTemplate" };
     }
 
     /// <summary>«Actualizar a X»: cambia la plantilla del clip por una versión más nueva ya instanciada (D-064): un paso.</summary>
     public static SequenceEditCommand ReplaceTemplate(string sequenceId, string clipId, GeneratorTemplate template, IIdGenerator? ids = null)
     {
         GeneratorTemplate copy = template.Clone();
-        return new("Actualizar la plantilla", sequenceId, ctx => TemplateEdits.Replace(ctx, clipId, copy), ids);
+        return new("Actualizar la plantilla", sequenceId, ctx => TemplateEdits.Replace(ctx, clipId, copy), ids) { HistoryLabelId = "UpdateTemplate" };
     }
 
     /// <summary>«Convertir en títulos»: un título por capa de la plantilla (D-064).</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: los títulos de abajo arriba y las pistas creadas.</remarks>
     public static SequenceEditCommand ConvertTemplateToTitles(string sequenceId, string clipId, IIdGenerator? ids = null) =>
-        new("Convertir en títulos", sequenceId, ctx => TemplateEdits.ConvertToTitles(ctx, clipId), ids);
+        new("Convertir en títulos", sequenceId, ctx => TemplateEdits.ConvertToTitles(ctx, clipId), ids) { HistoryLabelId = "ConvertTemplate" };
 
     /// <summary>Cambia el texto. Se funde por clip: una tanda de tecleo es un paso hasta el siguiente <c>BreakMerge</c>.</summary>
     public static SequenceEditCommand SetTitleText(string sequenceId, string clipId, string text, IIdGenerator? ids = null) =>

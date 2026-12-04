@@ -85,7 +85,7 @@ public static class TemplateInstances
 
     /// <summary>
     /// «Actualizar a X»: la plantilla <paramref name="newer"/> con los valores de <paramref name="current"/> cuyo id siga
-    /// existiendo y siga valiendo. <c>Reset</c> nombra los que volvieron a su defecto.
+    /// existiendo y siga valiendo. <c>Reset</c> nombra los valores descartados: los campos eliminados ya no existen y los demás usan el nuevo predeterminado.
     /// </summary>
     /// <exception cref="PackageContentException">La plantilla nueva no es de títulos.</exception>
     public static (GeneratorTemplate Template, IReadOnlyList<string> Reset) Update(GeneratorTemplate current, MotionTemplateEntry newer)
