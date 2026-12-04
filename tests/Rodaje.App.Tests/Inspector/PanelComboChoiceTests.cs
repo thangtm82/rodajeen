@@ -281,20 +281,24 @@ public class PanelComboChoiceTests
         Assert.Equal(TransitionEditor.TypesFor(kind).Count + (kind == TrackKind.Audio ? 0 : 3), chosen);
     }
 
-    [Fact]
-    public void Transicion_DePaquete_ConSuOrigen_YLaQueFaltaSeMuestraIgual()
+    [Theory]
+    [InlineData("en", "La mía · Mine", "otro@1.0.0/falta (missing package)")]
+    [InlineData("es", "La mía · Mía", "otro@1.0.0/falta (falta el paquete)")]
+    public void Transicion_DePaquete_ConSuOrigen_YLaQueFaltaSeMuestraIgual(string locale, string ownLabel, string missingLabel)
     {
+        var text = new UiText(locale);
         int builtIn = TransitionEditor.TypesFor(TrackKind.Video).Count;
-        (ChoiceList<(string Type, string Preset)> list, _) = TransitionChoices.Types(TrackKind.Video, Transitions, TransitionEditor.TypesFor(TrackKind.Video)[0].Type, "");
+        (ChoiceList<(string Type, string Preset)> list, _) = TransitionChoices.Types(TrackKind.Video, Transitions, TransitionEditor.TypesFor(TrackKind.Video)[0].Type, "", text);
         Assert.Equal(builtIn + 3, list.Count);
         Assert.Equal("Barrido suave · Transiciones", list.Labels[builtIn]);
-        Assert.Equal("La mía · Mía", list.Labels[^1]);
+        Assert.Equal(ownLabel, list.Labels[^1]);
         Assert.Equal(BuiltInTransitions.Preset, list.Values[builtIn].Type);
 
-        (ChoiceList<(string Type, string Preset)> missing, int selected) = TransitionChoices.Types(TrackKind.Video, Transitions, BuiltInTransitions.Preset, "otro@1.0.0/falta");
+        (ChoiceList<(string Type, string Preset)> missing, int selected) = TransitionChoices.Types(TrackKind.Video, Transitions, BuiltInTransitions.Preset, "otro@1.0.0/falta", text);
         Assert.Equal(builtIn + 4, missing.Count);
         Assert.Equal(missing.Count - 1, selected);
-        Assert.Equal("otro@1.0.0/falta (falta el paquete)", missing.Labels[selected]);
+        Assert.Equal(missingLabel, missing.Labels[selected]);
+        Assert.Equal((BuiltInTransitions.Preset, "otro@1.0.0/falta"), missing.Values[selected]);
 
         // Elegir otro tipo desde la que falta rehace la lista: por eso la edición va después del evento.
         Assert.Equal(ComboUpdate.Rebuild, ComboChoices.Update(missing, list, false));

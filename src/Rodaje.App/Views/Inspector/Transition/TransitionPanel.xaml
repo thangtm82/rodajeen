@@ -17,11 +17,9 @@
             <!-- Miniatura: los mismos shaders que la línea de tiempo, entre dos imágenes de muestra; un clic la pausa. -->
             <Grid x:Name="PreviewFrame" Margin="12,0,12,8" Height="170" CornerRadius="{StaticResource ControlCornerRadius}"
                   BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Background="{StaticResource BackgroundBrush}"
-                  Tapped="OnPreviewTapped" AutomationProperties.Name="Vista previa de la transición"
-                  ToolTipService.ToolTip="Vista previa con dos imágenes de muestra. Clic: pausa o sigue.">
+                  Tapped="OnPreviewTapped">
                 <local:TransitionThumb x:Name="Thumb" />
-                <TextBlock x:Name="PreviewNote" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Text="Preparando la vista previa…" />
+                <TextBlock x:Name="PreviewNote" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="6,1" CornerRadius="2"
                         Background="#99000000">
                     <TextBlock x:Name="PreviewLabel" FontSize="{StaticResource MicroFontSize}" Foreground="White" />
@@ -30,30 +28,28 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0.85" />
             </Grid>
 
-            <inspector:InspectorSection x:Name="TransitionSection" Title="Transición">
+            <inspector:InspectorSection x:Name="TransitionSection">
                 <inspector:InspectorSection.Actions>
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}" Content="&#xE712;"
-                                AutomationProperties.Name="Más opciones de la transición" ToolTipService.ToolTip="Más">
+                        <Button x:Name="MoreButton" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}" Content="&#xE712;">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuFlyoutItem Text="Usar como transición por defecto (Ctrl+T)" Click="OnUseAsDefaultClick">
+                                    <MenuFlyoutItem x:Name="UseDefaultItem" Click="OnUseAsDefaultClick">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE734;" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                     <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="Esta duración en toda la pista" Click="OnDurationToTrackClick">
+                                    <MenuFlyoutItem x:Name="TrackDurationItem" Click="OnDurationToTrackClick">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE916;" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
-                                    <MenuFlyoutItem Text="Esta duración en todas las transiciones" Click="OnDurationToSequenceClick" />
+                                    <MenuFlyoutItem x:Name="SequenceDurationItem" Click="OnDurationToSequenceClick" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
-                        <Button Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}" Content="&#xE74D;" Click="OnRemoveClick"
-                                AutomationProperties.Name="Quitar transición" ToolTipService.ToolTip="Quitar: deja el corte seco" />
+                        <Button x:Name="RemoveButton" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}" Content="&#xE74D;" Click="OnRemoveClick" />
                     </StackPanel>
                 </inspector:InspectorSection.Actions>
                 <StackPanel>
@@ -63,9 +59,9 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="48" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Tipo" Style="{StaticResource LabelTextStyle}" />
+                        <TextBlock x:Name="TypeLabel" Style="{StaticResource LabelTextStyle}" />
                         <ComboBox x:Name="TypeBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28" FontSize="{StaticResource BodyFontSize}"
-                                  AutomationProperties.Name="Tipo de transición" SelectionChanged="OnTypeSelected" />
+                                  SelectionChanged="OnTypeSelected" />
                     </Grid>
                     <TextBlock x:Name="TypeNote" Style="{StaticResource CaptionTextStyle}" Margin="12,0,12,4" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
 
@@ -76,7 +72,7 @@
                             <ColumnDefinition Width="76" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Alineación" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="AlignmentLabel" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
                         <StackPanel x:Name="AlignmentButtons" Grid.Column="1" Orientation="Horizontal" Spacing="2" />
                     </Grid>
 
@@ -86,7 +82,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Dirección" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="AngleLabel" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
                         <local:AngleDial x:Name="Dial" Grid.Column="1" />
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
                             <TextBlock x:Name="AngleText" Style="{StaticResource BodyTextStyle}" />
@@ -99,7 +95,7 @@
                             <ColumnDefinition Width="76" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Dirección" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="DirectionLabel" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
                         <StackPanel x:Name="DirectionButtons" Grid.Column="1" Orientation="Horizontal" Spacing="2" />
                     </Grid>
 
@@ -111,11 +107,11 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Degradado" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="GradientLabel" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
                             <ComboBox x:Name="GradientBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28" FontSize="{StaticResource BodyFontSize}"
-                                      AutomationProperties.Name="Degradado" SelectionChanged="OnGradientSelected" />
+                                      SelectionChanged="OnGradientSelected" />
                             <ToggleButton x:Name="InvertToggle" Grid.Column="2" Style="{StaticResource ToolToggleButtonStyle}" Height="28" Padding="8,0"
-                                          Content="Invertir" Click="OnInvertClick" ToolTipService.ToolTip="Cambia primero lo claro en lugar de lo oscuro" />
+                                          Click="OnInvertClick" />
                         </Grid>
                         <Grid Padding="12,4,8,4" ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
@@ -123,13 +119,13 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Imagen" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ImageLabel" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
                             <Button x:Name="ImageButton" Grid.Column="1" HorizontalAlignment="Stretch" Height="28" Style="{StaticResource RodajeButtonStyle}"
-                                    Click="OnImageClick" ToolTipService.ToolTip="Una imagen gris: lo oscuro cambia primero">
-                                <TextBlock x:Name="ImageText" Text="Elegir imagen…" TextTrimming="CharacterEllipsis" />
+                                    Click="OnImageClick">
+                                <TextBlock x:Name="ImageText" TextTrimming="CharacterEllipsis" />
                             </Button>
                             <Button x:Name="ClearImageButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" Content="&#xE711;"
-                                    Click="OnClearImageClick" AutomationProperties.Name="Quitar imagen" ToolTipService.ToolTip="Volver al degradado de fábrica" />
+                                    Click="OnClearImageClick" />
                         </Grid>
                     </StackPanel>
 
@@ -137,7 +133,7 @@
                 </StackPanel>
             </inspector:InspectorSection>
 
-            <inspector:InspectorSection x:Name="CurveSection" Title="Curva del avance">
+            <inspector:InspectorSection x:Name="CurveSection">
                 <StackPanel Padding="12,4,12,4" Spacing="8">
                     <VariableSizedWrapGrid x:Name="CurveButtons" Orientation="Horizontal" ItemWidth="58" ItemHeight="30" />
                     <local:TransitionCurveControl x:Name="Curve" />
