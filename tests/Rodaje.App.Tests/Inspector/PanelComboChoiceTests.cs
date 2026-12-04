@@ -172,7 +172,7 @@ public class PanelComboChoiceTests
     public void Dinamica_Destinos_TextoYDuenoPorOmision()
     {
         Project project = AudioProject(out Sequence sequence);
-        (ChoiceList<DynamicsOwner> list, DynamicsOwner chosen) = DynamicsChoices.Targets(project, sequence, "c1", null);
+        (ChoiceList<DynamicsOwner> list, DynamicsOwner chosen) = DynamicsChoices.Targets(project, sequence, "c1", null, new UiText("es"));
         Assert.Equal(["Clip «voz.wav»", "Pista «A1»", "Pista «A2»", "Bus «Voces»", "Mezcla"], list.Labels);
         Assert.Equal(new DynamicsOwner(DynamicsOwnerKind.Clip, "c1"), chosen);
 
@@ -218,7 +218,7 @@ public class PanelComboChoiceTests
     {
         Project project = AudioProject(out Sequence sequence);
         Assert.NotNull(project);
-        (ChoiceList<string?> list, int selected) = DynamicsChoices.Sidechains(sequence.AudioTracks, "gone");
+        (ChoiceList<string?> list, int selected) = DynamicsChoices.Sidechains(sequence.AudioTracks, "gone", new UiText("es"));
         Assert.Equal(["Su propio audio", "Pista «A1»", "Pista «A2»", "Una pista que ya no está"], list.Labels);
         Assert.Equal(3, selected);
         Assert.Equal(0, DynamicsChoices.Sidechains(sequence.AudioTracks, "").Selected);
@@ -239,7 +239,7 @@ public class PanelComboChoiceTests
         box.Pick(2);
         Assert.Equal("gone", state);
         later.Dequeue()();
-        (ChoiceList<string?> next, int nextSelected) = DynamicsChoices.Sidechains(sequence.AudioTracks, state);
+        (ChoiceList<string?> next, int nextSelected) = DynamicsChoices.Sidechains(sequence.AudioTracks, state, new UiText("es"));
         shown = ComboScenario.Show(box, shown, next, nextSelected, ref updating);
         Assert.Equal(2, box.Rebuilds);
         Assert.Equal(3, box.Items.Count);

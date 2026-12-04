@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Crashes;
@@ -28,6 +29,7 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
     private static readonly string[] Bands = [K.LowCrossover, K.HighCrossover, K.LowThreshold, K.MidThreshold, K.HighThreshold, K.LowGain, K.MidGain, K.HighGain];
     private static readonly string[] Limiter = [K.Ceiling];
 
+    private readonly UiText _text = UiText.Current;
     private readonly List<ParameterRow> _rows = [];
     // Lo que muestran ahora los desplegables (ver ComboBoxChoices): Refresh corre en cada cuadro al reproducir y dentro de
     // los SelectionChanged; rehacerlos ahí o con la lista abierta cerraba la app desde WinUI.
@@ -39,19 +41,19 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
     private readonly ClosedListRetry _presetsRetry = new();
     private readonly ComboBox _targetBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 200 };
     private readonly ComboBox _presetBox = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 200 };
-    private readonly ToggleSwitch _enabled = new() { OnContent = "Activado", OffContent = "Desactivado", MinWidth = 0 };
-    private readonly Button _add = new() { Content = "Añadir compresor" };
-    private readonly Button _remove = new() { Content = "Quitar" };
+    private readonly ToggleSwitch _enabled = new() { OnContent = DynamicsText.Get(UiText.Current, "Enabled"), OffContent = DynamicsText.Get(UiText.Current, "Disabled"), MinWidth = 0 };
+    private readonly Button _add = new() { Content = DynamicsText.Get(UiText.Current, "Add") };
+    private readonly Button _remove = new() { Content = DynamicsText.Get(UiText.Current, "Remove") };
     private readonly DynamicsGraph _graph = new();
-    private readonly ToggleButton _bypass = new() { Content = "A/B: sin compresor" };
-    private readonly ToggleButton _listen = new() { Content = "Escuchar sidechain" };
-    private readonly CheckBox _autoRelease = new() { Content = "Relajación automática (según el programa)" };
-    private readonly CheckBox _autoMakeup = new() { Content = "Compensación automática" };
+    private readonly ToggleButton _bypass = new() { Content = DynamicsText.Get(UiText.Current, "AB") };
+    private readonly ToggleButton _listen = new() { Content = DynamicsText.Get(UiText.Current, "Listen") };
+    private readonly CheckBox _autoRelease = new() { Content = DynamicsText.Get(UiText.Current, "AutoRelease") };
+    private readonly CheckBox _autoMakeup = new() { Content = DynamicsText.Get(UiText.Current, "AutoMakeup") };
     private readonly ComboBox _detector = new() { MinWidth = 160 };
-    private readonly CheckBox _linked = new() { Content = "Estéreo enlazado" };
+    private readonly CheckBox _linked = new() { Content = DynamicsText.Get(UiText.Current, "Linked") };
     private readonly ComboBox _sidechain = new() { MinWidth = 200 };
-    private readonly ToggleSwitch _multiband = new() { OnContent = "Tres bandas", OffContent = "Una banda", MinWidth = 0 };
-    private readonly ToggleSwitch _limiter = new() { OnContent = "Limitador de pico verdadero", OffContent = "Sin limitador", MinWidth = 0 };
+    private readonly ToggleSwitch _multiband = new() { OnContent = DynamicsText.Get(UiText.Current, "Bands.Three"), OffContent = DynamicsText.Get(UiText.Current, "Bands.One"), MinWidth = 0 };
+    private readonly ToggleSwitch _limiter = new() { OnContent = DynamicsText.Get(UiText.Current, "Limiter.TruePeak"), OffContent = DynamicsText.Get(UiText.Current, "Limiter.Off"), MinWidth = 0 };
     private readonly StackPanel _editor = new() { Spacing = 2 };
     private readonly StackPanel _bandRows = new();
     private readonly StackPanel _limiterRows = new();
@@ -66,40 +68,42 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
     private Time _shownPosition;
     private bool _updating;
 
+    private string Label(string key) => DynamicsText.Get(_text, key);
+
     public DynamicsPanel()
     {
         var body = new StackPanel { Spacing = 6, Padding = new Thickness(0, 8, 0, 16) };
         var target = new StackPanel { Spacing = 6, Margin = new Thickness(12, 0, 12, 0) };
-        target.Children.Add(Labeled("Compresor de", _targetBox));
+        target.Children.Add(Labeled(Label("Target"), _targetBox));
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(_enabled);
         actions.Children.Add(_add);
         actions.Children.Add(_remove);
         target.Children.Add(actions);
-        target.Children.Add(Labeled("Preajuste", _presetBox));
+        target.Children.Add(Labeled(Label("Preset"), _presetBox));
         body.Children.Add(target);
         body.Children.Add(_empty);
 
         var listen = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 0, 12, 0) };
         listen.Children.Add(_bypass);
         listen.Children.Add(_listen);
-        ToolTipService.SetToolTip(_bypass, "Compara con la señal sin comprimir (alineada). Solo en la vista previa: no cambia el proyecto.");
-        ToolTipService.SetToolTip(_listen, "Escucha lo que oye el detector (la llave, con su pasa altos). Solo en la vista previa.");
+        ToolTipService.SetToolTip(_bypass, Label("AB.Help"));
+        ToolTipService.SetToolTip(_listen, Label("Listen.Help"));
         _editor.Children.Add(_graph);
         _editor.Children.Add(listen);
         _editor.Children.Add(_note);
-        _editor.Children.Add(Section("dinamica-compresion", "Compresión", Rows(Main), _autoRelease, _autoMakeup));
-        _editor.Children.Add(Section("dinamica-detector", "Detector y sidechain", Labeled("Detector", _detector), _linked, Rows(Detection), Labeled("Sidechain", _sidechain)));
-        _editor.Children.Add(Section("dinamica-bandas", "Multibanda", _multiband, _bandRows));
-        _editor.Children.Add(Section("dinamica-limitador", "Limitador", _limiter, _limiterRows));
+        _editor.Children.Add(Section("dinamica-compresion", Label("Compression"), Rows(Main), _autoRelease, _autoMakeup));
+        _editor.Children.Add(Section("dinamica-detector", Label("DetectorSidechain"), Labeled(Label("Detector"), _detector), _linked, Rows(Detection), Labeled(Label("Sidechain"), _sidechain)));
+        _editor.Children.Add(Section("dinamica-bandas", Label("Multiband"), _multiband, _bandRows));
+        _editor.Children.Add(Section("dinamica-limitador", Label("Limiter"), _limiter, _limiterRows));
         body.Children.Add(_editor);
         Content = new ScrollViewer { Content = body, HorizontalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
         _bandRows.Children.Add(Rows(Bands));
         _limiterRows.Children.Add(Rows(Limiter));
 
-        _detector.Items.Add("Pico");
-        _detector.Items.Add("RMS");
+        _detector.Items.Add(Label("Detector.Peak"));
+        _detector.Items.Add(Label("Detector.Rms"));
         _targetBox.SelectionChanged += (_, _) => OnTargetChosen();
         _targetBox.RetryWhenClosed(_targetsRetry, Refresh);
         _presetBox.SelectionChanged += (_, _) => OnPresetChosen();
@@ -224,7 +228,7 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
 
         _dragRow = null;
         int keyframes = editor.Read(row.Spec.Name).KeyframeCount;
-        if (keyframes == 0 || await KeyframeDialog.ForReset(XamlRoot, row.Spec.Label)(keyframes))
+        if (keyframes == 0 || await KeyframeDialog.ForLocalized(XamlRoot, _text, "Inspector.Parameter.Confirm.ResetOne", row.DisplayLabel, reset: true)(keyframes))
         {
             Run(e => e.Reset([row.Spec.Name], row.Spec.ResetDescription));
         }
@@ -239,7 +243,7 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
 
         _dragRow = null;
         string label = row.Spec.Label;
-        if (await KeyframeDialog.ForClear(XamlRoot, label)(count))
+        if (await KeyframeDialog.ForLocalized(XamlRoot, _text, "Inspector.Parameter.Confirm.ClearOne", row.DisplayLabel, reset: false)(count))
         {
             Run(e => e.ClearKeyframes(row.Spec.Name, "Quitar keyframes de " + char.ToLowerInvariant(label[0]) + label[1..]));
         }
@@ -308,7 +312,7 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
         }
 
         _lastClip = clip;
-        (ChoiceList<DynamicsOwner> targets, _chosen) = DynamicsChoices.Targets(session.Project, sequence, clip, _chosen);
+        (ChoiceList<DynamicsOwner> targets, _chosen) = DynamicsChoices.Targets(session.Project, sequence, clip, _chosen, _text);
         editor.Owner = _chosen;
         _updating = true;
         try
@@ -332,12 +336,12 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
         _remove.Visibility = _enabled.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         _editor.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         _empty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
-        _empty.Text = "Sin compresor. Elige un preajuste o «Añadir compresor».";
+        _empty.Text = Label("Empty");
         _enabled.IsOn = compressor?.Enabled ?? false;
 
         AudioPreset? preset = editor.MatchingPreset(out bool hasEffects);
         // Valor de cada elemento: −1 «Sin compresor», el índice del preajuste o −2 «Personalizado».
-        (ChoiceList<int> presets, int presetIndex) = DynamicsChoices.Presets(has, preset);
+        (ChoiceList<int> presets, int presetIndex) = DynamicsChoices.Presets(has, preset, _text);
         _presets = ComboBoxChoices.Show(_presetBox, _presets, presets, presetIndex, i =>
         {
             if (presets.Values[i] == -1)
@@ -348,7 +352,7 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
             var item = new ComboBoxItem { Content = presets.Labels[i], IsEnabled = presets.Values[i] >= 0 };
             if (presets.Values[i] >= 0)
             {
-                ToolTipService.SetToolTip(item, AudioPresets.All[presets.Values[i]].Description);
+                ToolTipService.SetToolTip(item, AudioPresetText.Help(AudioPresets.All[presets.Values[i]], _text));
             }
 
             return item;
@@ -379,7 +383,7 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
         _limiter.IsOn = editor.Read(K.Limiter).Value >= 0.5;
         _limiterRows.Visibility = _limiter.IsOn ? Visibility.Visible : Visibility.Collapsed;
 
-        (ChoiceList<string?> sidechains, int sidechain) = DynamicsChoices.Sidechains(editor.SidechainCandidates(), editor.Sidechain);
+        (ChoiceList<string?> sidechains, int sidechain) = DynamicsChoices.Sidechains(editor.SidechainCandidates(), editor.Sidechain, _text);
         _sidechains = ComboBoxChoices.Show(_sidechain, _sidechains, sidechains, sidechain, retry: _sidechainsRetry);
         _sidechain.IsEnabled = editor.Owner?.Kind is DynamicsOwnerKind.Clip or DynamicsOwnerKind.Track;
         _listen.IsEnabled = true;
@@ -390,22 +394,22 @@ internal sealed partial class DynamicsPanel : UserControl, IEditorView
         _note.Visibility = _note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static string Note(DynamicsEditor editor, Sequence sequence, EffectInstance compressor, int keyframes)
+    private string Note(DynamicsEditor editor, Sequence sequence, EffectInstance compressor, int keyframes)
     {
         var parts = new List<string>();
         if (!compressor.Enabled)
         {
-            parts.Add("Está desactivado: los cambios se guardan pero no se oyen.");
+            parts.Add(Label("Note.Disabled"));
         }
 
         if (editor.Owner?.Kind == DynamicsOwnerKind.Clip && !editor.KeyframeTime().Inside && keyframes > 0)
         {
-            parts.Add("El cursor está fuera del clip: lleva el cursor dentro para ajustar sus keyframes.");
+            parts.Add(Label("Note.Outside"));
         }
 
         if (editor.Sidechain is { Length: > 0 } key && sequence.FindTrack(key) is { Muted: true })
         {
-            parts.Add("La pista del sidechain está silenciada: el compresor escucha su propio audio.");
+            parts.Add(Label("Note.Muted"));
         }
 
         return string.Join(" ", parts);
