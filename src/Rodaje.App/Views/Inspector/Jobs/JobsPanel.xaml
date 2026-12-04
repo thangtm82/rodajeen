@@ -22,14 +22,13 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Proxies" Style="{StaticResource PanelTitleTextStyle}" />
-                <TextBlock x:Name="ProxySummary" Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock x:Name="ProxyTitle" Style="{StaticResource PanelTitleTextStyle}" />
+                <TextBlock x:Name="ProxySummary" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
             </StackPanel>
-            <Button x:Name="ClearButton" Grid.Column="1" Content="Limpiar terminados" Click="OnClearClick" IsEnabled="False" />
+            <Button x:Name="ClearButton" Grid.Column="1" Click="OnClearClick" IsEnabled="False" />
         </Grid>
 
-        <TextBlock x:Name="EmptyText" Grid.Row="1" Style="{StaticResource CaptionTextStyle}" Margin="12,4,12,8" TextWrapping="Wrap"
-                   Text="No hay proxies en preparación. Rodaje los genera solo cuando un video pesa demasiado para la vista previa." />
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Style="{StaticResource CaptionTextStyle}" Margin="12,4,12,8" TextWrapping="Wrap" />
 
         <ListView x:Name="List" Grid.Row="2" ItemsSource="{x:Bind Items}" SelectionMode="None" ContainerContentChanging="OnContainerContentChanging">
             <ListView.ItemContainerStyle>
@@ -51,15 +50,15 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyTextStyle}" ToolTipService.ToolTip="{x:Bind SourcePath}" />
+                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyTextStyle}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind SourcePath}" />
                         <TextBlock Grid.Row="1" Text="{x:Bind Status}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None"
                                    Foreground="{StaticResource MeterHighBrush}" Opacity="{x:Bind ErrorOpacity}" />
-                        <TextBlock Grid.Row="1" Text="{x:Bind Status}" Style="{StaticResource CaptionTextStyle}" Opacity="{x:Bind PlainOpacity}" />
+                        <TextBlock Grid.Row="1" Text="{x:Bind Status}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Opacity="{x:Bind PlainOpacity}" />
                         <!-- La vista común del avance se pone desde OnContainerContentChanging (no hay propiedad enlazable). -->
                         <Border x:Name="ProgressSlot" Grid.Row="2" Visibility="{x:Bind ActiveVisibility}" />
                         <Button Grid.Column="1" Grid.RowSpan="3" Style="{StaticResource ToolButtonStyle}" Content="&#xE711;" FontSize="{StaticResource IconFontSize}"
                                 Tag="{x:Bind SourcePath}" Visibility="{x:Bind ActiveVisibility}" Click="OnCancelClick"
-                                ToolTipService.ToolTip="Cancelar" />
+                                ToolTipService.ToolTip="{x:Bind CancelHelp}" AutomationProperties.Name="{x:Bind CancelHelp}" />
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
@@ -77,11 +76,11 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Render en caché" Style="{StaticResource PanelTitleTextStyle}" />
+                    <TextBlock x:Name="RenderCacheTitle" Style="{StaticResource PanelTitleTextStyle}" />
                     <TextBlock x:Name="RenderCacheText" Grid.Row="1" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                     <shared:OperationProgressView x:Name="RenderCacheProgress" Grid.Row="2" ShowMessage="False" ShowCancel="False" />
                     <Button x:Name="RenderCacheCancel" Grid.Column="1" Grid.RowSpan="3" Style="{StaticResource ToolButtonStyle}" Content="&#xE711;"
-                            FontSize="{StaticResource IconFontSize}" Click="OnRenderCacheCancelClick" ToolTipService.ToolTip="Cancelar el cálculo y vaciar la cola" />
+                            FontSize="{StaticResource IconFontSize}" Click="OnRenderCacheCancelClick" />
                 </Grid>
                 <local:ModuleJobsView x:Name="Modules" />
                 <export:ExportJobsView x:Name="Exports" />

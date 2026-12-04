@@ -92,30 +92,47 @@ public static class OperationText
     /// <summary>«queda poco», «quedan unos 40 s», «quedan unos 3 min», «quedan unas 2 h 05 min». Redondea: no promete exactitud.</summary>
     public static string Remaining(TimeSpan t)
     {
+        (OperationTimeBand band, int value) = EstimateRemaining(t);
+        return band switch
+        {
+            OperationTimeBand.AlmostFinished => "queda poco",
+            OperationTimeBand.Seconds => $"quedan unos {value} s",
+            OperationTimeBand.AboutMinute => "queda cerca de 1 min",
+            OperationTimeBand.Minutes => $"quedan unos {value} min",
+            _ => $"quedan unas {value / 60} h {value % 60:00} min",
+        };
+    }
+
+    internal static (OperationTimeBand Band, int Value) EstimateRemaining(TimeSpan t)
+    {
         double s = Math.Max(0, t.TotalSeconds);
         if (s < 10)
         {
-            return "queda poco";
+            return (OperationTimeBand.AlmostFinished, 0);
         }
 
         if (s < 60)
         {
-            return $"quedan unos {Math.Min(55, (int)(Math.Round(s / 5) * 5))} s";
+            return (OperationTimeBand.Seconds, Math.Min(55, (int)(Math.Round(s / 5) * 5)));
         }
 
         if (s < 90)
         {
-            return "queda cerca de 1 min";
-        }
-
-        if (s < 3600)
-        {
-            return $"quedan unos {(int)Math.Ceiling(s / 60)} min";
+            return (OperationTimeBand.AboutMinute, 1);
         }
 
         int total = (int)Math.Ceiling(s / 60);
-        return $"quedan unas {total / 60} h {total % 60:00} min";
+        return (s < 3600 ? OperationTimeBand.Minutes : OperationTimeBand.Hours, total);
     }
+}
+
+internal enum OperationTimeBand
+{
+    AlmostFinished,
+    Seconds,
+    AboutMinute,
+    Minutes,
+    Hours,
 }
 
 /// <summary>

@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Shell;
 using Rodaje.Media.Proxies;
@@ -9,7 +11,7 @@ using Rodaje.Media.Proxies;
 namespace Rodaje.App.Views.Inspector.Jobs;
 
 /// <summary>Una fila de trabajo tal como se muestra.</summary>
-internal sealed partial class JobItem(JobRow row)
+internal sealed partial class JobItem(JobRow row, UiText text)
 {
     public string SourcePath { get; } = row.SourcePath;
 
@@ -17,7 +19,7 @@ internal sealed partial class JobItem(JobRow row)
 
     public string Status { get; } = row.Status;
 
-    public double Percent { get; } = row.Progress * 100;
+    public string CancelHelp { get; } = JobsText.Format(text, "Proxy.CancelItem", row.SourcePath);
 
     public Rodaje.App.Services.Operations.OperationProgress? Operation { get; } = row.Operation;
 
@@ -32,7 +34,8 @@ internal sealed partial class JobItem(JobRow row)
 /// <remarks>El reproductor crea los proxies en su hilo cuando abre la secuencia; hasta entonces se mira cada segundo.</remarks>
 internal sealed partial class JobsPanel : UserControl, IEditorView
 {
-    private readonly ProxyJobList _jobs = new();
+    private readonly UiText _text = UiText.Current;
+    private readonly ProxyJobList _jobs;
     private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
     private DispatcherQueueTimer? _lookup;
     private MediaSourceResolver? _resolver;
@@ -41,7 +44,16 @@ internal sealed partial class JobsPanel : UserControl, IEditorView
 
     public JobsPanel()
     {
+        _jobs = new ProxyJobList(_text);
         InitializeComponent();
+        ProxyTitle.Text = JobsText.Get(_text, "Proxy.Title");
+        ClearButton.Content = JobsText.Get(_text, "Proxy.ClearFinished");
+        ToolTipService.SetToolTip(ClearButton, JobsText.Get(_text, "Proxy.ClearFinishedHelp"));
+        EmptyText.Text = JobsText.Get(_text, "Proxy.Empty");
+        AutomationProperties.SetName(List, JobsText.Get(_text, "Proxy.ListName"));
+        RenderCacheTitle.Text = JobsText.Get(_text, "Render.Title");
+        ToolTipService.SetToolTip(RenderCacheCancel, JobsText.Get(_text, "Render.CancelHelp"));
+        AutomationProperties.SetName(RenderCacheCancel, JobsText.Get(_text, "Render.CancelHelp"));
     }
 
     /// <summary>Cambió cuántos trabajos hay en curso (para el título de la pestaña).</summary>
@@ -128,20 +140,14 @@ internal sealed partial class JobsPanel : UserControl, IEditorView
         Items.Clear();
         foreach (JobRow row in _jobs.Rows)
         {
-            Items.Add(new JobItem(row));
+            Items.Add(new JobItem(row, _text));
         }
 
         int active = _jobs.ActiveCount;
         int finished = _jobs.Rows.Count - active;
         EmptyText.Visibility = _jobs.Rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearButton.IsEnabled = finished > 0;
-        ProxySummary.Text = active switch
-        {
-            0 when _resolver is { CanGenerate: false } => "No se pueden generar: falta el ffmpeg.exe LGPL",
-            0 => "Ninguno en curso",
-            1 => "1 en curso",
-            _ => $"{active} en curso",
-        };
+        ProxySummary.Text = JobsText.ProxySummary(_text, active, _resolver is not { CanGenerate: false });
         PublishActiveCount();
     }
 

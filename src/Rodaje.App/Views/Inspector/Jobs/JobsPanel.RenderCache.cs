@@ -33,7 +33,7 @@ internal sealed partial class JobsPanel
         RenderCacheStatus status = cache.Status;
         bool busy = status.Current is not null || status.Pending > 0;
         RenderCacheRow.Visibility = busy || status.Completed > 0 || status.Failed > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RenderCacheText.Text = RenderCacheStatusText.Describe(status, cache.StripRate);
+        RenderCacheText.Text = RenderCacheStatusText.DescribeLocalized(_text, status, cache.StripRate);
         if (status.Current is null)
         {
             _renderCacheOperation = null;
