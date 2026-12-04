@@ -36,6 +36,8 @@ internal sealed partial class PreferencesView : UserControl
 
     public string UiLanguageHint => _uiText.Get("Preferences.LanguageHint");
 
+    public string AutomaticProxyHelp => _uiText.Get("Preferences.Proxy.AutomaticHelp");
+
     internal string SelectedUiLanguage =>
         UiText.PreferenceLanguage((UiLanguageBox.SelectedItem as ComboBoxItem)?.Tag as string);
 
@@ -48,9 +50,9 @@ internal sealed partial class PreferencesView : UserControl
         VideoTracksBox.NumberFormatter = new TypedNumberFormatter(0);
         AudioTracksBox.NumberFormatter = new TypedNumberFormatter(0);
         CollabOriginalCapBox.NumberFormatter = new TypedNumberFormatter(1);
-        ProxyUsageBox.Items.Add("Automático");
-        ProxyUsageBox.Items.Add("Siempre que haya");
-        ProxyUsageBox.Items.Add("Nunca (originales)");
+        ProxyUsageBox.Items.Add(_uiText.Get("Preferences.Proxy.Automatic"));
+        ProxyUsageBox.Items.Add(_uiText.Get("Preferences.Proxy.Always"));
+        ProxyUsageBox.Items.Add(_uiText.Get("Preferences.Proxy.Never"));
         PreviewQualityBox.Items.Add("Automática");
         PreviewQualityBox.Items.Add("Completa");
         PreviewQualityBox.Items.Add("Mitad");
