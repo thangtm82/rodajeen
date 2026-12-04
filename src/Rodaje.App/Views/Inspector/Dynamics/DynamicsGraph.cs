@@ -1,11 +1,11 @@
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Rodaje.App.Services.Audio;
-using Rodaje.App.Services.Format;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Rodaje.Audio.Processing;
 using Windows.Foundation;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
@@ -22,14 +22,15 @@ internal sealed partial class DynamicsGraph : StackPanel
     private const double BarWidth = 14;
     private const double BarGap = 10;
 
+    private readonly UiText _text = UiText.Current;
     private readonly Canvas _canvas = new() { Width = Side, Height = Side };
     private readonly Polyline _curve = new() { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
     private readonly Line _threshold = new() { StrokeThickness = 1, StrokeDashArray = [3, 3] };
     private readonly Ellipse _dot = new() { Width = 8, Height = 8, Visibility = Visibility.Collapsed };
-    private readonly Meter _input = new("Entrada", fromTop: false);
-    private readonly Meter _reduction = new("Reducción", fromTop: true);
-    private readonly Meter _output = new("Salida", fromTop: false);
-    private readonly TextBlock _label = new() { FontSize = 11 };
+    private readonly Meter _input = new("Input", fromTop: false);
+    private readonly Meter _reduction = new("Reduction", fromTop: true);
+    private readonly Meter _output = new("Output", fromTop: false);
+    private readonly TextBlock _label = new() { FontSize = 11, Width = Side + 2, TextWrapping = TextWrapping.Wrap };
     private long _last;
 
     public DynamicsGraph()
@@ -51,8 +52,8 @@ internal sealed partial class DynamicsGraph : StackPanel
         _canvas.Children.Add(_curve);
         _canvas.Children.Add(_dot);
         _canvas.Clip = new RectangleGeometry { Rect = new Rect(0, 0, Side, Side) };
-        AutomationProperties.SetName(_canvas, "Curva de transferencia");
-        ToolTipService.SetToolTip(_canvas, "Entrada (horizontal) contra salida (vertical), de −60 a 0 dB. El punto es lo que suena ahora.");
+        AutomationProperties.SetName(_canvas, DynamicsText.Get(_text, "Curve.Name"));
+        ToolTipService.SetToolTip(_canvas, DynamicsText.Get(_text, "Curve.Help"));
 
         _label.Foreground = muted;
         var left = new StackPanel { Spacing = 4 };
@@ -88,8 +89,7 @@ internal sealed partial class DynamicsGraph : StackPanel
         _threshold.X1 = _threshold.X2 = X(threshold);
         _threshold.Y1 = 0;
         _threshold.Y2 = Side;
-        string ratioText = ratio >= CompressorSettings.InfiniteRatio ? "∞" : ratio.ToString("0.#", SpanishNumbers.Format);
-        _label.Text = string.Create(SpanishNumbers.Format, $"Umbral {threshold:0.#} dB · {ratioText}:1 · rodilla {knee:0.#} dB");
+        _label.Text = DynamicsText.Curve(_text, threshold, ratio, knee);
     }
 
     /// <summary>Lo que suena (nulo en pausa): mueve el punto y los medidores con su caída.</summary>
@@ -144,6 +144,7 @@ internal sealed partial class DynamicsGraph : StackPanel
         private const double ReductionRange = 24;
         private const double FallDbPerSecond = 24;
 
+        private readonly UiText _text = UiText.Current;
         private readonly bool _fromTop;
         private readonly Rectangle _bar = new() { Width = BarWidth, Height = 0 };
         private readonly Rectangle _hold = new() { Width = BarWidth, Height = 2 };
@@ -152,9 +153,12 @@ internal sealed partial class DynamicsGraph : StackPanel
         private double _held = double.NaN;
         private double _heldFor;
 
-        public Meter(string name, bool fromTop)
+        public Meter(string suffix, bool fromTop)
         {
             _fromTop = fromTop;
+            string key = "Meter." + suffix;
+            string name = DynamicsText.Get(_text, key);
+            string label = fromTop ? DynamicsText.Get(_text, key + ".Short") : name;
             var canvas = new Canvas { Width = BarWidth, Height = Side, Background = Resource("BackgroundBrush") };
             _bar.Fill = fromTop ? Resource("KeyframeBrush") : Resource("MeterLowBrush");
             _hold.Fill = Resource("TextBrush");
@@ -171,9 +175,9 @@ internal sealed partial class DynamicsGraph : StackPanel
             };
             Root.Children.Add(frame);
             Root.Children.Add(_value);
-            Root.Children.Add(new TextBlock { Text = name, FontSize = 10, Foreground = Resource("TextMutedBrush"), HorizontalAlignment = HorizontalAlignment.Center });
+            Root.Children.Add(new TextBlock { Text = label, FontSize = 10, Foreground = Resource("TextMutedBrush"), HorizontalAlignment = HorizontalAlignment.Center });
             AutomationProperties.SetName(Root, name);
-            ToolTipService.SetToolTip(Root, fromTop ? "Reducción de ganancia del compresor y del limitador, en dB" : name + ": pico en dBFS");
+            ToolTipService.SetToolTip(Root, DynamicsText.Get(_text, key + ".Help"));
         }
 
         public StackPanel Root { get; }
@@ -202,9 +206,7 @@ internal sealed partial class DynamicsGraph : StackPanel
                 _bar.Fill = Resource(_shown > -1 ? "MeterHighBrush" : _shown > -12 ? "MeterMidBrush" : "MeterLowBrush");
             }
 
-            _value.Text = _fromTop
-                ? string.Create(SpanishNumbers.Format, $"{(_held > 0.05 ? "−" : "")}{_held:0.0}")
-                : (_held > -Range ? string.Create(SpanishNumbers.Format, $"{_held:0.0}").Replace('-', '−') : "−∞");
+            _value.Text = DynamicsText.Meter(_text, _held, _fromTop, -Range);
         }
     }
 }
