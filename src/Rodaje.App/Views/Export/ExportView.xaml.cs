@@ -549,7 +549,7 @@ internal sealed partial class ExportView : UserControl
             + (estimate.Approximate ? " " + L("Estimate.Approximate") : "");
         RefreshStreamCopy(model);
         ShowAdjustments(model);
-        IReadOnlyList<string> problems = model.Problems;
+        IReadOnlyList<string> problems = model.GetProblems(_text);
         ProblemsText.Text = string.Join("\n", problems);
         ProblemsText.Visibility = problems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ExportButton.IsEnabled = problems.Count == 0;
