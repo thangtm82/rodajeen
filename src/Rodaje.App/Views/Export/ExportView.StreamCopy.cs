@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.Export;
@@ -46,9 +47,10 @@ internal sealed partial class ExportView
         IReadOnlyList<EncoderSpec> encoders = model.Encoders;
         // Con await y no con ContinueWith: un fallo inesperado de la decisión ya no queda en una tarea que nadie mira (la
         // continuación solo miraba si había terminado bien). Se informa sin aviso: la nota es solo una explicación.
+        UiText text = UiText.Current;
         UiTask.Run(async () =>
         {
-            string? note = await Task.Run(() => Explain(request, encoders)).ConfigureAwait(true);
+            string? note = await Task.Run(() => Explain(request, encoders, text)).ConfigureAwait(true);
             if (_streamCopyKey == key && _model is { } current)
             {
                 _streamCopyNote = note;
@@ -57,11 +59,11 @@ internal sealed partial class ExportView
         });
     }
 
-    private static string? Explain(ExportRequest request, IReadOnlyList<EncoderSpec> encoders)
+    private static string? Explain(ExportRequest request, IReadOnlyList<EncoderSpec> encoders, UiText text)
     {
         try
         {
-            return StreamCopyPlanner.Decide(ExportPlan.Create(request, encoders)).Explanation;
+            return ExportStreamCopyText.Describe(text, StreamCopyPlanner.Decide(ExportPlan.Create(request, encoders)));
         }
         catch (ExportException)
         {
