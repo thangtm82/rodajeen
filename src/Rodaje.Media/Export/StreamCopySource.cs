@@ -13,7 +13,12 @@ namespace Rodaje.Media.Export;
 /// <param name="StreamIndex">Flujo de video que se copia.</param>
 public sealed record StreamCopyCheck(bool CanCopy, string? Reason, double SeekSeconds, int StreamIndex)
 {
+    public StreamCopyDisplay? Display { get; init; }
+
     public static StreamCopyCheck No(string reason) => new(false, reason, 0, -1);
+
+    internal static StreamCopyCheck No(string message, StreamCopyReason reason, params object?[] arguments) =>
+        No(message) with { Display = new(reason, arguments) };
 }
 
 /// <summary>
@@ -38,15 +43,18 @@ public static unsafe class StreamCopySource
         long end = firstFrame + frameCount;
         if (keys.AtOrBefore(firstFrame) != firstFrame)
         {
+            long previous = keys.AtOrBefore(firstFrame) ?? 0;
+            long? next = keys.After(firstFrame);
             return StreamCopyCheck.No(string.Create(CultureInfo.InvariantCulture,
-                $"el tramo empieza en el cuadro {firstFrame}, que no es un keyframe (el anterior es el {keys.AtOrBefore(firstFrame) ?? 0} y el siguiente el {keys.After(firstFrame)})"));
+                $"el tramo empieza en el cuadro {firstFrame}, que no es un keyframe (el anterior es el {previous} y el siguiente el {next})"),
+                StreamCopyReason.StartNotKeyframe, firstFrame, previous, next);
         }
 
         bool toEnd = end >= keys.FrameCount;
         if (!toEnd && keys.AtOrBefore(end) != end)
         {
             return StreamCopyCheck.No(string.Create(CultureInfo.InvariantCulture,
-                $"el tramo termina en el cuadro {end}, que no es un keyframe ni el final del archivo"));
+                $"el tramo termina en el cuadro {end}, que no es un keyframe ni el final del archivo"), StreamCopyReason.EndNotKeyframe, end);
         }
 
         AVFormatContext* format = Av.OpenInput(path);
@@ -59,7 +67,7 @@ public static unsafe class StreamCopySource
             AVColorTransferCharacteristic transfer = stream->codecpar->color_trc;
             if (transfer is AVColorTransferCharacteristic.AVCOL_TRC_SMPTE2084 or AVColorTransferCharacteristic.AVCOL_TRC_ARIB_STD_B67)
             {
-                return StreamCopyCheck.No("el original es HDR y la exportación es SDR");
+                return StreamCopyCheck.No("el original es HDR y la exportación es SDR", StreamCopyReason.HdrToSdr);
             }
 
             for (int i = 0; i < format->nb_streams; i++)
@@ -72,12 +80,12 @@ public static unsafe class StreamCopySource
             long half = Math.Max(1, Av.FromTime(Time.FromFrames(1, video.FrameRate), timeBase) / 2);
             if (HasLeadingPictures(format, video.StreamIndex, packet, Pts(firstFrame), half, cancellationToken))
             {
-                return StreamCopyCheck.No("el corte de inicio cae en un GOP abierto (hay cuadros que dependen del GOP anterior)");
+                return StreamCopyCheck.No("el corte de inicio cae en un GOP abierto (hay cuadros que dependen del GOP anterior)", StreamCopyReason.OpenStartGop);
             }
 
             if (!toEnd && HasLeadingPictures(format, video.StreamIndex, packet, Pts(end), half, cancellationToken))
             {
-                return StreamCopyCheck.No("el corte final cae en un GOP abierto");
+                return StreamCopyCheck.No("el corte final cae en un GOP abierto", StreamCopyReason.OpenEndGop);
             }
 
             // «-ss» antes de «-i» cuenta desde el inicio del archivo; un microsegundo de más para no caer en el keyframe anterior.

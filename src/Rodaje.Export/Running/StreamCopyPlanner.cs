@@ -14,7 +14,13 @@ public sealed record StreamCopyDecision(ExportStreamCopy? Copy, string Explanati
 {
     public bool Copies => Copy is not null;
 
-    internal static StreamCopyDecision No(string why) => new(null, "Se recodifica: " + why + ".");
+    public StreamCopyDisplay? Display { get; init; }
+
+    internal static StreamCopyDecision No(string why, StreamCopyDisplay? display) =>
+        new(null, "Se recodifica: " + why + ".") { Display = display };
+
+    internal static StreamCopyDecision No(string why, StreamCopyReason reason, params object?[] arguments) =>
+        No(why, new StreamCopyDisplay(reason, arguments));
 }
 
 /// <summary>Lo que el planificador necesita leer de los archivos; en las pruebas, un doble.</summary>
@@ -49,34 +55,36 @@ public static class StreamCopyPlanner
         ExportSettings settings = plan.Settings;
         if (settings.Video is not { } video || plan.Video is not { } format || plan.VideoEncoder is not { } encoder)
         {
-            return StreamCopyDecision.No("no hay video");
+            return StreamCopyDecision.No("no hay video", StreamCopyReason.NoVideo);
         }
 
         if (!settings.SmartRender)
         {
-            return StreamCopyDecision.No("la copia directa está desactivada");
+            return StreamCopyDecision.No("la copia directa está desactivada", StreamCopyReason.Disabled);
         }
 
         if (SettingsProblem(video) is { } settingsProblem)
         {
-            return StreamCopyDecision.No(settingsProblem);
+            return StreamCopyDecision.No(settingsProblem.Message, settingsProblem.Reason);
         }
 
         Sequence sequence = plan.Request.Project.FindSequence(plan.Request.SequenceId)!;
         if (plan.ConvertsRate)
         {
-            return StreamCopyDecision.No("la tasa de cuadros de la salida es otra");
+            return StreamCopyDecision.No("la tasa de cuadros de la salida es otra", StreamCopyReason.OutputRate);
         }
 
-        (Clip? clip, MediaRef? mediaRef, string? timelineProblem) = SingleSource(plan, sequence);
+        (Clip? clip, MediaRef? mediaRef, (string Message, StreamCopyReason Reason)? timelineProblem) = SingleSource(plan, sequence);
         if (clip is null || mediaRef is null)
         {
-            return StreamCopyDecision.No(timelineProblem ?? "la línea de tiempo no es un solo tramo sin cambios");
+            return timelineProblem is { } problem
+                ? StreamCopyDecision.No(problem.Message, problem.Reason)
+                : StreamCopyDecision.No("la línea de tiempo no es un solo tramo sin cambios", StreamCopyReason.NotSingleSource);
         }
 
         if (mediaRef.IsStillImage)
         {
-            return StreamCopyDecision.No("una imagen fija necesita repetir su cuadro durante todo el clip");
+            return StreamCopyDecision.No("una imagen fija necesita repetir su cuadro durante todo el clip", StreamCopyReason.StillImage);
         }
 
         string path = Path.GetFullPath(mediaRef.Path, plan.Request.ProjectDirectory ?? Environment.CurrentDirectory);
@@ -87,24 +95,24 @@ public static class StreamCopyPlanner
         }
         catch (Exception ex) when (ex is Rodaje.Media.MediaException or IOException or UnauthorizedAccessException)
         {
-            return StreamCopyDecision.No($"no se pudo leer {Path.GetFileName(path)}");
+            return StreamCopyDecision.No($"no se pudo leer {Path.GetFileName(path)}", StreamCopyReason.CannotReadMedia, Path.GetFileName(path));
         }
 
         if (info.Video is not { } source)
         {
-            return StreamCopyDecision.No("el clip no tiene video");
+            return StreamCopyDecision.No("el clip no tiene video", StreamCopyReason.ClipNoVideo);
         }
 
         if (FormatProblem(source, encoder, format, sequence) is { } formatProblem)
         {
-            return StreamCopyDecision.No(formatProblem);
+            return StreamCopyDecision.No(formatProblem.Message, formatProblem.Display);
         }
 
         Time sourceStart = clip.ToSourceTime(plan.Start);
         long first = sourceStart.ToFrames(source.FrameRate);
         if (Time.FromFrames(first, source.FrameRate) != sourceStart)
         {
-            return StreamCopyDecision.No("el corte no cae justo en un cuadro del original");
+            return StreamCopyDecision.No("el corte no cae justo en un cuadro del original", StreamCopyReason.OffFrame);
         }
 
         StreamCopyCheck check;
@@ -114,48 +122,53 @@ public static class StreamCopyPlanner
         }
         catch (Exception ex) when (ex is Rodaje.Media.MediaException or IOException or UnauthorizedAccessException)
         {
-            return StreamCopyDecision.No($"no se pudieron leer los keyframes de {Path.GetFileName(path)}");
+            return StreamCopyDecision.No($"no se pudieron leer los keyframes de {Path.GetFileName(path)}", StreamCopyReason.CannotReadKeyframes, Path.GetFileName(path));
         }
 
         if (!check.CanCopy)
         {
-            return StreamCopyDecision.No(check.Reason!);
+            return StreamCopyDecision.No(check.Reason!, check.Display);
         }
 
         var copy = new ExportStreamCopy(path, check.StreamIndex, check.SeekSeconds, ColorFilters(encoder.Codec, format.Color));
+        string fileName = Path.GetFileName(path);
+        string codecName = ExportEncoderCatalog.DisplayName(encoder).Split(' ')[^1].Trim('(', ')');
         return new StreamCopyDecision(copy, string.Create(CultureInfo.InvariantCulture,
-            $"Copia directa: el tramo no tiene cambios y {Path.GetFileName(path)} ya es {ExportEncoderCatalog.DisplayName(encoder).Split(' ')[^1].Trim('(', ')')} "
-            + $"{format.Width}×{format.Height} a la misma tasa, con cortes en keyframes; el video no se recodifica (misma calidad y mucho más rápido)."));
+            $"Copia directa: el tramo no tiene cambios y {fileName} ya es {codecName} "
+            + $"{format.Width}×{format.Height} a la misma tasa, con cortes en keyframes; el video no se recodifica (misma calidad y mucho más rápido)."))
+        {
+            Display = new(StreamCopyReason.Copied, [fileName, encoder.Codec, format.Width, format.Height]),
+        };
     }
 
-    private static string? SettingsProblem(VideoExportSettings video)
+    private static (string Message, StreamCopyReason Reason)? SettingsProblem(VideoExportSettings video)
     {
         if (video.FieldOrder != ExportFieldOrder.Progressive)
         {
-            return "la salida es entrelazada";
+            return ("la salida es entrelazada", StreamCopyReason.Interlaced);
         }
 
         RateControl rate = video.RateControl;
         if (rate.TargetSizeBytes is not null || rate.Passes > 1
             || rate.Mode is RateControlMode.Vbr or RateControlMode.Cbr or RateControlMode.Abr)
         {
-            return "se pidió una tasa de bits o un tamaño concretos";
+            return ("se pidió una tasa de bits o un tamaño concretos", StreamCopyReason.BitrateOrSize);
         }
 
         if (video.Profile is not null || video.Level is not null || video.Tune is not null || video.Gop != new GopSettings())
         {
-            return "se pidió un perfil, un nivel o un GOP a mano";
+            return ("se pidió un perfil, un nivel o un GOP a mano", StreamCopyReason.EncoderOverrides);
         }
 
         if (video.Crop is not null || video.Alpha)
         {
-            return "hay recorte o canal alfa";
+            return ("hay recorte o canal alfa", StreamCopyReason.CropOrAlpha);
         }
 
         return null;
     }
 
-    private static (Clip? Clip, MediaRef? Media, string? Problem) SingleSource(ExportPlan plan, Sequence sequence)
+    private static (Clip? Clip, MediaRef? Media, (string Message, StreamCopyReason Reason)? Problem) SingleSource(ExportPlan plan, Sequence sequence)
     {
         Time start = plan.Start;
         Time end = plan.End;
@@ -170,23 +183,23 @@ public static class StreamCopyPlanner
 
         if (pieces.Count == 0)
         {
-            return (null, null, "no hay ningún clip de video en el rango");
+            return (null, null, ("no hay ningún clip de video en el rango", StreamCopyReason.NoClip));
         }
 
         if (pieces.Select(p => p.Track).Distinct().Count() > 1)
         {
-            return (null, null, "hay más de una capa de video");
+            return (null, null, ("hay más de una capa de video", StreamCopyReason.MultipleLayers));
         }
 
         Track only = pieces[0].Track;
         if (only.Effects.Any(e => e.Enabled))
         {
-            return (null, null, "la pista tiene efectos");
+            return (null, null, ("la pista tiene efectos", StreamCopyReason.TrackEffects));
         }
 
         if (only.Transitions.Count > 0 && pieces.Count > 1)
         {
-            return (null, null, "hay transiciones");
+            return (null, null, ("hay transiciones", StreamCopyReason.Transitions));
         }
 
         pieces.Sort((a, b) => a.Clip.Start.CompareTo(b.Clip.Start));
@@ -196,39 +209,39 @@ public static class StreamCopyPlanner
             Clip clip = pieces[i].Clip;
             if (clip.Generator is not null || clip.IsCompound)
             {
-                return (null, null, "hay títulos o clips compuestos");
+                return (null, null, ("hay títulos o clips compuestos", StreamCopyReason.GeneratedOrCompound));
             }
 
             if (clip.Speed is not null)
             {
-                return (null, null, "un clip cambia de velocidad");
+                return (null, null, ("un clip cambia de velocidad", StreamCopyReason.SpeedChange));
             }
 
             if (clip.Effects.Any(e => e.Enabled))
             {
-                return (null, null, "un clip tiene efectos o ajustes de imagen");
+                return (null, null, ("un clip tiene efectos o ajustes de imagen", StreamCopyReason.ClipEffects));
             }
 
             // Tramos seguidos del mismo archivo y continuos en el original equivalen a uno solo.
             if (i > 0 && (clip.MediaId != head.MediaId || clip.Start != pieces[i - 1].Clip.End
                 || clip.SourceIn != pieces[i - 1].Clip.SourceOut))
             {
-                return (null, null, "el rango junta tramos de distintos archivos o con cortes");
+                return (null, null, ("el rango junta tramos de distintos archivos o con cortes", StreamCopyReason.DiscontinuousSource));
             }
         }
 
         if (head.Start > start || pieces[^1].Clip.End < end)
         {
-            return (null, null, "hay huecos en negro dentro del rango");
+            return (null, null, ("hay huecos en negro dentro del rango", StreamCopyReason.Gaps));
         }
 
         MediaRef? media = plan.Request.Project.FindMedia(head.MediaId);
         return media is null || string.IsNullOrEmpty(media.Path)
-            ? (null, null, "el clip no tiene archivo")
+            ? (null, null, ("el clip no tiene archivo", StreamCopyReason.MissingFile))
             : (head, media, null);
     }
 
-    private static string? FormatProblem(VideoStreamInfo source, EncoderSpec encoder, ExportVideoFormat format, Sequence sequence)
+    private static (string Message, StreamCopyDisplay Display)? FormatProblem(VideoStreamInfo source, EncoderSpec encoder, ExportVideoFormat format, Sequence sequence)
     {
         ExportCodec? codec = source.Codec switch
         {
@@ -243,36 +256,43 @@ public static class StreamCopyPlanner
         };
         if (codec != encoder.Codec)
         {
-            return $"el original es {source.Codec} y la salida {ExportEncoderCatalog.DisplayName(encoder)}";
+            return ($"el original es {source.Codec} y la salida {ExportEncoderCatalog.DisplayName(encoder)}",
+                new(StreamCopyReason.Codec, [source.Codec, encoder.Codec]));
         }
 
         if (source.Width != format.Width || source.Height != format.Height || sequence.Width != format.Width || sequence.Height != format.Height
             || source.Rotation != 0 || source.SampleAspectRatio != new Rational(1, 1))
         {
-            return "el tamaño de la salida no es el del original";
+            return ("el tamaño de la salida no es el del original", new(StreamCopyReason.Geometry, []));
         }
 
         if (source.IsVariableFrameRate || source.FrameRate != format.FrameRate)
         {
-            return "la tasa de cuadros del original es otra o variable";
+            return ("la tasa de cuadros del original es otra o variable", new(StreamCopyReason.SourceRate, []));
         }
 
         int chroma = HardwareDecodeSupport.ChromaOf(source.PixelFormat);
         if (source.BitDepth != format.PixelFormat.BitDepth() || chroma != ChromaNumber(format.PixelFormat.Chroma()))
         {
-            return string.Create(CultureInfo.InvariantCulture,
-                $"el original es de {source.BitDepth} bits {chroma / 100}:{chroma / 10 % 10}:{chroma % 10} y la salida de {format.PixelFormat.BitDepth()} bits");
+            string sourceChroma = FormatChroma(chroma);
+            return (string.Create(CultureInfo.InvariantCulture,
+                $"el original es de {source.BitDepth} bits {sourceChroma} y la salida de {format.PixelFormat.BitDepth()} bits"),
+                new(StreamCopyReason.PixelFormat, [source.BitDepth, sourceChroma, format.PixelFormat.BitDepth(),
+                    FormatChroma(ChromaNumber(format.PixelFormat.Chroma()))]));
         }
 
         bool sourceBt709 = source.Color.Matrix == Rodaje.Media.Video.YuvMatrix.Bt709;
         if (sourceBt709 != (format.Color.Matrix == ExportMatrix.Bt709) || source.Color.FullRange != format.Color.FullRange
             || source.Color.Matrix == Rodaje.Media.Video.YuvMatrix.Bt2020)
         {
-            return "el color del original no es el de la salida";
+            return ("el color del original no es el de la salida", new(StreamCopyReason.Color, []));
         }
 
         return null;
     }
+
+    private static string FormatChroma(int chroma) => string.Create(CultureInfo.InvariantCulture,
+        $"{chroma / 100}:{chroma / 10 % 10}:{chroma % 10}");
 
     private static int ChromaNumber(ChromaSubsampling chroma) => chroma switch
     {

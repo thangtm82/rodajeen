@@ -73,6 +73,8 @@ public sealed class StreamCopyTests(ITestOutputHelper output)
 
         Assert.False(decision.Copies);
         Assert.Contains("keyframe", decision.Explanation, StringComparison.Ordinal);
+        Assert.Equal(StreamCopyReason.StartNotKeyframe, decision.Display?.Reason);
+        Assert.Equal(new object?[] { 61L, 60L, 120L }, decision.Display!.Arguments);
     }
 
     [ExportFact]
