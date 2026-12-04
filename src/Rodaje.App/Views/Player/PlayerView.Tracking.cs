@@ -166,9 +166,9 @@ internal sealed partial class PlayerView
         Session.SelectTrackPoint(index);
         Session.BeginGesture(grip switch
         {
-            TrackGrip.Pattern => "Cambiar el patrón del punto",
-            TrackGrip.Search => "Cambiar la zona de búsqueda",
-            _ => view.Points[index].Confidence >= 0 ? "Corregir el punto a mano" : "Mover el punto de seguimiento",
+            TrackGrip.Pattern => TrackingText.Get(_viewerText, "Edit.Pattern"),
+            TrackGrip.Search => TrackingText.Get(_viewerText, "Edit.Search"),
+            _ => view.Points[index].Confidence >= 0 ? TrackingText.Get(_viewerText, "Edit.Correct") : TrackingText.Get(_viewerText, "Edit.Move"),
         });
         VideoPanel.CapturePointer(e.Pointer);
         e.Handled = true;
@@ -204,20 +204,20 @@ internal sealed partial class PlayerView
                 && PointTrack.Parse(effect.Options.GetValueOrDefault(O.Samples)) is { } samples && samples.IndexOf(start.Source) >= 0:
                 // En un cuadro seguido: corrige ese cuadro (confianza 1); «Adelante» sigue desde aquí.
                 Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clipId, trackId, samples.WithPoint(start.Source, _trackPoint, image),
-                    "Corregir el punto a mano", _trackMerge));
+                    TrackingText.Get(_viewerText, "Edit.Correct"), _trackMerge));
                 break;
             case TrackGrip.Center:
                 specs[_trackPoint] = specs[_trackPoint] with { Position = image };
-                Session.Execute(TrackEdits.SetPoints(Session.SequenceId, clipId, trackId, specs, "Mover el punto de seguimiento", _trackMerge));
+                Session.Execute(TrackEdits.SetPoints(Session.SequenceId, clipId, trackId, specs, TrackingText.Get(_viewerText, "Edit.Move"), _trackMerge));
                 break;
             case TrackGrip.Pattern:
                 Vector2 pattern = TrackHandles.Resized(shown.Position, image, new Vector2(0.004f));
                 specs[_trackPoint] = specs[_trackPoint] with { Pattern = pattern, Search = Vector2.Max(specs[_trackPoint].Search, pattern * 1.2f) };
-                Session.Execute(TrackEdits.SetPoints(Session.SequenceId, clipId, trackId, specs, "Cambiar el patrón del punto", _trackMerge));
+                Session.Execute(TrackEdits.SetPoints(Session.SequenceId, clipId, trackId, specs, TrackingText.Get(_viewerText, "Edit.Pattern"), _trackMerge));
                 break;
             case TrackGrip.Search:
                 specs[_trackPoint] = specs[_trackPoint] with { Search = TrackHandles.Resized(shown.Position, image, specs[_trackPoint].Pattern * 1.2f) };
-                Session.Execute(TrackEdits.SetPoints(Session.SequenceId, clipId, trackId, specs, "Cambiar la zona de búsqueda", _trackMerge));
+                Session.Execute(TrackEdits.SetPoints(Session.SequenceId, clipId, trackId, specs, TrackingText.Get(_viewerText, "Edit.Search"), _trackMerge));
                 break;
         }
 
