@@ -2,14 +2,15 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Titles;
 using Rodaje.App.Services.Tracking;
@@ -23,7 +24,7 @@ using O = Rodaje.Core.Model.BuiltInEffects.TrackOptions;
 namespace Rodaje.App.Views.Inspector.Tracking;
 
 /// <summary>Un seguimiento de la lista tal como se muestra.</summary>
-internal sealed partial class TrackItem(string effectId, string name, string note, Brush swatch) : IEquatable<TrackItem>
+internal sealed partial class TrackItem(string effectId, string name, string note, Brush swatch, string menuName, string menuHelp) : IEquatable<TrackItem>
 {
     public string EffectId { get; } = effectId;
 
@@ -32,6 +33,10 @@ internal sealed partial class TrackItem(string effectId, string name, string not
     public string Note { get; } = note;
 
     public Brush Swatch { get; } = swatch;
+
+    public string MenuName { get; } = menuName;
+
+    public string MenuHelp { get; } = menuHelp;
 
     public bool Equals(TrackItem? other) => other is not null && EffectId == other.EffectId && Name == other.Name && Note == other.Note;
 
@@ -48,6 +53,10 @@ internal sealed partial class TrackItem(string effectId, string name, string not
 internal sealed partial class TrackingPanel : UserControl, IEditorView
 {
     private const string RunActionId = "seguimiento.seguir";
+
+    private readonly UiText _text = UiText.Current;
+
+    private string Tr(string key) => TrackingText.Get(_text, key);
 
     private EditorServices? _services;
     private ClipPropertyEditor? _editor;
@@ -68,6 +77,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
     public TrackingPanel()
     {
         InitializeComponent();
+        ApplyLocalization();
         UseBox.RetryWhenClosed(_usesRetry, Refresh);
         TargetBox.RetryWhenClosed(_targetsRetry, Refresh);
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
@@ -78,6 +88,59 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
                 Refresh();
             }
         });
+    }
+
+    private void ApplyLocalization()
+    {
+        EmptyText.Text = Tr("Empty");
+        AutomationProperties.SetName(NewButton, Tr("NewButton.Name"));
+        ToolTipService.SetToolTip(NewButton, Tr("NewButton.Help"));
+        NewLabel.Text = Tr("NewLabel");
+        NewPoint.Text = Tr("NewPoint");
+        NewTwo.Text = Tr("NewTwo");
+        NewCorners.Text = Tr("NewCorners");
+        NewRegion.Text = Tr("NewRegion");
+        ListSection.Title = Tr("ListSection");
+        NoTracksText.Text = Tr("NoTracksText");
+        RunSection.Title = Tr("RunSection");
+        AutomationProperties.SetName(BackButton, Tr("BackButton.Name"));
+        ToolTipService.SetToolTip(BackButton, Tr("BackButton.Help"));
+        BackLabel.Text = Tr("BackLabel");
+        AutomationProperties.SetName(BackOneButton, Tr("BackOneButton.Name"));
+        ToolTipService.SetToolTip(BackOneButton, Tr("BackOneButton.Help"));
+        AutomationProperties.SetName(ForwardOneButton, Tr("ForwardOneButton.Name"));
+        ToolTipService.SetToolTip(ForwardOneButton, Tr("ForwardOneButton.Help"));
+        AutomationProperties.SetName(ForwardButton, Tr("ForwardButton.Name"));
+        ToolTipService.SetToolTip(ForwardButton, Tr("ForwardButton.Help"));
+        ForwardLabel.Text = Tr("ForwardLabel");
+        AutomationProperties.SetName(StopButton, Tr("StopButton.Name"));
+        ToolTipService.SetToolTip(StopButton, Tr("StopButton.Help"));
+        StopLabel.Text = Tr("StopLabel");
+        RunText.Text = Tr("RunText");
+        ConfidenceSection.Title = Tr("ConfidenceSection");
+        AutomationProperties.SetName(Graph, Tr("Graph.Name"));
+        ThresholdLabel.Text = Tr("ThresholdLabel");
+        ToolTipService.SetToolTip(ThresholdLabel, Tr("ThresholdLabel.Help"));
+        AutomationProperties.SetName(ThresholdSlider, Tr("ThresholdSlider.Name"));
+        PreviousDoubtButton.Content = Tr("PreviousDoubtButton");
+        ToolTipService.SetToolTip(PreviousDoubtButton, Tr("PreviousDoubtButton.Help"));
+        NextDoubtButton.Content = Tr("NextDoubtButton");
+        ToolTipService.SetToolTip(NextDoubtButton, Tr("NextDoubtButton.Help"));
+        RefineSection.Title = Tr("RefineSection");
+        ToolTipService.SetToolTip(FillButton, Tr("FillButton.Help"));
+        FillLabel.Text = Tr("FillLabel");
+        ToolTipService.SetToolTip(SmoothButton, Tr("SmoothButton.Help"));
+        SmoothLabel.Text = Tr("SmoothLabel");
+        AutomationProperties.SetName(SmoothSlider, Tr("SmoothSlider.Name"));
+        ToolTipService.SetToolTip(ClearButton, Tr("ClearButton.Help"));
+        ClearLabel.Text = Tr("ClearLabel");
+        ApplySection.Title = Tr("ApplySection");
+        AutomationProperties.SetName(UseBox, Tr("UseBox.Name"));
+        AutomationProperties.SetName(TargetBox, Tr("TargetBox.Name"));
+        AutoCropBox.Content = Tr("AutoCropBox");
+        ToolTipService.SetToolTip(AutoCropBox, Tr("AutoCropBox.Help"));
+        ToolTipService.SetToolTip(ApplyButton, Tr("ApplyButton.Help"));
+        ApplyLabel.Text = Tr("ApplyLabel");
     }
 
     public ObservableCollection<TrackItem> Items { get; } = [];
@@ -151,8 +214,8 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
                 _services.Session.Sequence.FindClip(id) is { } found
                 && _services.Session.Project.FindMedia(found.Clip.MediaId)?.IsStillImage == true);
             EmptyText.Text = isStillSelected
-                ? "No aplica a imágenes fijas."
-                : "Selecciona un clip de video y lleva el cursor sobre él para seguir un punto, dos, cuatro esquinas o una región.";
+                ? Tr("Still")
+                : Tr("Empty");
             EmptyText.Visibility = Visibility.Visible;
             Header.Visibility = Visibility.Collapsed;
             Details.Visibility = Visibility.Collapsed;
@@ -178,9 +241,9 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         {
             PointTrackKind kind = PointTrack.ParseKind(effect.Options.GetValueOrDefault(O.Kind));
             int frames = PointTrack.ParseCached(effect.Options.GetValueOrDefault(O.Samples))?.Count ?? 0;
-            string note = KindName(kind) + (frames > 0 ? " · " + Frames(frames) : " · sin seguir");
-            next.Add(new TrackItem(effect.Id, effect.Options.GetValueOrDefault(O.Name) ?? "Seguimiento", note,
-                new SolidColorBrush(Color(effect.Options.GetValueOrDefault(O.Color)))));
+            string note = TrackingText.Note(_text, kind, frames);
+            next.Add(new TrackItem(effect.Id, effect.Options.GetValueOrDefault(O.Name) ?? Tr("FallbackName"), note,
+                new SolidColorBrush(Color(effect.Options.GetValueOrDefault(O.Color))), Tr("Menu.Name"), Tr("Menu.Help")));
         }
 
         if (_trackId is null || !next.Exists(i => i.EffectId == _trackId))
@@ -202,12 +265,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         _updating = false;
         NoTracksText.Visibility = next.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         List.Visibility = next.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        ListSection.Summary = next.Count switch
-        {
-            0 => "ninguno",
-            1 => "1 seguimiento",
-            _ => $"{next.Count} seguimientos",
-        };
+        ListSection.Summary = TrackingText.Count(_text, next.Count);
     }
 
     private void ShowSelected(Clip clip)
@@ -230,14 +288,12 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         _updating = true;
         double threshold = Threshold(track);
         ThresholdSlider.Value = threshold;
-        ThresholdText.Text = threshold.ToString("0.00", SpanishNumbers.Format);
+        ThresholdText.Text = TrackingText.Threshold(_text, threshold);
         ShowUses(clip, kind);
         _updating = false;
         DrawGraph();
         ShowRunning();
     }
-
-    private static string Frames(int count) => count == 1 ? "1 fotograma" : $"{count} fotogramas";
 
     private static double Threshold(EffectInstance track) =>
         track.Parameters.TryGetValue(BuiltInEffects.TrackParameters.Threshold, out Parameter? p) ? p.Value : 0.7;
@@ -246,7 +302,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
     {
         TrackUse? requested = Session.RequestedTrackUse;
         TrackUse? chosen = requested ?? (_uses.TryGet(UseBox.SelectedIndex, out TrackUse shown) ? shown : null);
-        (ChoiceList<TrackUse> uses, int selected) = TrackingChoices.ForKind(kind, chosen);
+        (ChoiceList<TrackUse> uses, int selected) = TrackingChoices.ForKind(_text, kind, chosen);
         _uses = ComboBoxChoices.Show(UseBox, _uses, uses, selected, retry: _usesRetry);
         ShowTargets(clip, requested is null ? null : Session.RequestedTrackTargetId);
         if (requested is not null)
@@ -259,19 +315,11 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
     {
         TrackUse use = _uses.TryGet(UseBox.SelectedIndex, out TrackUse picked) ? picked : TrackUse.FollowPosition;
         string? chosen = preferredTarget ?? (_targets.TryGet(TargetBox.SelectedIndex, out string? shown) ? shown : null);
-        (ChoiceList<string?> targets, int selected) = TrackingChoices.Targets(Session.Project, Session.Sequence, clip, use, chosen);
+        (ChoiceList<string?> targets, int selected) = TrackingChoices.Targets(_text, Session.Project, Session.Sequence, clip, use, chosen);
         _targets = ComboBoxChoices.Show(TargetBox, _targets, targets, selected, retry: _targetsRetry);
         TargetBox.Visibility = _targets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutoCropBox.Visibility = use == TrackUse.Stabilize ? Visibility.Visible : Visibility.Collapsed;
     }
-
-    private static string KindName(PointTrackKind kind) => kind switch
-    {
-        PointTrackKind.Point => "Un punto",
-        PointTrackKind.Two => "Dos puntos",
-        PointTrackKind.Corners => "Cuatro esquinas",
-        _ => "Región",
-    };
 
     private static Windows.UI.Color Color(string? text) =>
         text is ['#', ..] && text.Length == 7 && uint.TryParse(text.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb)
@@ -303,8 +351,8 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         {
             _trackId = command.CreatedIds[0];
             Refresh();
-            Session.Notify(NotificationSeverity.Informational, "Nuevo seguimiento",
-                "Lleva cada punto en el visor sobre algo con textura (una esquina, un logo, un ojo); el recuadro interior es el patrón y el punteado, dónde se busca. Después, «Adelante».");
+            Session.Notify(NotificationSeverity.Informational, Tr("NewButton.Name"),
+                Tr("New.Instructions"));
         }
     }
 
@@ -324,16 +372,16 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
             menu.Items.Add(item);
         }
 
-        Item("Renombrar…", () => Rename(button, clip, track));
-        Item("Borrar lo seguido", () => Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clip.Id, id, null, "Borrar lo seguido")));
+        Item(Tr("Rename"), () => Rename(button, clip, track));
+        Item(Tr("Clear"), () => Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clip.Id, id, null, Tr("Clear"))));
         menu.Items.Add(new MenuFlyoutSeparator());
-        Item("Quitar", () => Session.Execute(Edits.RemoveEffect(Session.SequenceId, clip.Id, id, description: "Quitar seguimiento")));
+        Item(Tr("Remove"), () => Session.Execute(Edits.RemoveEffect(Session.SequenceId, clip.Id, id, description: Tr("Edit.Remove"))));
         menu.ShowAt(button);
     }
 
     private void Rename(FrameworkElement anchor, Clip clip, EffectInstance track)
     {
-        var box = new TextBox { Text = track.Options.GetValueOrDefault(O.Name) ?? "", Width = 220, MaxLength = 120, PlaceholderText = "Nombre del seguimiento" };
+        var box = new TextBox { Text = track.Options.GetValueOrDefault(O.Name) ?? "", Width = 220, MaxLength = 120, PlaceholderText = Tr("Name.Placeholder") };
         var flyout = new Flyout { Content = box };
         box.KeyDown += (_, args) =>
         {
@@ -344,7 +392,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
                 string name = box.Text.Trim();
                 if (name.Length > 0)
                 {
-                    Session.Execute(Edits.SetEffectOption(Session.SequenceId, clip.Id, track.Id, O.Name, name, description: "Renombrar seguimiento"));
+                    Session.Execute(Edits.SetEffectOption(Session.SequenceId, clip.Id, track.Id, O.Name, name, description: Tr("Edit.Rename")));
                 }
             }
         };
@@ -394,7 +442,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
 
         if (clip.Speed is { Freeze: true } || !_editor.IsPlayheadInside(clip))
         {
-            Session.Notify(NotificationSeverity.Informational, "Seguir", "Lleva el cursor sobre el clip (no un fotograma congelado) para seguir.");
+            Session.Notify(NotificationSeverity.Informational, Tr("RunSection"), Tr("Run.Outside"));
             return;
         }
 
@@ -403,7 +451,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         TrackPointSpec[] points = TrackEdits.StartAt(track, start);
         if (points.Length != PointTrack.PointsOf(kind))
         {
-            Session.Notify(NotificationSeverity.Warning, "Seguir", "Los puntos de este seguimiento no se pueden leer; crea uno nuevo.");
+            Session.Notify(NotificationSeverity.Warning, Tr("RunSection"), Tr("Run.BadPoints"));
             return;
         }
 
@@ -431,7 +479,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
             {
                 var update = new PointTrack([.. collected.Keys], [.. collected.Values]);
                 if (Session.TryExecute(TrackEdits.SetSamples(Session.SequenceId, clipId, trackId, existing?.Merge(update) ?? update,
-                    forward ? "Seguir hacia adelante" : "Seguir hacia atrás", _runMerge)))
+                    forward ? Tr("ForwardButton.Name") : Tr("BackButton.Name"), _runMerge)))
                 {
                     saved = collected.Count - 1;
                 }
@@ -464,7 +512,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
 
         RunText.Text = "";
         var progress = new Progress<double>(p => Progress.Value = p);
-        await _services.LongActions.RunAsync(RunActionId, "Seguir", async scope =>
+        await _services.LongActions.RunAsync(RunActionId, Tr("RunSection"), async scope =>
         {
             var both = new Progress<double>(p =>
             {
@@ -481,7 +529,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
             catch (Exception ex) when (ex is InvalidOperationException or IOException or NotSupportedException or ArgumentException
                 or Rodaje.Media.MediaException)
             {
-                Session.Notify(NotificationSeverity.Warning, "Seguir", ex.Message);
+                Session.Notify(NotificationSeverity.Warning, Tr("RunSection"), ex.Message);
             }
         }, canCancel: true);
 
@@ -495,14 +543,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
 
         Session.BreakMerge();
         int frames = Math.Max(0, collected.Count - 1);
-        RunText.Text = unsaved
-            ? $"Se detuvo: lo seguido ya no se pudo guardar (es demasiado largo o el clip ya no está). Quedaron guardados {Frames(saved)}."
-            : frames == 0
-            ? "No había fotogramas para seguir en esa dirección."
-            : $"Seguidos {Frames(frames)} hacia {(forward ? "adelante" : "atrás")}"
-                + (doubtful > 0 ? $"; {doubtful} dudosos" : "")
-                + (lost > 0 ? $"; en {lost} se perdió algún punto y se estimó" : "")
-                + (gone ? ". Se detuvo porque no se encontraba ningún punto." : ".");
+        RunText.Text = TrackingText.RunResult(_text, forward, unsaved, saved, frames, doubtful, lost, gone);
         ShowRunning();
     }
 
@@ -560,10 +601,8 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
 
         double cursor = X(clip.ToEffectTime(Session.Position));
         Graph.Children.Add(new Line { X1 = cursor, X2 = cursor, Y1 = 0, Y2 = height, Stroke = (Brush)Application.Current.Resources["TextBrush"], StrokeThickness = 1 });
-        GraphText.Text = samples is null
-            ? "Todavía no se siguió nada."
-            : $"{Frames(samples.Count)} · {doubtful} dudosos · {lost} perdidos (línea punteada: umbral)";
-        ConfidenceSection.Summary = samples is null ? "" : lost + doubtful == 0 ? "todo bien" : $"{lost + doubtful} por revisar";
+        GraphText.Text = samples is null ? Tr("Graph.Empty") : TrackingText.Graph(_text, samples.Count, doubtful, lost);
+        ConfidenceSection.Summary = samples is null ? "" : TrackingText.Confidence(_text, lost + doubtful);
         PreviousDoubtButton.IsEnabled = NextDoubtButton.IsEnabled = lost + doubtful > 0;
     }
 
@@ -618,14 +657,14 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
             return;
         }
 
-        ThresholdText.Text = e.NewValue.ToString("0.00", SpanishNumbers.Format);
+        ThresholdText.Text = TrackingText.Threshold(_text, e.NewValue);
         if (_updating || CurrentClip() is not { } clip || CurrentTrack() is not { } track)
         {
             return;
         }
 
         Session.Execute(Edits.SetParameter(Session.SequenceId, clip.Id, track.Id, BuiltInEffects.TrackParameters.Threshold, Math.Round(e.NewValue, 2),
-            clip.ToEffectTime(Session.Position), "Cambiar el umbral de confianza"));
+            clip.ToEffectTime(Session.Position), Tr("Edit.Threshold")));
     }
 
     // --- Refinar ---
@@ -637,7 +676,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         PointTrack? samples = track is null ? null : PointTrack.ParseCached(track.Options.GetValueOrDefault(O.Samples));
         if (samples is null)
         {
-            Session.Notify(NotificationSeverity.Informational, "Seguimiento", "Primero sigue algo con «Adelante» o «Atrás».");
+            Session.Notify(NotificationSeverity.Informational, Tr("FallbackName"), Tr("Refine.NeedSamples"));
         }
 
         return samples;
@@ -647,7 +686,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
     {
         if (Samples(out Clip clip, out EffectInstance track) is { } samples)
         {
-            Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clip.Id, track.Id, samples.FillDoubtful((float)Threshold(track)), "Rellenar los dudosos"));
+            Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clip.Id, track.Id, samples.FillDoubtful((float)Threshold(track)), Tr("FillLabel")));
         }
     }
 
@@ -656,7 +695,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         if (Samples(out Clip clip, out EffectInstance track) is { } samples)
         {
             Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clip.Id, track.Id,
-                samples.Smooth((int)SmoothSlider.Value, (float)Threshold(track)), "Suavizar el seguimiento"));
+                samples.Smooth((int)SmoothSlider.Value, (float)Threshold(track)), Tr("Edit.Smooth")));
         }
     }
 
@@ -664,7 +703,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
     {
         if (SmoothText is not null)
         {
-            SmoothText.Text = "±" + ((int)e.NewValue).ToString(SpanishNumbers.Format);
+            SmoothText.Text = "±" + ((int)e.NewValue).ToString(_text.NumberFormat);
         }
     }
 
@@ -674,7 +713,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         {
             Time now = clip.ToEffectTime(Session.Position);
             Session.Execute(TrackEdits.SetSamples(Session.SequenceId, clip.Id, track.Id, samples.Slice(samples.First, now),
-                "Borrar lo seguido después del cursor"));
+                Tr("ClearLabel")));
         }
     }
 
@@ -696,7 +735,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
         }
 
         string? target = _targets.TryGet(TargetBox.SelectedIndex, out string? picked) ? picked : null;
-        TrackApplication? application = TrackApply.Prepare(Session.Project, Session.Sequence, clip, track.Id, use, Session.Position, target,
+        TrackApplication? application = TrackApply.Prepare(_text, Session.Project, Session.Sequence, clip, track.Id, use, Session.Position, target,
             AutoCropBox.IsChecked == true, out string problem);
         if (application is null)
         {
@@ -706,9 +745,7 @@ internal sealed partial class TrackingPanel : UserControl, IEditorView
 
         if (Session.Execute(application.Command))
         {
-            ApplyText.Text = $"Listo: {application.Keyframes} keyframes por parámetro, en un paso del historial."
-                + (application.Zoom > 1.0001 ? $" Acercamiento para no ver bordes: {((application.Zoom - 1) * 100).ToString("0.#", SpanishNumbers.Format)} %." : "")
-                + (application.Zoom >= TrackApply.MaxStabilizeZoom ? " El movimiento es grande: aun así puede verse algún borde." : "");
+            ApplyText.Text = TrackingText.Applied(_text, application.Keyframes, application.Zoom);
         }
     }
 }

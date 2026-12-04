@@ -1,4 +1,5 @@
 using System.Numerics;
+using Rodaje.App.Localization;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
 using Rodaje.Core.Effects;
@@ -70,6 +71,10 @@ public static class TrackApply
     /// <param name="autoCrop">Estabilizar con recorte automático.</param>
     /// <param name="problem">Por qué no se puede.</param>
     public static TrackApplication? Prepare(Project project, Sequence sequence, Clip tracked, string trackId, TrackUse use, Time reference,
+        string? targetId, bool autoCrop, out string problem) =>
+        Prepare(TrackingText.Spanish, project, sequence, tracked, trackId, use, reference, targetId, autoCrop, out problem);
+
+    internal static TrackApplication? Prepare(UiText text, Project project, Sequence sequence, Clip tracked, string trackId, TrackUse use, Time reference,
         string? targetId, bool autoCrop, out string problem)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -79,7 +84,7 @@ public static class TrackApply
         if (tracked.Effects.Find(e => e.Id == trackId && e.Type == BuiltInEffects.Track) is not { } effect
             || PointTrack.Parse(effect.Options.GetValueOrDefault(O.Samples)) is not { Count: >= 2 } track)
         {
-            problem = "Primero sigue algo: hacen falta al menos dos fotogramas seguidos.";
+            problem = TrackingText.Get(text, "Problem.NoSamples");
             return null;
         }
 
@@ -87,23 +92,23 @@ public static class TrackApply
         if (track.PointCount != PointTrack.PointsOf(kind))
         {
             // El tipo se cambió después de seguir (o el archivo trae otro): la deformación leería puntos que no hay.
-            problem = "Los fotogramas seguidos no son de este tipo de seguimiento: vuelve a seguir.";
+            problem = TrackingText.Get(text, "Problem.KindChanged");
             return null;
         }
 
         if (!Supports(kind, use))
         {
-            problem = use == TrackUse.CornerPin ? "El anclaje de esquinas necesita un seguimiento de 4 esquinas o de región." : "Hace falta un seguimiento de dos puntos o más para seguir la escala y la rotación.";
+            problem = use == TrackUse.CornerPin ? TrackingText.Get(text, "Problem.NeedCorners") : TrackingText.Get(text, "Problem.NeedTwo");
             return null;
         }
 
         if (project.FindMedia(tracked.MediaId) is not { Width: > 0, Height: > 0 } media)
         {
-            problem = "El clip seguido no tiene imagen.";
+            problem = TrackingText.Get(text, "Problem.NoImage");
             return null;
         }
 
-        var context = new Context(project, sequence, tracked, track, kind, media.Width, media.Height, Reference(tracked, track, reference));
+        var context = new Context(text, project, sequence, tracked, track, kind, media.Width, media.Height, Reference(tracked, track, reference));
         return use switch
         {
             TrackUse.FollowPosition or TrackUse.FollowAll => Follow(context, targetId, use == TrackUse.FollowAll, out problem),
@@ -202,7 +207,7 @@ public static class TrackApply
         return sum / points.Length;
     }
 
-    private sealed record Context(Project Project, Sequence Sequence, Clip Tracked, PointTrack Track, PointTrackKind Kind, int MediaWidth,
+    private sealed record Context(UiText Text, Project Project, Sequence Sequence, Clip Tracked, PointTrack Track, PointTrackKind Kind, int MediaWidth,
         int MediaHeight, int ReferenceIndex)
     {
         /// <summary>Los cuadros que no se perdieron (algún punto con confianza 0 deja el cuadro afuera).</summary>
@@ -231,14 +236,14 @@ public static class TrackApply
         problem = "";
         if (targetId is null || c.Sequence.FindClip(targetId) is not { Track.Kind: TrackKind.Video } found || found.Clip.Id == c.Tracked.Id)
         {
-            problem = "Elige otro clip de video, título o imagen que se superponga al seguido.";
+            problem = TrackingText.Get(c.Text, "Problem.NeedOverlay");
             return null;
         }
 
         Clip target = found.Clip;
         if (c.InSequence(c.ReferenceIndex) is not { } reference)
         {
-            problem = "El clip seguido no se ve en el fotograma de referencia.";
+            problem = TrackingText.Get(c.Text, "Problem.Reference");
             return null;
         }
 
@@ -268,12 +273,12 @@ public static class TrackApply
         keys = Distinct(keys, k => k.Time);
         if (keys.Count < 2)
         {
-            problem = "El seguimiento no se cruza con el otro clip en la línea de tiempo.";
+            problem = TrackingText.Get(c.Text, "Problem.Overlap");
             return null;
         }
 
         string clipId = target.Id;
-        var command = new SequenceEditCommand(all ? "Seguir con otro clip (posición, escala y rotación)" : "Seguir con otro clip", c.Sequence.Id, ctx =>
+        var command = new SequenceEditCommand(all ? TrackingText.Get(c.Text, "Edit.FollowAll") : TrackingText.Get(c.Text, "Edit.FollowPosition"), c.Sequence.Id, ctx =>
         {
             Clip clip = ctx.Sequence.FindClip(clipId)!.Value.Clip;
             string id = EffectEdits.EnsureEffect(ctx, clipId, BuiltInEffects.Transform) ?? clip.Effects.First(e => e.Type == BuiltInEffects.Transform).Id;
@@ -294,7 +299,7 @@ public static class TrackApply
         if (targetId is null || c.Sequence.FindClip(targetId) is not { Track.Kind: TrackKind.Video } found || found.Clip.Id == c.Tracked.Id
             || found.Clip.Generator is not null || found.Clip.IsCompound)
         {
-            problem = "Elige otro clip de video o imagen (no un título) para llevar sus esquinas a las del seguimiento.";
+            problem = TrackingText.Get(c.Text, "Problem.PinTarget");
             return null;
         }
 
@@ -329,12 +334,12 @@ public static class TrackApply
         keys = Distinct(keys, k => k.Time);
         if (keys.Count < 2)
         {
-            problem = "El seguimiento no se cruza con el otro clip en la línea de tiempo.";
+            problem = TrackingText.Get(c.Text, "Problem.Overlap");
             return null;
         }
 
         string clipId = target.Id;
-        var command = new SequenceEditCommand("Anclar las esquinas al seguimiento", c.Sequence.Id, ctx =>
+        var command = new SequenceEditCommand(TrackingText.Get(c.Text, "Edit.Pin"), c.Sequence.Id, ctx =>
         {
             Clip clip = ctx.Sequence.FindClip(clipId)!.Value.Clip;
             string id = EffectEdits.EnsureEffect(ctx, clipId, BuiltInEffects.CornerPin) ?? clip.Effects.First(e => e.Type == BuiltInEffects.CornerPin).Id;
@@ -351,7 +356,7 @@ public static class TrackApply
         problem = "";
         if (PlacementAt(c.Project, c.Sequence, c.Tracked, c.Track.TimeAt(c.ReferenceIndex)) is not { } layer)
         {
-            problem = "El clip seguido no se ve en el fotograma de referencia.";
+            problem = TrackingText.Get(c.Text, "Problem.Reference");
             return null;
         }
 
@@ -362,7 +367,7 @@ public static class TrackApply
         EffectInstance? mask = maskId is null ? null : c.Tracked.Effects.Find(e => e.Id == maskId && e.Type == BuiltInEffects.Mask);
         if (maskId is not null && mask is null)
         {
-            problem = "La máscara ya no está.";
+            problem = TrackingText.Get(c.Text, "Problem.MissingMask");
             return null;
         }
 
@@ -401,7 +406,7 @@ public static class TrackApply
 
         if (keys.Count < 2)
         {
-            problem = "No hay fotogramas seguidos dentro del clip.";
+            problem = TrackingText.Get(c.Text, "Problem.NoUsable");
             return null;
         }
 
@@ -409,9 +414,9 @@ public static class TrackApply
         MaskSpec zoneSpec = spec;
         string label = zone switch
         {
-            ZoneEffect.Blur => "Desenfocar la zona seguida",
-            ZoneEffect.Pixelate => "Pixelar la zona seguida",
-            _ => mask is null ? "Máscara que sigue el seguimiento" : "Seguir con la máscara",
+            ZoneEffect.Blur => TrackingText.Get(c.Text, "Edit.Blur"),
+            ZoneEffect.Pixelate => TrackingText.Get(c.Text, "Edit.Pixelate"),
+            _ => mask is null ? TrackingText.Get(c.Text, "Edit.NewMask") : TrackingText.Get(c.Text, "Edit.Mask"),
         };
         var command = new SequenceEditCommand(label, c.Sequence.Id, ctx =>
         {
@@ -430,7 +435,7 @@ public static class TrackApply
         Time referenceSource = c.Track.TimeAt(c.ReferenceIndex);
         if (PlacementAt(c.Project, c.Sequence, c.Tracked, referenceSource) is not { } layer || c.InSequence(c.ReferenceIndex) is not { } reference)
         {
-            problem = "El clip seguido no se ve en el fotograma de referencia.";
+            problem = TrackingText.Get(c.Text, "Problem.Reference");
             return null;
         }
 
@@ -454,7 +459,7 @@ public static class TrackApply
 
         if (frames.Count < 2)
         {
-            problem = "No hay fotogramas seguidos dentro del clip.";
+            problem = TrackingText.Get(c.Text, "Problem.NoUsable");
             return null;
         }
 
@@ -477,7 +482,7 @@ public static class TrackApply
         }
 
         string clipId = c.Tracked.Id;
-        var command = new SequenceEditCommand("Estabilizar con el seguimiento", c.Sequence.Id, ctx =>
+        var command = new SequenceEditCommand(TrackingText.Get(c.Text, "Edit.Stabilize"), c.Sequence.Id, ctx =>
         {
             Clip clip = ctx.Sequence.FindClip(clipId)!.Value.Clip;
             string id = EffectEdits.EnsureEffect(ctx, clipId, BuiltInEffects.Transform) ?? clip.Effects.First(e => e.Type == BuiltInEffects.Transform).Id;

@@ -405,18 +405,19 @@ public class PanelComboChoiceTests
     [Fact]
     public void Seguimiento_Destinos_TextoYAyuda()
     {
+        var text = new UiText("es");
         Project project = VideoProject(out Sequence sequence, out Clip tracked);
-        Assert.Equal(["plano.mp4 (V2)", "Hola (V2)"], TrackingChoices.Targets(project, sequence, tracked, TrackUse.FollowPosition, null).List.Labels);
-        Assert.Equal(["Una máscara nueva (elipse)", "Máscara 1", "Cara"], TrackingChoices.Targets(project, sequence, tracked, TrackUse.Mask, null).List.Labels);
-        Assert.Equal(2, TrackingChoices.Targets(project, sequence, tracked, TrackUse.Mask, "k2").Selected);
-        Assert.Equal(1, TrackingChoices.Targets(project, sequence, tracked, TrackUse.FollowAll, "titulo").Selected);
-        Assert.Equal(0, TrackingChoices.Targets(project, sequence, tracked, TrackUse.FollowAll, "quitado").Selected);
+        Assert.Equal(["plano.mp4 (V2)", "Hola (V2)"], TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.FollowPosition, null).List.Labels);
+        Assert.Equal(["Una máscara nueva (elipse)", "Máscara 1", "Cara"], TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.Mask, null).List.Labels);
+        Assert.Equal(2, TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.Mask, "k2").Selected);
+        Assert.Equal(1, TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.FollowAll, "titulo").Selected);
+        Assert.Equal(0, TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.FollowAll, "quitado").Selected);
 
-        (ChoiceList<string?> none, int selected) = TrackingChoices.Targets(project, sequence, tracked, TrackUse.Stabilize, null);
+        (ChoiceList<string?> none, int selected) = TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.Stabilize, null);
         Assert.Equal((0, -1), (none.Count, selected));
 
         sequence.VideoTracks[1].Clips.Clear();
-        (ChoiceList<string?> help, int helpSelected) = TrackingChoices.Targets(project, sequence, tracked, TrackUse.CornerPin, null);
+        (ChoiceList<string?> help, int helpSelected) = TrackingChoices.Targets(text, project, sequence, tracked, TrackUse.CornerPin, null);
         Assert.Equal(["Pon un video o una imagen encima de este clip"], help.Labels);
         Assert.Null(help.Values[0]);
         Assert.Equal(0, helpSelected);

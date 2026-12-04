@@ -1,4 +1,6 @@
 using System.Numerics;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Tracking;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
@@ -156,6 +158,47 @@ public sealed class TrackApplyTests
         Assert.Null(TrackApply.Prepare(project, sequence, sequence.FindClip("a")!.Value.Clip, "t", TrackUse.CornerPin, Time.Zero, "b", false, out string why));
         Assert.Contains("4 esquinas", why, StringComparison.Ordinal);
         Assert.Null(TrackApply.Prepare(project, sequence, sequence.FindClip("a")!.Value.Clip, "t", TrackUse.FollowAll, Time.Zero, "b", false, out _));
+    }
+
+    [Theory]
+    [InlineData("en", "A new mask (ellipse)", "Mask 1", "0.70", "37.5%", "Follow with the mask", "Corner pin needs a four-corner or region track.")]
+    [InlineData("es", "Una máscara nueva (elipse)", "Máscara 1", "0,70", "37,5 %", "Seguir con la máscara", "El anclaje de esquinas necesita un seguimiento de 4 esquinas o de región.")]
+    public void LocalizationKeepsMaskSelectionSamplesAndKeyframes(
+        string locale, string newMask, string unnamedMask, string threshold, string zoom, string applied, string pinProblem)
+    {
+        var text = new UiText(locale);
+        Project project = Project(PointTrackKind.Point, k => [new Vector2(0.4f + (0.01f * k), 0.3f)]);
+        Sequence sequence = project.Sequences[0];
+        Clip clip = sequence.GetClip("a").Clip;
+        var undo = new UndoStack(project);
+        SequenceEditCommand addMask = Edits.AddMask("s", "a", MaskShape.Ellipse);
+        undo.Execute(addMask);
+        string id = addMask.CreatedIds[0];
+        EffectInstance mask = clip.Effects.Single(e => e.Id == id);
+        mask.Options.Remove(BuiltInEffects.MaskOptions.Name);
+        clip.Effects.Add(new EffectInstance { Id = "unicode", Type = BuiltInEffects.Mask, Options = { [BuiltInEffects.MaskOptions.Name] = "Mặt nạ {A}" } });
+
+        (ChoiceList<string?> targets, int selected) = TrackingChoices.Targets(text, project, sequence, clip, TrackUse.Mask, id);
+        Assert.Equal<string>([newMask, unnamedMask, "Mặt nạ {A}"], targets.Labels);
+        Assert.Equal<string?>([null, id, "unicode"], targets.Values);
+        Assert.Equal(1, selected);
+        Assert.Equal(TrackingChoices.ForKind(new UiText("en"), PointTrackKind.Point, TrackUse.Mask).Selected,
+            TrackingChoices.ForKind(text, PointTrackKind.Point, TrackUse.Mask).Selected);
+
+        Assert.Equal(threshold, TrackingText.Threshold(text, 0.7));
+        Assert.Contains(zoom, TrackingText.Applied(text, 9, 1.375), StringComparison.Ordinal);
+        Assert.Null(TrackApply.Prepare(text, project, sequence, clip, "t", TrackUse.CornerPin, Time.Zero, "b", false, out string problem));
+        Assert.Equal(pinProblem, problem);
+
+        string before = Rodaje.Core.Serialization.ProjectSerializer.Serialize(project);
+        TrackApplication? application = TrackApply.Prepare(text, project, sequence, clip, "t", TrackUse.Mask, Time.Zero, id, false, out _);
+        Assert.NotNull(application);
+        Assert.Equal(applied, application!.Command.Description);
+        undo.Execute(application.Command);
+        Assert.Equal(Frames - 1, application.Keyframes);
+        Assert.Equal(0.5 + 0.08, MaskGeometry.Evaluate(clip.Effects.Single(e => e.Id == id), F(8)).X, 4);
+        undo.Undo();
+        Assert.Equal(before, Rodaje.Core.Serialization.ProjectSerializer.Serialize(project));
     }
 
     private static string EnsureTransform(UndoStack undo, Project project, string clip)

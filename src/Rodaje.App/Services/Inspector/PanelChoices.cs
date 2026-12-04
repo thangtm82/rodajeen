@@ -31,14 +31,17 @@ public static class TrackingChoices
     ];
 
     /// <summary>Los usos que admite un seguimiento de <paramref name="kind"/>; se elige <paramref name="chosen"/> si sigue, o el primero.</summary>
-    public static (ChoiceList<TrackUse> List, int Selected) ForKind(PointTrackKind kind, TrackUse? chosen)
+    public static (ChoiceList<TrackUse> List, int Selected) ForKind(PointTrackKind kind, TrackUse? chosen) =>
+        ForKind(UiText.Current, kind, chosen);
+
+    internal static (ChoiceList<TrackUse> List, int Selected) ForKind(UiText text, PointTrackKind kind, TrackUse? chosen)
     {
         var uses = new ChoiceList<TrackUse>();
-        foreach ((TrackUse use, string label) in Uses)
+        foreach ((TrackUse use, _) in Uses)
         {
             if (TrackApply.Supports(kind, use))
             {
-                uses.Add(label, use);
+                uses.Add(TrackingText.Get(text, "Use." + use), use);
             }
         }
 
@@ -50,7 +53,10 @@ public static class TrackingChoices
     /// anclar; con un texto de ayuda si no hay ninguno), sus máscaras (con «Una máscara nueva») o nada. Se elige
     /// <paramref name="chosen"/> si sigue, o el primero.
     /// </summary>
-    public static (ChoiceList<string?> List, int Selected) Targets(Project project, Sequence sequence, Clip clip, TrackUse use, string? chosen)
+    public static (ChoiceList<string?> List, int Selected) Targets(Project project, Sequence sequence, Clip clip, TrackUse use, string? chosen) =>
+        Targets(UiText.Current, project, sequence, clip, use, chosen);
+
+    internal static (ChoiceList<string?> List, int Selected) Targets(UiText text, Project project, Sequence sequence, Clip clip, TrackUse use, string? chosen)
     {
         ArgumentNullException.ThrowIfNull(sequence);
         ArgumentNullException.ThrowIfNull(clip);
@@ -64,24 +70,24 @@ public static class TrackingChoices
                     if (other.Id != clip.Id && other.Start < clip.End && other.End > clip.Start
                         && (use != TrackUse.CornerPin || (other.Generator is null && !other.IsCompound)))
                     {
-                        targets.Add($"{ClipLabels.Name(project, other, "Clip")} ({track.Name})", other.Id);
+                        targets.Add(TrackingText.Format(text, "Target.Clip", ClipLabels.Name(project, other, "Clip"), track.Name), other.Id);
                     }
                 }
             }
 
             if (targets.Count == 0)
             {
-                targets.Add(use == TrackUse.CornerPin ? "Pon un video o una imagen encima de este clip" : "Pon un título, pegatina o imagen encima de este clip", null);
+                targets.Add(use == TrackUse.CornerPin ? TrackingText.Get(text, "Target.NeedVideo") : TrackingText.Get(text, "Target.NeedOverlay"), null);
             }
         }
         else if (use == TrackUse.Mask)
         {
-            targets.Add("Una máscara nueva (elipse)", null);
+            targets.Add(TrackingText.Get(text, "Target.NewMask"), null);
             int number = 0;
             foreach (EffectInstance mask in clip.Effects.Where(e => e.Type == BuiltInEffects.Mask))
             {
                 number++;
-                targets.Add(mask.Options.GetValueOrDefault(MaskOptions.Name) is { Length: > 0 } name ? name : $"Máscara {number}", mask.Id);
+                targets.Add(MaskText.DisplayName(text, mask, number), mask.Id);
             }
         }
 
