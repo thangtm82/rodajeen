@@ -8,8 +8,7 @@
     xmlns:speed="using:Rodaje.App.Views.Inspector.Speed">
 
     <Grid Background="{StaticResource PanelBrush}">
-        <TextBlock x:Name="EmptyText" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0"
-                   Text="Selecciona un clip en la línea de tiempo para cambiar su velocidad." />
+        <TextBlock x:Name="EmptyText" Style="{StaticResource PlaceholderTextStyle}" VerticalAlignment="Center" Margin="24,0" />
 
         <ScrollViewer x:Name="Body" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="0,0,0,12">
@@ -19,15 +18,14 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="ClipTitle" Style="{StaticResource BodyTextStyle}" />
-                    <TextBlock x:Name="ReverseBadge" Grid.Column="1" Text="◀ Invertido" Style="{StaticResource CaptionTextStyle}" Visibility="Collapsed"
-                               VerticalAlignment="Center" ToolTipService.ToolTip="El clip se reproduce hacia atrás" />
+                    <TextBlock x:Name="ReverseBadge" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" Visibility="Collapsed"
+                               VerticalAlignment="Center" />
                 </Grid>
 
-                <inspector:InspectorSection x:Name="RateSection" Key="velocidad" Title="Velocidad">
+                <inspector:InspectorSection x:Name="RateSection" Key="velocidad">
                     <inspector:InspectorSection.Actions>
                         <Button x:Name="ResetButton" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}"
-                                Content="&#xE72C;" Click="OnResetClick" AutomationProperties.Name="Restablecer la velocidad a 1×"
-                                ToolTipService.ToolTip="Restablecer la velocidad a 1×" />
+                                Content="&#xE72C;" Click="OnResetClick" />
                     </inspector:InspectorSection.Actions>
                     <StackPanel Padding="12,4,8,0" Spacing="8">
                         <Grid ColumnSpacing="4">
@@ -37,11 +35,10 @@
                                 <ColumnDefinition Width="24" />
                             </Grid.ColumnDefinitions>
                             <Slider x:Name="RateSlider" Minimum="0" Maximum="1000" StepFrequency="1" SmallChange="10" LargeChange="100"
-                                    IsThumbToolTipEnabled="False" AutomationProperties.Name="Velocidad" Margin="0,-6,4,-6" VerticalAlignment="Center"
+                                    IsThumbToolTipEnabled="False" Margin="0,-6,4,-6" VerticalAlignment="Center"
                                     MinWidth="0" ValueChanged="OnSliderValueChanged" />
                             <TextBox x:Name="RateBox" Grid.Column="1" MinWidth="0" Height="28" MinHeight="28" FontSize="{StaticResource BodyFontSize}"
-                                     TextAlignment="Right" AutomationProperties.Name="Velocidad"
-                                     ToolTipService.ToolTip="Escribe la velocidad, por ejemplo 1,5 o 150 %"
+                                     TextAlignment="Right"
                                      KeyDown="OnBoxKeyDown" LostFocus="OnRateBoxLostFocus" />
                         </Grid>
                         <Grid Margin="0,-4,28,0">
@@ -55,7 +52,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="0,1×" Style="{StaticResource CaptionTextStyle}" TextTrimming="None" />
+                                <TextBlock x:Name="SlowTick" Style="{StaticResource CaptionTextStyle}" TextTrimming="None" />
                                 <TextBlock Grid.Column="1" Text="1×" Style="{StaticResource CaptionTextStyle}" TextTrimming="None" Margin="-8,0,0,0" />
                                 <TextBlock Grid.Column="2" Text="10×" Style="{StaticResource CaptionTextStyle}" TextTrimming="None" Margin="-10,0,0,0" />
                                 <TextBlock Grid.Column="2" Text="100×" Style="{StaticResource CaptionTextStyle}" TextTrimming="None" HorizontalAlignment="Right" />
@@ -71,12 +68,10 @@
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="24" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Duración" Style="{StaticResource LabelTextStyle}" />
-                            <TextBlock x:Name="SourceDurationText" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Right"
-                                       ToolTipService.ToolTip="Lo que dura a 1×" />
+                            <TextBlock x:Name="DurationLabel" Style="{StaticResource LabelTextStyle}" />
+                            <TextBlock x:Name="SourceDurationText" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Right" />
                             <TextBox x:Name="DurationBox" Grid.Column="2" MinWidth="0" Height="28" MinHeight="28" FontSize="{StaticResource BodyFontSize}"
-                                     TextAlignment="Right" AutomationProperties.Name="Duración en la línea de tiempo"
-                                     ToolTipService.ToolTip="Escribe cuánto debe durar; la velocidad se calcula sola"
+                                     TextAlignment="Right"
                                      KeyDown="OnBoxKeyDown" LostFocus="OnDurationBoxLostFocus" />
                         </Grid>
 
@@ -93,29 +88,25 @@
 
                         <TextBlock x:Name="NoteText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
 
-                        <CheckBox x:Name="PitchBox" Content="Mantener tono" FontSize="{StaticResource BodyFontSize}" Click="OnPitchClick"
-                                  ToolTipService.ToolTip="La voz y la música suenan igual de agudas a cualquier velocidad" />
+                        <CheckBox x:Name="PitchBox" FontSize="{StaticResource BodyFontSize}" Click="OnPitchClick" />
 
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Cuadros intermedios" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center"
-                                       ToolTipService.ToolTip="Qué se ve entre dos cuadros del origen en una cámara lenta o con otra cadencia" />
+                            <TextBlock x:Name="SamplingLabel" Style="{StaticResource LabelTextStyle}" VerticalAlignment="Center" />
                             <ComboBox x:Name="SamplingBox" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" Height="28"
-                                      FontSize="{StaticResource BodyFontSize}" AutomationProperties.Name="Cuadros intermedios"
-                                      ToolTipService.ToolTip="Qué se ve entre dos cuadros del origen en una cámara lenta o con otra cadencia"
+                                      FontSize="{StaticResource BodyFontSize}"
                                       SelectionChanged="OnSamplingSelected" />
                         </Grid>
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="CurveSection" Key="velocidad-curva" Title="Curva">
+                <inspector:InspectorSection x:Name="CurveSection" Key="velocidad-curva">
                     <inspector:InspectorSection.Actions>
                         <Button x:Name="CurveResetButton" Style="{StaticResource ToolButtonStyle}" Width="24" Height="26" FontSize="{StaticResource IconFontSize}"
-                                Content="&#xE72C;" Click="OnResetClick" AutomationProperties.Name="Quitar la curva y volver a 1×"
-                                ToolTipService.ToolTip="Quitar la curva y volver a 1×" />
+                                Content="&#xE72C;" Click="OnResetClick" />
                     </inspector:InspectorSection.Actions>
                     <StackPanel Padding="12,4,8,0" Spacing="8">
                         <Grid x:Name="PresetGrid" ColumnSpacing="4" RowSpacing="4" />
@@ -125,29 +116,27 @@
                                 <ColumnDefinition Width="76" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Duración" Style="{StaticResource LabelTextStyle}" />
-                            <TextBlock x:Name="CurveDurationText" Grid.Column="1" Style="{StaticResource BodyTextStyle}" HorizontalAlignment="Right"
-                                       ToolTipService.ToolTip="Lo que dura el clip con esta curva" />
+                            <TextBlock x:Name="CurveDurationLabel" Style="{StaticResource LabelTextStyle}" />
+                            <TextBlock x:Name="CurveDurationText" Grid.Column="1" Style="{StaticResource BodyTextStyle}" HorizontalAlignment="Right" />
                         </Grid>
                         <TextBlock x:Name="CurveHint" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </inspector:InspectorSection>
 
-                <inspector:InspectorSection x:Name="MoreSection" Key="velocidad-mas" Title="Congelar e invertir">
+                <inspector:InspectorSection x:Name="MoreSection" Key="velocidad-mas">
                     <StackPanel Padding="12,4,8,0" Spacing="8">
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Button x:Name="FreezeButton" Click="OnFreezeClick" AutomationProperties.Name="Congelar el fotograma del cursor">
+                            <Button x:Name="FreezeButton" Click="OnFreezeClick">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="&#xE769;" FontFamily="{StaticResource IconFontFamily}" FontSize="{StaticResource IconFontSize}" VerticalAlignment="Center" />
-                                    <TextBlock Text="Congelar" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="FreezeLabel" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
-                            <TextBlock x:Name="FreezeHint" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None"
-                                       Text="Detiene el fotograma del cursor durante 3 s." />
+                            <TextBlock x:Name="FreezeHint" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                         </Grid>
 
                         <Grid ColumnSpacing="8">
@@ -155,8 +144,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="ReverseBox" Content="Invertir" FontSize="{StaticResource BodyFontSize}" Click="OnReverseClick"
-                                      ToolTipService.ToolTip="Reproduce el clip y su audio hacia atrás; la duración no cambia" />
+                            <CheckBox x:Name="ReverseBox" FontSize="{StaticResource BodyFontSize}" Click="OnReverseClick" />
                             <TextBlock x:Name="ReverseHint" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
                         </Grid>
 

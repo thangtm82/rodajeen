@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml.Automation;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Inspector;
@@ -38,6 +39,10 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
     private ChoiceList<FrameSampling> _samplingChoices = new();
     private readonly ClosedListRetry _samplingRetry = new();
 
+    private readonly UiText _text = UiText.Current;
+
+    private string Sp(string key) => SpeedText.Get(_text, key);
+
     private SpeedEditor? _editor;
     private EditorServices? _services;
     private MediaSourceResolver? _resolver;
@@ -50,6 +55,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
     public SpeedPanel()
     {
         InitializeComponent();
+        ApplyLocalization();
         _settle = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _settle.IsRepeating = false;
         _settle.Tick += (_, _) => FinishChange();
@@ -65,7 +71,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
             // Columnas iguales: con el panel estrecho los botones se encogen en vez de salirse.
             var button = new Button
             {
-                Content = SpeedMath.FormatRate(rate),
+                Content = SpeedText.Rate(_text, rate),
                 Padding = new Thickness(2, 2, 2, 2),
                 MinWidth = 0,
                 FontSize = ThemeResources.Size("BodyFontSize"),
@@ -80,6 +86,41 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
         SamplingBox.RetryWhenClosed(_samplingRetry, Refresh);
         BuildCurveTiles();
+    }
+
+    private void ApplyLocalization()
+    {
+        EmptyText.Text = Sp("EmptyText");
+        ReverseBadge.Text = Sp("ReverseBadge");
+        ToolTipService.SetToolTip(ReverseBadge, Sp("ReverseBadge.Help"));
+        RateSection.Title = Sp("RateSection");
+        AutomationProperties.SetName(ResetButton, Sp("ResetButton.Name"));
+        ToolTipService.SetToolTip(ResetButton, Sp("ResetButton.Help"));
+        AutomationProperties.SetName(RateSlider, Sp("RateSlider.Name"));
+        AutomationProperties.SetName(RateBox, Sp("RateBox.Name"));
+        ToolTipService.SetToolTip(RateBox, Sp("RateBox.Help"));
+        SlowTick.Text = Sp("SlowTick");
+        DurationLabel.Text = Sp("DurationLabel");
+        ToolTipService.SetToolTip(SourceDurationText, Sp("SourceDurationText.Help"));
+        AutomationProperties.SetName(DurationBox, Sp("DurationBox.Name"));
+        ToolTipService.SetToolTip(DurationBox, Sp("DurationBox.Help"));
+        PitchBox.Content = Sp("PitchBox");
+        ToolTipService.SetToolTip(PitchBox, Sp("PitchBox.Help"));
+        SamplingLabel.Text = Sp("SamplingLabel");
+        ToolTipService.SetToolTip(SamplingLabel, Sp("SamplingLabel.Help"));
+        AutomationProperties.SetName(SamplingBox, Sp("SamplingBox.Name"));
+        ToolTipService.SetToolTip(SamplingBox, Sp("SamplingBox.Help"));
+        CurveSection.Title = Sp("CurveSection");
+        AutomationProperties.SetName(CurveResetButton, Sp("CurveResetButton.Name"));
+        ToolTipService.SetToolTip(CurveResetButton, Sp("CurveResetButton.Help"));
+        CurveDurationLabel.Text = Sp("CurveDurationLabel");
+        ToolTipService.SetToolTip(CurveDurationText, Sp("CurveDurationText.Help"));
+        MoreSection.Title = Sp("MoreSection");
+        AutomationProperties.SetName(FreezeButton, Sp("FreezeButton.Name"));
+        FreezeLabel.Text = Sp("FreezeLabel");
+        FreezeHint.Text = Sp("FreezeHint");
+        ReverseBox.Content = Sp("ReverseBox");
+        ToolTipService.SetToolTip(ReverseBox, Sp("ReverseBox.Help"));
     }
 
     // Una baldosa por opción, cuatro por fila, con la forma en miniatura y el nombre debajo.
@@ -100,6 +141,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
         for (int i = 0; i < options.Count; i++)
         {
             CurveOption option = options[i];
+            string name = SpeedText.Curve(_text, option.Preset, option.IsCustom);
             var glyph = new Polyline
             {
                 Width = GlyphWidth,
@@ -113,7 +155,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
             };
             var label = new TextBlock
             {
-                Text = option.Name,
+                Text = name,
                 FontSize = ThemeResources.Size("CaptionFontSize"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 TextWrapping = TextWrapping.NoWrap,
@@ -131,9 +173,9 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Tag = i,
             };
-            AutomationProperties.SetName(button, "Curva: " + option.Name);
-            ToolTipService.SetToolTip(button, option.Preset is not null ? $"Curva «{option.Name}»"
-                : option.IsCustom ? "Curva propia: arrastra sus puntos" : "Sin curva: vuelve a 1×");
+            AutomationProperties.SetName(button, SpeedText.Format(_text, "Curve.Name", name));
+            ToolTipService.SetToolTip(button, option.Preset is not null ? SpeedText.Format(_text, "Curve.Tooltip", name)
+                : option.IsCustom ? Sp("Curve.Custom.Help") : Sp("Curve.None.Help"));
             button.Click += OnCurveTileClick;
             Grid.SetColumn(button, i % columns);
             Grid.SetRow(button, i / columns);
@@ -180,8 +222,6 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
         Refresh();
     }
 
-    private const string EmptyHint = "Selecciona un clip en la línea de tiempo para cambiar su velocidad.";
-
     private void Refresh()
     {
         if (_editor is not { } editor)
@@ -200,7 +240,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
         Clip? excluded = clip is null ? InspectorTargets.First(editor.Session)?.Clip : null;
         bool title = excluded?.Generator is not null;
         bool isStill = excluded is not null && editor.Session.Project.FindMedia(excluded.MediaId)?.IsStillImage == true;
-        EmptyText.Text = title ? ClipLabels.NoMaterial : (isStill ? "No aplica a imágenes fijas." : EmptyHint);
+        EmptyText.Text = title ? Sp("NoMaterial") : (isStill ? Sp("Still") : Sp("EmptyText"));
         EmptyText.Visibility = clip is null ? Visibility.Visible : Visibility.Collapsed;
         Body.Visibility = clip is null ? Visibility.Collapsed : Visibility.Visible;
         if (clip is null)
@@ -214,7 +254,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
         SpeedState state = editor.Read(clip);
         _updating = true;
-        ClipTitle.Text = multi ? $"{clips.Count} clips seleccionados" : ClipLabels.Name(editor.Session.Project, clip);
+        ClipTitle.Text = multi ? SpeedText.Format(_text, "MultiClip", clips.Count) : ClipLabels.Name(editor.Session.Project, clip);
         ToolTipService.SetToolTip(ClipTitle, ClipTitle.Text);
         if (!editor.IsChanging)
         {
@@ -223,15 +263,15 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
         if (RateBox.FocusState == FocusState.Unfocused)
         {
-            RateBox.Text = isMixed ? "—" : (state.IsFrozen ? "0×" : SpeedMath.FormatRate(state.Rate));
+            RateBox.Text = isMixed ? "—" : (state.IsFrozen ? "0×" : SpeedText.Rate(_text, state.Rate));
         }
 
         if (DurationBox.FocusState == FocusState.Unfocused)
         {
-            DurationBox.Text = multi ? "—" : SpeedMath.FormatDuration(state.Duration);
+            DurationBox.Text = multi ? "—" : SpeedText.Duration(_text, state.Duration);
         }
 
-        SourceDurationText.Text = multi ? "—" : (state.IsFrozen ? "Congelado" : SpeedMath.FormatDuration(state.SourceDuration) + " →");
+        SourceDurationText.Text = multi ? "—" : (state.IsFrozen ? Sp("Frozen") : SpeedText.Duration(_text, state.SourceDuration) + " →");
         RateSlider.IsEnabled = canChangeRate;
         RateBox.IsEnabled = canChangeRate;
         DurationBox.IsEnabled = !multi && state.CanChangeRate;
@@ -247,13 +287,13 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
         bool canChangeSampling = states.Any(s => s.CanChangeSampling);
         SamplingBox.IsEnabled = canChangeSampling;
         int samplingIndex = SpeedTabValues.SelectedSamplingIndex(states);
-        ChoiceList<FrameSampling> samplingChoices = SpeedTabValues.SamplingChoices();
+        ChoiceList<FrameSampling> samplingChoices = SpeedTabValues.SamplingChoices(_text);
         _samplingChoices = ComboBoxChoices.Show(SamplingBox, _samplingChoices, samplingChoices, samplingIndex, retry: _samplingRetry);
         ReverseBox.IsChecked = state.IsReversed;
         ReverseBox.IsEnabled = !multi && state.CanReverse;
         ReverseBadge.Visibility = !multi && state.IsReversed ? Visibility.Visible : Visibility.Collapsed;
-        ReverseHint.Text = multi ? "La inversión solo se aplica de uno en uno." : (!state.CanReverse ? "Un fotograma congelado no se invierte." : "");
-        MoreSection.Summary = !multi && state.IsReversed ? ReversedLabel : "";
+        ReverseHint.Text = multi ? Sp("Reverse.Multi") : (!state.CanReverse ? Sp("Reverse.Frozen") : "");
+        MoreSection.Summary = !multi && state.IsReversed ? Sp("ReverseBadge") : "";
         if (multi)
         {
             ReverseNoticePanel.Visibility = Visibility.Collapsed;
@@ -265,16 +305,16 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
         _freezeShown = !multi && editor.CanFreeze(clip);
         FreezeButton.IsEnabled = _freezeShown;
-        FreezeHint.Text = multi ? "Solo se congela un clip cada vez."
-            : (!state.IsVideo ? "Solo se congelan clips de video."
-            : state.IsFrozen ? "Este clip ya es un fotograma congelado."
-            : _freezeShown ? "Detiene el fotograma del cursor durante 3 s."
-            : "Pon el cursor sobre el clip para congelar ese fotograma.");
+        FreezeHint.Text = multi ? Sp("Freeze.Multi")
+            : (!state.IsVideo ? Sp("Freeze.OnlyVideo")
+            : state.IsFrozen ? Sp("Freeze.Already")
+            : _freezeShown ? Sp("FreezeHint")
+            : Sp("Freeze.Move"));
 
         if (multi)
         {
             CurveSection.Visibility = Visibility.Collapsed;
-            NoteText.Text = canChangeRate ? "" : "Algún clip tiene una curva de velocidad o es un fotograma congelado: cambia su velocidad de uno en uno.";
+            NoteText.Text = canChangeRate ? "" : Sp("Rate.MultiDisabled");
             NoteText.Visibility = canChangeRate ? Visibility.Collapsed : Visibility.Visible;
             WarningPanel.Visibility = Visibility.Collapsed;
         }
@@ -319,14 +359,15 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
         }
 
         bool hasCurve = curve.Points is not null;
-        CurveSection.Summary = SpeedEditor.CurveOptions[curve.Option].Name;
+        CurveOption current = SpeedEditor.CurveOptions[curve.Option];
+        CurveSection.Summary = SpeedText.Curve(_text, current.Preset, current.IsCustom);
         CurveResetButton.IsEnabled = hasCurve && curve.CanEdit;
         CurveEditor.Visibility = hasCurve ? Visibility.Visible : Visibility.Collapsed;
         CurveDurationRow.Visibility = hasCurve ? Visibility.Visible : Visibility.Collapsed;
-        CurveDurationText.Text = SpeedMath.FormatDuration(state.SourceDuration) + " → " + SpeedMath.FormatDuration(state.Duration);
-        CurveHint.Text = !curve.CanEdit ? "Un fotograma congelado no tiene curva."
-            : hasCurve ? "Arrastra un punto: arriba y abajo cambia la velocidad (0,1×–10×), a los lados su lugar. Doble clic añade o quita un punto."
-            : "Elige un preajuste o «Personalizada» para que la velocidad cambie a lo largo del clip.";
+        CurveDurationText.Text = SpeedText.Duration(_text, state.SourceDuration) + " → " + SpeedText.Duration(_text, state.Duration);
+        CurveHint.Text = !curve.CanEdit ? Sp("Curve.Frozen")
+            : hasCurve ? Sp("Curve.EditHelp")
+            : Sp("Curve.Create");
         if (hasCurve)
         {
             CurveEditor.Show(clip, curve, SpeedCurveMath.AtOf(clip, editor.Session.Position));
@@ -343,8 +384,8 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
     private void ShowNote(SpeedState state)
     {
-        string? note = state.IsFrozen ? "Un fotograma congelado no tiene velocidad: cambia su duración recortándolo en la línea de tiempo."
-            : state.HasCurve ? "Este clip tiene una curva de velocidad; elegir una velocidad la reemplaza."
+        string? note = state.IsFrozen ? Sp("Rate.Frozen")
+            : state.HasCurve ? Sp("Rate.WillReplace")
             : null;
         NoteText.Text = note ?? "";
         NoteText.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
@@ -352,7 +393,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
     private void ShowWarning(double rate, bool hasAudio)
     {
-        string? warning = SpeedTabValues.AudioWarning(rate, hasAudio);
+        string? warning = SpeedTabValues.AudioWarning(_text, rate, hasAudio);
         WarningText.Text = warning ?? "";
         WarningPanel.Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -384,7 +425,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
 
         Rational rate = SpeedMath.FromSlider(e.NewValue);
         editor.Change(rate);
-        RateBox.Text = SpeedMath.FormatRate(rate);
+        RateBox.Text = SpeedText.Rate(_text, rate);
         ShowWarning(rate.ToDouble(), editor.Read() is { HasAudio: true });
         if (!_pointerDown)
         {
@@ -448,8 +489,8 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
             bool isMixed = multi && SpeedEditor.IsMixed(clips);
             SpeedState? state = editor.Read();
             box.Text = ReferenceEquals(box, RateBox)
-                ? (isMixed ? "—" : (state is not null ? SpeedMath.FormatRate(state.Rate) : ""))
-                : (multi ? "—" : (state is not null ? SpeedMath.FormatDuration(state.Duration) : ""));
+                ? (isMixed ? "—" : (state is not null ? SpeedText.Rate(_text, state.Rate) : ""))
+                : (multi ? "—" : (state is not null ? SpeedText.Duration(_text, state.Duration) : ""));
         }
 
         Refresh();
@@ -484,20 +525,18 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "¿Quitar la curva de velocidad?",
+            Title = Sp("Reset.Title"),
             Content = new TextBlock
             {
-                Text = "El clip volverá a 1× y se perderá su curva. Se puede deshacer con Ctrl+Z.",
+                Text = Sp("Reset.Message"),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Quitar la curva y restablecer",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = Sp("Reset.Confirm"),
+            CloseButtonText = Sp("Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
-
-    private const string ReversedLabel = Timeline.SpeedBadge.Reverse + " Invertido";
 
     private void OnReverseClick(object sender, RoutedEventArgs e)
     {
@@ -541,7 +580,7 @@ internal sealed partial class SpeedPanel : UserControl, IEditorView
             }
         }
 
-        ReverseNotice? notice = ReverseProxyNotice.For(clip, media, status, resolver?.Policy ?? DefaultPolicy);
+        ReverseNotice? notice = ReverseProxyNotice.For(_text, clip, media, status, resolver?.Policy ?? DefaultPolicy);
         _noticePath = notice is null ? null : media?.Path;
         ReverseNoticePanel.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         if (notice is null)

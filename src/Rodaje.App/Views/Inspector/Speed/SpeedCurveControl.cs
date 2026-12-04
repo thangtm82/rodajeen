@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Theme;
 using Rodaje.Core.Model;
@@ -20,6 +21,8 @@ namespace Rodaje.App.Views.Inspector.Speed;
 /// </summary>
 internal sealed partial class SpeedCurveControl : Grid
 {
+    private readonly UiText _text = UiText.Current;
+
     private const double Pad = 7;
     private const double HitRadius = 9;
     private const double PointRadius = 3.5;
@@ -69,7 +72,7 @@ internal sealed partial class SpeedCurveControl : Grid
         _active.StrokeThickness = 1.5;
         _playhead.Fill = Brush("AccentBrush");
         _readout.Foreground = Brush("TextBrush");
-        string[] texts = ["10×", "1×", "0,1×"];
+        string[] texts = ["10×", "1×", SpeedText.Get(_text, "SlowTick")];
         for (int i = 0; i < _labels.Length; i++)
         {
             _labels[i] = new TextBlock { Text = texts[i], FontSize = ThemeResources.Size("MicroFontSize"), Foreground = Brush("TextMutedBrush"), IsHitTestVisible = false };
@@ -104,8 +107,8 @@ internal sealed partial class SpeedCurveControl : Grid
             }
         };
         DoubleTapped += OnDoubleTapped;
-        AutomationProperties.SetName(this, "Curva de velocidad");
-        ToolTipService.SetToolTip(this, "Arrastra un punto: arriba y abajo cambia la velocidad, a los lados su posición. Doble clic añade o quita un punto.");
+        AutomationProperties.SetName(this, SpeedText.Get(_text, "Curve.Editor.Name"));
+        ToolTipService.SetToolTip(this, SpeedText.Get(_text, "Curve.Editor.Help"));
     }
 
     public void Attach(SpeedEditor editor) => _editor = editor;
@@ -246,7 +249,7 @@ internal sealed partial class SpeedCurveControl : Grid
 
         double rate = hundredths is { } h ? h / 100.0 : SpeedCurveMath.RateAt(points, position);
         Time time = SpeedCurveMath.ClipTimeOf(clip, position);
-        _readout.Text = $"{SpeedMath.FormatDuration(time)} · {SpeedMath.FormatRate(rate)}";
+        _readout.Text = $"{SpeedText.Duration(_text, time)} · {SpeedText.Rate(_text, rate)}";
     }
 
     private (int At, int Hundredths) Under(Point grabbed)
