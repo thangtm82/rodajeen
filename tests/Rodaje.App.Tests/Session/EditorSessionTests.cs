@@ -1,4 +1,6 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
+using Rodaje.App.Services.Templates;
 using Rodaje.App.Tests.Support;
 using Rodaje.App.Views.Timeline;
 using Rodaje.Core.Commands;
@@ -128,6 +130,69 @@ public class EditorSessionTests
     });
 
     [Fact]
+    public void HistoryRowsMenuCaptionsAndRoomTextDoNotChangeHistoryPayloads() => UiThread.Run(() =>
+    {
+        var h = new Harness();
+        var en = new UiText("en");
+        var es = new UiText("es");
+        Assert.Equal("New project", Assert.Single(h.Session.HistoryEntries).Display(en));
+        Assert.Null(h.Session.HistoryActionLabel(en, redo: false));
+        h.Session.BeginGesture("Cambiar velocidad", "Speed");
+        h.Session.Execute(new RenameProjectCommand("Đà Nẵng {0}"));
+        h.Session.EndGesture();
+        h.Session.History.MarkClean();
+
+        Assert.Equal("Cambiar velocidad", h.Session.UndoDescription);
+        Assert.Equal("Change speed", h.Session.HistoryActionLabel(en, redo: false));
+        Assert.Equal("Cambiar velocidad", h.Session.HistoryActionLabel(es, redo: false));
+        Assert.True(h.Session.Undo());
+        HistoryEntry undone = h.Session.HistoryEntries[1];
+        Assert.Equal(1, undone.Position);
+        Assert.Equal("Cambiar velocidad", undone.Description);
+        Assert.Equal("Change speed", undone.Display(en));
+        Assert.False(undone.IsApplied);
+        Assert.True(undone.IsSaved);
+        Assert.Equal("Change speed", h.Session.HistoryActionLabel(en, redo: true));
+
+        h.Session.CollabHistory = new OpaqueRoomHistory();
+        Assert.Equal("Cortar clip", h.Session.HistoryActionLabel(en, redo: false));
+        Assert.Equal("Phòng {0}", h.Session.HistoryActionLabel(en, redo: true));
+        Assert.False(h.Session.JumpToHistory(1));
+        Assert.False(h.Session.HistoryEntries[1].IsApplied);
+        h.Session.CollabHistory = null;
+        Assert.True(h.Session.JumpToHistory(1));
+        Assert.Equal("Đà Nẵng {0}", h.Session.ProjectName);
+        Assert.True(h.Session.HistoryEntries[1].IsSaved);
+        Assert.True(h.Session.HistoryEntries[1].IsCurrent);
+    });
+
+    [Fact]
+    public void TemplateHistoryOriginKeepsUserNameAsData() => UiThread.Run(async () =>
+    {
+        var h = new Harness();
+        const string name = "Mẫu {giữ nguyên}";
+        ProjectTemplate template = ProjectTemplate.FromSequence(name, h.Session.Sequence);
+        Assert.True(await h.Session.NewProjectFromTemplateAsync(template));
+        HistoryEntry origin = Assert.Single(h.Session.HistoryEntries);
+        Assert.True(origin.IsSaved);
+        Assert.True(origin.IsCurrent);
+        Assert.Equal("Proyecto nuevo: " + name, origin.Description);
+        Assert.Equal("New project: " + name, origin.Display(new UiText("en")));
+        Assert.Equal(origin.Description, origin.Display(new UiText("es")));
+        Assert.Equal(name, template.Name);
+    });
+
+    private sealed class OpaqueRoomHistory : ICollabHistory
+    {
+        public bool CanUndo => true;
+        public bool CanRedo => true;
+        public string UndoDescription => "Cortar clip";
+        public string RedoDescription => "Phòng {0}";
+        public bool Undo() => throw new InvalidOperationException("Jump must not invoke room undo.");
+        public bool Redo() => throw new InvalidOperationException("Jump must not invoke room redo.");
+    }
+
+    [Fact]
     public void UnGesto_EsUnSoloPasoYCancelarloLoRevierte() => UiThread.Run(() =>
     {
         var h = new Harness();
@@ -248,6 +313,7 @@ public class EditorSessionTests
         Assert.False(other.Session.IsDirty);
         Assert.Equal(2, other.Playback.Loads.Count);
         Assert.Equal("Proyecto abierto", other.Session.HistoryEntries[0].Description);
+        Assert.Equal("Opened project", other.Session.HistoryEntries[0].Display(new UiText("en")));
 
         h.Session.Execute(new RenameProjectCommand("Otro nombre"));
         Assert.True(await h.Session.SaveAsync());

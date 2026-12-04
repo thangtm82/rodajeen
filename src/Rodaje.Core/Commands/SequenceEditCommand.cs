@@ -54,6 +54,9 @@ public sealed class SequenceEditCommand : ICommand
 
     public string Description { get; }
 
+    /// <summary>Optional stable UI caption ID. Does not replace the canonical description or affect edits.</summary>
+    public string? HistoryLabelId { get; init; }
+
     public string SequenceId { get; }
 
     public string? MergeKey { get; }

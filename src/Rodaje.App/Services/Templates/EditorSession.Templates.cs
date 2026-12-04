@@ -26,7 +26,8 @@ public sealed partial class EditorSession
 
         Project project = template.CreateProject(UntitledName, _ids);
         _templateProject = project;
-        ReplaceProject(project, project.Sequences[0].Id, null, $"Proyecto nuevo: {template.Name}");
+        ReplaceProject(project, project.Sequences[0].Id, null, $"Proyecto nuevo: {template.Name}",
+            new("Inspector.History.Origin.Template", template.Name));
         return true;
     }
 

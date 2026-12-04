@@ -63,7 +63,8 @@ public sealed partial class EditorSession
         // Con ripple el inicio recortado queda donde estaba el clip, y el cursor va ahí para seguir viendo lo mismo.
         Time? seekTo = side == TrimEdge.In && ripple.Count > 0 ? sequence.GetClip(ripple[0]).Clip.Start : null;
         string description = side == TrimEdge.In ? "Borrar a la izquierda del cursor" : "Borrar a la derecha del cursor";
-        bool done = commands.Count == 1 ? Execute(commands[0]) : Execute(new CompositeCommand(description, commands));
+        bool done = commands.Count == 1 ? Execute(commands[0]) : Execute(new CompositeCommand(description, commands)
+            { HistoryLabelId = side == TrimEdge.In ? "DeleteLeft" : "DeleteRight" });
         if (done && seekTo is { } position)
         {
             Seek(position);

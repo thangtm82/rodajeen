@@ -53,7 +53,7 @@ internal sealed partial class TimelineView
 
                 _transitionId = hit.Transition.Id;
                 _mode = PointerMode.DraggingTransition;
-                session.BeginGesture("Cambiar duración de la transición");
+                session.BeginGesture("Cambiar duración de la transición", "TransitionDuration");
                 Capture(LanesHost, e);
                 return true;
         }

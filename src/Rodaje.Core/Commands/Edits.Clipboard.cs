@@ -11,7 +11,8 @@ public static partial class Edits
     public static SequenceEditCommand DuplicateClips(string sequenceId, IEnumerable<string> clipIds, IIdGenerator? ids = null, bool alone = false)
     {
         string[] selection = CopySelection(clipIds);
-        return new(selection.Length == 1 ? "Duplicar clip" : "Duplicar clips", sequenceId, ctx => TimelineEdits.DuplicateClips(ctx, selection, alone), ids);
+        return new(selection.Length == 1 ? "Duplicar clip" : "Duplicar clips", sequenceId, ctx => TimelineEdits.DuplicateClips(ctx, selection, alone), ids)
+            { HistoryLabelId = selection.Length == 1 ? "DuplicateClip" : "DuplicateClips" };
     }
 
     /// <summary>
@@ -27,6 +28,7 @@ public static partial class Edits
             throw new ArgumentOutOfRangeException(nameof(mode), "Pegar tapa o inserta; el modo estricto es solo de Duplicar.");
         }
 
-        return new(mode == PlacementMode.Insert ? "Pegar insertando" : "Pegar en el cursor", sequenceId, ctx => TimelineEdits.Paste(ctx, copied, at, mode), ids);
+        return new(mode == PlacementMode.Insert ? "Pegar insertando" : "Pegar en el cursor", sequenceId, ctx => TimelineEdits.Paste(ctx, copied, at, mode), ids)
+            { HistoryLabelId = mode == PlacementMode.Insert ? "PasteInsert" : "PasteAtPlayhead" };
     }
 }

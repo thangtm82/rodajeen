@@ -10,7 +10,7 @@ public static partial class Edits
     /// <summary>Corta en <paramref name="at"/> todos los clips de las pistas desbloqueadas, en un paso del historial.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: las piezas derechas nuevas, en el orden de las pistas.</remarks>
     public static SequenceEditCommand SplitAllTracks(string sequenceId, Time at, IIdGenerator? ids = null) =>
-        new("Cortar en todas las pistas", sequenceId, ctx => TimelineEdits.SplitAllTracks(ctx, at), ids);
+        new("Cortar en todas las pistas", sequenceId, ctx => TimelineEdits.SplitAllTracks(ctx, at), ids) { HistoryLabelId = "SplitAll" };
 
     /// <summary>
     /// Borra de los clips (y sus enlazados) lo que hay antes (<see cref="TrimEdge.In"/>) o después
@@ -30,6 +30,6 @@ public static partial class Edits
             side == TrimEdge.In ? "Borrar a la izquierda del cursor" : "Borrar a la derecha del cursor",
             sequenceId,
             ctx => TimelineEdits.DeleteToPoint(ctx, selection, at, side, ripple, scope),
-            ids);
+            ids) { HistoryLabelId = side == TrimEdge.In ? "DeleteLeft" : "DeleteRight" };
     }
 }

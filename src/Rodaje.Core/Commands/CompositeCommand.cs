@@ -27,6 +27,9 @@ public sealed class CompositeCommand : ICommand
 
     public string Description { get; }
 
+    /// <summary>Optional stable UI caption ID. Does not replace the canonical description or affect edits.</summary>
+    public string? HistoryLabelId { get; init; }
+
     public IReadOnlyList<ICommand> Commands => _commands;
 
     public void Apply(Project project)

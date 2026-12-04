@@ -67,7 +67,7 @@ public static partial class Edits
 
     /// <summary>Cambia el texto. Se funde por clip: una tanda de tecleo es un paso hasta el siguiente <c>BreakMerge</c>.</summary>
     public static SequenceEditCommand SetTitleText(string sequenceId, string clipId, string text, IIdGenerator? ids = null) =>
-        new("Escribir texto", sequenceId, ctx => TitleEdits.SetText(ctx, clipId, text), ids, $"title-text:{clipId}");
+        new("Escribir texto", sequenceId, ctx => TitleEdits.SetText(ctx, clipId, text), ids, $"title-text:{clipId}") { HistoryLabelId = "WriteTitle" };
 
     /// <summary>Formato de un trozo del texto (negrita, cursiva, subrayado, color, tamaño): un paso del historial.</summary>
     public static SequenceEditCommand FormatTitleText(string sequenceId, string clipId, int start, int length, Func<TextSpan, TextSpan> change,
@@ -120,7 +120,7 @@ public static partial class Edits
 
     /// <summary>Pasa la entrada y la salida del estilo a keyframes de la transformación del clip.</summary>
     public static SequenceEditCommand ConvertTitleAnimation(string sequenceId, string clipId, IIdGenerator? ids = null) =>
-        new("Convertir en keyframes", sequenceId, ctx => TitleEdits.ConvertAnimationToKeyframes(ctx, clipId), ids);
+        new("Convertir en keyframes", sequenceId, ctx => TitleEdits.ConvertAnimationToKeyframes(ctx, clipId), ids) { HistoryLabelId = "TitleToKeyframes" };
 
     public static SequenceEditCommand CorrectSubtitleWord(string sequenceId, string clipId, int index, string text, IIdGenerator? ids = null) =>
         new("Corregir palabra", sequenceId, ctx => SubtitleEdits.CorrectWord(ctx, clipId, index, text), ids);

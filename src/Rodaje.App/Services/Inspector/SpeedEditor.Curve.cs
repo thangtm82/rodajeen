@@ -116,7 +116,7 @@ public sealed partial class SpeedEditor
             return false;
         }
 
-        Session.BeginGesture("Cambiar curva de velocidad");
+        Session.BeginGesture("Cambiar curva de velocidad", "SpeedCurve");
         _pointDrag = new PointDrag(clip.Id, SequenceSnapshot.Capture(Session.Sequence), curve.Clone(), index);
         return true;
     }

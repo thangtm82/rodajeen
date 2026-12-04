@@ -122,7 +122,7 @@ public static class TimelinePlanning
         bool several = drops.Count > 1;
         if (several)
         {
-            session.BeginGesture("Añadir medios");
+            session.BeginGesture("Añadir medios", "AddMedia");
         }
 
         try

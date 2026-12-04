@@ -39,7 +39,7 @@ public sealed partial class EditorSession
         }
 
         Project project = CreateEmptyProject();
-        ReplaceProject(project, project.Sequences[0].Id, null, "Proyecto nuevo");
+        ReplaceProject(project, project.Sequences[0].Id, null, "Proyecto nuevo", new("Inspector.History.Origin.New"));
         return true;
     }
 
@@ -103,7 +103,7 @@ public sealed partial class EditorSession
         // Un proyecto de la v1.0.0 con valores más allá del límite de hoy (posición, ancla, giro, tasa, clips tras el final)
         // se acota al leerlo. Antes era en silencio y el proyecto quedaba «Guardado» aunque ya no era igual al archivo:
         // ahora queda con cambios y el aviso dice qué se acotó y cuánto de cada clase.
-        ReplaceProject(loaded, first.Id, full, "Proyecto abierto", unsaved: clamped.Total > 0);
+        ReplaceProject(loaded, first.Id, full, "Proyecto abierto", new("Inspector.History.Origin.Opened"), unsaved: clamped.Total > 0);
         if (clamped.Total > 0)
         {
             Notify(NotificationSeverity.Warning, "Se ajustaron valores fuera de rango", ClampedNotice(loaded, clamped));
@@ -305,7 +305,8 @@ public sealed partial class EditorSession
         var skipped = new List<SkippedMedia>();
         bool changed = false;
         bool adopted = false;
-        History.BeginGroup(files.Length == 1 ? "Importar medio" : "Importar medios");
+        bool singleFile = files.Length == 1;
+        History.BeginGroup(singleFile ? "Importar medio" : "Importar medios", singleFile ? "ImportMedia" : "ImportMediaBatch");
         try
         {
             foreach (MediaProbeResult probe in probes)
@@ -445,7 +446,8 @@ public sealed partial class EditorSession
                 string id = media.Id;
                 string linked = free.Id;
                 return Execute(new SequenceEditCommand("Añadir al final", SequenceId,
-                    ctx => TimelineEdits.InsertMedia(ctx, id, from, to, videoTrack, at, PlacementMode.Strict, linked), _ids));
+                    ctx => TimelineEdits.InsertMedia(ctx, id, from, to, videoTrack, at, PlacementMode.Strict, linked), _ids)
+                    { HistoryLabelId = "Append" });
             }
         }
 
@@ -479,7 +481,9 @@ public sealed partial class EditorSession
             return;
         }
 
-        BeginGesture(imported.MediaIds.Count == 1 ? "Añadir a la línea de tiempo" : "Añadir medios a la línea de tiempo");
+        bool oneMedia = imported.MediaIds.Count == 1;
+        BeginGesture(oneMedia ? "Añadir a la línea de tiempo" : "Añadir medios a la línea de tiempo",
+            oneMedia ? "AddToTimeline" : "AddMediaToTimeline");
         try
         {
             foreach (string id in imported.MediaIds)

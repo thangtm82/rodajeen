@@ -27,6 +27,8 @@ public sealed class RelinkMediaCommand : ICommand
         _targets = [.. targets];
     }
 
+    public int MediaCount => _targets.Length;
+
     public string Description => _targets.Length == 1 ? "Volver a enlazar medio" : $"Volver a enlazar {_targets.Length} medios";
 
     public void Apply(Project project)

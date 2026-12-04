@@ -176,7 +176,7 @@ public sealed partial class SpeedEditor
             return;
         }
 
-        Session.BeginGesture("Cambiar velocidad");
+        Session.BeginGesture("Cambiar velocidad", "Speed");
         _drag = new Drag([.. clips.Select(c => c.Id)], SequenceSnapshot.Capture(Session.Sequence), Read(clips[0]), Mixed: IsMixed(clips));
     }
 

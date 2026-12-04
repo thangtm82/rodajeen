@@ -17,7 +17,7 @@ public static partial class Edits
         Rational rate,
         RippleScope scope = RippleScope.Track,
         IIdGenerator? ids = null) =>
-        new("Cambiar velocidad", sequenceId, ctx => TimelineEdits.SetSpeed(ctx, clipId, rate, scope), ids, $"speed:{clipId}");
+        new("Cambiar velocidad", sequenceId, ctx => TimelineEdits.SetSpeed(ctx, clipId, rate, scope), ids, $"speed:{clipId}") { HistoryLabelId = "Speed" };
 
     /// <summary>Velocidad constante de varios clips y sus enlazados en un solo paso del historial.</summary>
     public static SequenceEditCommand SetSpeedOnClips(
@@ -29,7 +29,7 @@ public static partial class Edits
     {
         string[] idsArray = [.. clipIds];
         return new("Cambiar velocidad", sequenceId, ctx => TimelineEdits.SetSpeed(ctx, idsArray, rate, scope), ids,
-            $"speed:{string.Join(",", idsArray)}");
+            $"speed:{string.Join(",", idsArray)}") { HistoryLabelId = "Speed" };
     }
 
     /// <summary>Alt + arrastrar un borde: cambia la duración con el mismo material. Se funde por clip y borde.</summary>
@@ -41,7 +41,7 @@ public static partial class Edits
         RippleScope scope = RippleScope.Track,
         IIdGenerator? ids = null) =>
         new("Estirar velocidad", sequenceId, ctx => TimelineEdits.RateStretch(ctx, clipId, edge, delta, scope), ids,
-            $"ratestretch:{clipId}:{EdgeKey(edge)}");
+            $"ratestretch:{clipId}:{EdgeKey(edge)}") { HistoryLabelId = "StretchSpeed" };
 
     /// <summary>Congela el cuadro de <paramref name="at"/> durante <paramref name="duration"/> (3 s por omisión).</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: el clip congelado.</remarks>
@@ -52,7 +52,7 @@ public static partial class Edits
         Time? duration = null,
         IIdGenerator? ids = null,
         RippleScope scope = RippleScope.Track) =>
-        new("Congelar fotograma", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.FreezeFrame(ctx, clipId, at, duration, scope)], ids);
+        new("Congelar fotograma", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.FreezeFrame(ctx, clipId, at, duration, scope)], ids) { HistoryLabelId = "FreezeFrame" };
 
     /// <summary>Curva de velocidad del clip y sus enlazados; <c>null</c> vuelve a 1×. Se funde por clip.</summary>
     public static SequenceEditCommand SetCurve(
@@ -63,7 +63,7 @@ public static partial class Edits
         IIdGenerator? ids = null)
     {
         SpeedCurve? copy = curve?.Clone();
-        return new("Cambiar curva de velocidad", sequenceId, ctx => TimelineEdits.SetCurve(ctx, clipId, copy, scope), ids, $"curve:{clipId}");
+        return new("Cambiar curva de velocidad", sequenceId, ctx => TimelineEdits.SetCurve(ctx, clipId, copy, scope), ids, $"curve:{clipId}") { HistoryLabelId = "SpeedCurve" };
     }
 
     /// <summary>Arrastra un punto de una rampa existente; el cambio conserva el material y se deshace como una unidad.</summary>
@@ -75,7 +75,7 @@ public static partial class Edits
         RippleScope scope = RippleScope.Track,
         IIdGenerator? ids = null) =>
         new("Editar rampa de velocidad", sequenceId,
-            ctx => TimelineEdits.SetCurvePoint(ctx, clipId, index, point, scope), ids, $"curve-point:{clipId}:{index}");
+            ctx => TimelineEdits.SetCurvePoint(ctx, clipId, index, point, scope), ids, $"curve-point:{clipId}:{index}") { HistoryLabelId = "SpeedRamp" };
 
     /// <summary>
     /// Pone la curva de un preajuste (<see cref="SpeedPresets"/>) en el clip y sus enlazados: es <see cref="SetCurve"/>
@@ -91,10 +91,11 @@ public static partial class Edits
 
     /// <summary>Invierte o endereza el clip y sus enlazados, con sus keyframes reflejados en el mismo paso.</summary>
     public static SequenceEditCommand SetReverse(string sequenceId, string clipId, bool reverse, IIdGenerator? ids = null) =>
-        new(reverse ? "Invertir clip" : "Quitar reversa", sequenceId, ctx => TimelineEdits.SetReverse(ctx, clipId, reverse), ids);
+        new(reverse ? "Invertir clip" : "Quitar reversa", sequenceId, ctx => TimelineEdits.SetReverse(ctx, clipId, reverse), ids)
+            { HistoryLabelId = reverse ? "ReverseClip" : "RestoreDirection" };
 
     public static SequenceEditCommand SetPreservePitch(string sequenceId, string clipId, bool preservePitch, IIdGenerator? ids = null) =>
-        new("Mantener tono", sequenceId, ctx => TimelineEdits.SetPreservePitch(ctx, clipId, preservePitch), ids);
+        new("Mantener tono", sequenceId, ctx => TimelineEdits.SetPreservePitch(ctx, clipId, preservePitch), ids) { HistoryLabelId = "PreservePitch" };
 
     /// <summary>Modo de interpolación de cuadros intermedios sobre varios clips y sus enlazados de video en un solo paso del historial.</summary>
     public static SequenceEditCommand SetFrameSampling(
@@ -104,6 +105,6 @@ public static partial class Edits
         IIdGenerator? ids = null)
     {
         string[] idsArray = [.. clipIds];
-        return new("Cuadros intermedios", sequenceId, ctx => TimelineEdits.SetFrameSampling(ctx, idsArray, sampling), ids);
+        return new("Cuadros intermedios", sequenceId, ctx => TimelineEdits.SetFrameSampling(ctx, idsArray, sampling), ids) { HistoryLabelId = "FrameSampling" };
     }
 }

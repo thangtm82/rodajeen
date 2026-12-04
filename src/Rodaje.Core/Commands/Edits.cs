@@ -14,7 +14,7 @@ public static partial class Edits
     /// <summary>Corta el clip (y sus enlazados que pasen por ese instante) en <paramref name="at"/>.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: las piezas derechas nuevas, la del clip pedido primero.</remarks>
     public static SequenceEditCommand Split(string sequenceId, string clipId, Time at, IIdGenerator? ids = null) =>
-        new("Cortar clip", sequenceId, ctx => TimelineEdits.Split(ctx, clipId, at), ids);
+        new("Cortar clip", sequenceId, ctx => TimelineEdits.Split(ctx, clipId, at), ids) { HistoryLabelId = "Split" };
 
     /// <summary>Recorte simple de un borde, sin correr lo demás.</summary>
     public static SequenceEditCommand Trim(string sequenceId, string clipId, TrimEdge edge, Time delta, IIdGenerator? ids = null) =>
@@ -23,7 +23,7 @@ public static partial class Edits
             sequenceId,
             ctx => TimelineEdits.Trim(ctx, clipId, edge, delta),
             ids,
-            $"trim:{clipId}:{EdgeKey(edge)}");
+            $"trim:{clipId}:{EdgeKey(edge)}") { HistoryLabelId = edge == TrimEdge.In ? "TrimStart" : "TrimEnd" };
 
     /// <summary>Recorte que corre lo que viene después para no dejar huecos ni solapes.</summary>
     public static SequenceEditCommand RippleTrim(
@@ -38,19 +38,19 @@ public static partial class Edits
             sequenceId,
             ctx => TimelineEdits.RippleTrim(ctx, clipId, edge, delta, scope),
             ids,
-            $"rippletrim:{clipId}:{EdgeKey(edge)}");
+            $"rippletrim:{clipId}:{EdgeKey(edge)}") { HistoryLabelId = "RippleTrim" };
 
     /// <summary>Mueve el corte entre el clip y el que va pegado después.</summary>
     public static SequenceEditCommand Roll(string sequenceId, string clipId, Time delta, IIdGenerator? ids = null) =>
-        new("Roll", sequenceId, ctx => TimelineEdits.Roll(ctx, clipId, delta), ids, $"roll:{clipId}");
+        new("Roll", sequenceId, ctx => TimelineEdits.Roll(ctx, clipId, delta), ids, $"roll:{clipId}") { HistoryLabelId = "Roll" };
 
     /// <summary>Muestra otra parte del archivo sin mover el clip ni cambiar su duración.</summary>
     public static SequenceEditCommand Slip(string sequenceId, string clipId, Time delta, IIdGenerator? ids = null) =>
-        new("Slip", sequenceId, ctx => TimelineEdits.Slip(ctx, clipId, delta), ids, $"slip:{clipId}");
+        new("Slip", sequenceId, ctx => TimelineEdits.Slip(ctx, clipId, delta), ids, $"slip:{clipId}") { HistoryLabelId = "Slip" };
 
     /// <summary>Mueve el clip entre sus vecinos pegados, que se ajustan para seguir tocándolo.</summary>
     public static SequenceEditCommand Slide(string sequenceId, string clipId, Time delta, IIdGenerator? ids = null) =>
-        new("Slide", sequenceId, ctx => TimelineEdits.Slide(ctx, clipId, delta), ids, $"slide:{clipId}");
+        new("Slide", sequenceId, ctx => TimelineEdits.Slide(ctx, clipId, delta), ids, $"slide:{clipId}") { HistoryLabelId = "Slide" };
 
     /// <summary>Mueve el clip y su grupo enlazado, opcionalmente a otra pista del mismo tipo.</summary>
     /// <remarks>
@@ -70,7 +70,7 @@ public static partial class Edits
             sequenceId,
             ctx => TimelineEdits.Move(ctx, clipId, newStart, targetTrackId, mode, relocateLinkedAudio),
             ids,
-            mode == PlacementMode.Strict ? $"move:{clipId}" : null);
+            mode == PlacementMode.Strict ? $"move:{clipId}" : null) { HistoryLabelId = "MoveClip" };
 
     /// <summary>Coloca un fragmento de un medio en <paramref name="at"/> según el modo.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: los clips creados, el de <paramref name="trackId"/> primero.</remarks>
@@ -88,7 +88,7 @@ public static partial class Edits
             PlacementDescription(mode),
             sequenceId,
             ctx => TimelineEdits.InsertMedia(ctx, mediaId, sourceIn, sourceOut, trackId, at, mode, linkedTrackId),
-            ids);
+            ids) { HistoryLabelId = PlacementLabelId(mode) };
 
     /// <summary>Coloca un medio en una pista de video con su sonido en la primera pista de audio libre en ese tramo o en una nueva.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: los clips creados, el de video primero.</remarks>
@@ -105,7 +105,7 @@ public static partial class Edits
             PlacementDescription(mode),
             sequenceId,
             ctx => TimelineEdits.InsertMediaWithLinkedAudio(ctx, mediaId, sourceIn, sourceOut, trackId, at, mode),
-            ids);
+            ids) { HistoryLabelId = PlacementLabelId(mode) };
 
     /// <summary>Inserta un fragmento de un medio corriendo a la derecha lo que había desde <paramref name="at"/>.</summary>
     public static SequenceEditCommand Insert(
@@ -145,13 +145,13 @@ public static partial class Edits
             "Añadir al final",
             sequenceId,
             ctx => TimelineEdits.AppendMedia(ctx, mediaId, sourceIn, sourceOut, trackId, linkedTrackId),
-            ids);
+            ids) { HistoryLabelId = "Append" };
 
     /// <summary>Quita los clips (con sus enlazados) y deja el hueco.</summary>
     public static SequenceEditCommand Lift(string sequenceId, IEnumerable<string> clipIds, IIdGenerator? ids = null)
     {
         string[] selection = CopySelection(clipIds);
-        return new("Levantar", sequenceId, ctx => TimelineEdits.Lift(ctx, selection), ids);
+        return new("Levantar", sequenceId, ctx => TimelineEdits.Lift(ctx, selection), ids) { HistoryLabelId = "Lift" };
     }
 
     /// <summary>Quita los clips (con sus enlazados) y cierra el hueco que dejan.</summary>
@@ -162,7 +162,7 @@ public static partial class Edits
         IIdGenerator? ids = null)
     {
         string[] selection = CopySelection(clipIds);
-        return new("Borrado ripple", sequenceId, ctx => TimelineEdits.RippleDelete(ctx, selection, scope), ids);
+        return new("Borrado ripple", sequenceId, ctx => TimelineEdits.RippleDelete(ctx, selection, scope), ids) { HistoryLabelId = "RippleDelete" };
     }
 
     /// <summary>Cierra el hueco de la pista que contiene el instante <paramref name="at"/>.</summary>
@@ -172,16 +172,16 @@ public static partial class Edits
         Time at,
         RippleScope scope = RippleScope.Track,
         IIdGenerator? ids = null) =>
-        new("Cerrar hueco", sequenceId, ctx => TimelineEdits.CloseGap(ctx, trackId, at, scope), ids);
+        new("Cerrar hueco", sequenceId, ctx => TimelineEdits.CloseGap(ctx, trackId, at, scope), ids) { HistoryLabelId = "CloseGap" };
 
     /// <summary>Agrega una pista vacía en la posición dada de la lista de su tipo.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: el identificador de la pista nueva.</remarks>
     public static SequenceEditCommand AddTrack(string sequenceId, TrackKind kind, int index, string name, IIdGenerator? ids = null) =>
-        new("Añadir pista", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.AddTrack(ctx, kind, index, name)], ids);
+        new("Añadir pista", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.AddTrack(ctx, kind, index, name)], ids) { HistoryLabelId = "AddTrack" };
 
     /// <summary>Borra la pista con todos sus clips.</summary>
     public static SequenceEditCommand RemoveTrack(string sequenceId, string trackId, IIdGenerator? ids = null) =>
-        new("Quitar pista", sequenceId, ctx => TimelineEdits.RemoveTrack(ctx, trackId), ids);
+        new("Quitar pista", sequenceId, ctx => TimelineEdits.RemoveTrack(ctx, trackId), ids) { HistoryLabelId = "RemoveTrack" };
 
     /// <summary>Cambia la posición de la pista dentro de la lista de su tipo.</summary>
     public static SequenceEditCommand MoveTrack(string sequenceId, string trackId, int newIndex, IIdGenerator? ids = null) =>
@@ -189,7 +189,7 @@ public static partial class Edits
 
     /// <summary>Elimina la pista con sus clips; la principal no se elimina.</summary>
     public static SequenceEditCommand DeleteTrack(string sequenceId, string trackId, IIdGenerator? ids = null) =>
-        new("Eliminar pista", sequenceId, ctx => TimelineEdits.DeleteTrack(ctx, trackId), ids);
+        new("Eliminar pista", sequenceId, ctx => TimelineEdits.DeleteTrack(ctx, trackId), ids) { HistoryLabelId = "DeleteTrack" };
 
     /// <summary>Lleva la pista a otra posición de su tipo sin mover la principal.</summary>
     public static SequenceEditCommand ReorderTrack(string sequenceId, string trackId, int newIndex, IIdGenerator? ids = null) =>
@@ -220,46 +220,53 @@ public static partial class Edits
             enabled ? "Activar clip" : "Desactivar clip",
             sequenceId,
             ctx => TimelineEdits.SetClipEnabled(ctx, clipId, enabled),
-            ids);
+            ids) { HistoryLabelId = enabled ? "EnableClip" : "DisableClip" };
 
     /// <summary>Enlaza los clips para que se muevan y recorten juntos.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: el identificador del enlace nuevo.</remarks>
     public static SequenceEditCommand LinkClips(string sequenceId, IEnumerable<string> clipIds, IIdGenerator? ids = null)
     {
         string[] selection = CopySelection(clipIds);
-        return new("Enlazar", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.LinkClips(ctx, selection)], ids);
+        return new("Enlazar", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.LinkClips(ctx, selection)], ids) { HistoryLabelId = "Link" };
     }
 
     /// <summary>Deshace el enlace del clip: él y sus enlazados pasan a ir sueltos.</summary>
     public static SequenceEditCommand UnlinkClips(string sequenceId, string clipId, IIdGenerator? ids = null) =>
-        new("Desenlazar", sequenceId, ctx => TimelineEdits.UnlinkClips(ctx, clipId), ids);
+        new("Desenlazar", sequenceId, ctx => TimelineEdits.UnlinkClips(ctx, clipId), ids) { HistoryLabelId = "Unlink" };
 
     /// <summary>Reordena el clip dentro de su pista y la deja sin huecos (pista principal magnética).</summary>
     /// <remarks>Se funde por clip: al arrastrar, cada cambio de posición se ejecuta y todo se deshace en un paso.</remarks>
     public static SequenceEditCommand ReorderOnMainTrack(string sequenceId, string clipId, int newIndex, IIdGenerator? ids = null) =>
-        new("Reordenar clip", sequenceId, ctx => TimelineEdits.ReorderOnMainTrack(ctx, clipId, newIndex), ids, $"reorder:{clipId}");
+        new("Reordenar clip", sequenceId, ctx => TimelineEdits.ReorderOnMainTrack(ctx, clipId, newIndex), ids, $"reorder:{clipId}") { HistoryLabelId = "ReorderClip" };
 
     /// <summary>Agrega un marcador.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: el identificador del marcador nuevo.</remarks>
     public static SequenceEditCommand AddMarker(string sequenceId, Time at, string name = "", IIdGenerator? ids = null) =>
-        new("Añadir marcador", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.AddMarker(ctx, at, name)], ids);
+        new("Añadir marcador", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.AddMarker(ctx, at, name)], ids) { HistoryLabelId = "AddMarker" };
 
     public static SequenceEditCommand RemoveMarker(string sequenceId, string markerId, IIdGenerator? ids = null) =>
-        new("Quitar marcador", sequenceId, ctx => TimelineEdits.RemoveMarker(ctx, markerId), ids);
+        new("Quitar marcador", sequenceId, ctx => TimelineEdits.RemoveMarker(ctx, markerId), ids) { HistoryLabelId = "RemoveMarker" };
 
     /// <summary>Lleva el marcador a otro instante; se funde por marcador para arrastrarlo.</summary>
     public static SequenceEditCommand MoveMarker(string sequenceId, string markerId, Time newTime, IIdGenerator? ids = null) =>
-        new("Mover marcador", sequenceId, ctx => TimelineEdits.MoveMarker(ctx, markerId, newTime), ids, $"marker:{markerId}");
+        new("Mover marcador", sequenceId, ctx => TimelineEdits.MoveMarker(ctx, markerId, newTime), ids, $"marker:{markerId}") { HistoryLabelId = "MoveMarker" };
 
     /// <summary>Agrega una región <c>[start, end)</c>.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: el identificador de la región nueva.</remarks>
     public static SequenceEditCommand AddRegion(string sequenceId, Time start, Time end, string name = "", IIdGenerator? ids = null) =>
-        new("Añadir región", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.AddRegion(ctx, start, end, name)], ids);
+        new("Añadir región", sequenceId, ctx => (IReadOnlyList<string>)[TimelineEdits.AddRegion(ctx, start, end, name)], ids) { HistoryLabelId = "AddRegion" };
 
     public static SequenceEditCommand RemoveRegion(string sequenceId, string regionId, IIdGenerator? ids = null) =>
         new("Quitar región", sequenceId, ctx => TimelineEdits.RemoveRegion(ctx, regionId), ids);
 
     private static string EdgeKey(TrimEdge edge) => edge == TrimEdge.In ? "in" : "out";
+
+    private static string PlacementLabelId(PlacementMode mode) => mode switch
+    {
+        PlacementMode.Insert => "Insert",
+        PlacementMode.Overwrite => "Overwrite",
+        _ => "PlaceClip",
+    };
 
     private static string PlacementDescription(PlacementMode mode) => mode switch
     {
