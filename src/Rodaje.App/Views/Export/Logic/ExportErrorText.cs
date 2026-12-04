@@ -59,7 +59,7 @@ public static class ExportErrorText
             _ => ("La exportación falló", "Algo inesperado la detuvo. Vuelve a intentarlo; los detalles quedan en rodaje-error.txt.", ExportErrorAction.Retry),
         };
 
-        if (error.Code == ExportErrorCode.ContentMissing && error.Culprit?.StartsWith(FontCulprit, StringComparison.Ordinal) == true)
+        if (IsMissingFont(error))
         {
             (title, message) = ("Falta una fuente", $"Un título usa la {error.Culprit}, que no está instalada. Instala su paquete o exporta con la fuente de respaldo.");
         }
@@ -72,6 +72,9 @@ public static class ExportErrorText
         return new(title, message, action, ActionText(action));
     }
 
+    internal static bool IsMissingFont(ExportException error) =>
+        error.Code == ExportErrorCode.ContentMissing && error.Culprit?.StartsWith(FontCulprit, StringComparison.Ordinal) == true;
+
     /// <summary>El mensaje de la excepción como frase terminada en punto y un espacio, o nada si no trae.</summary>
     private static string Reason(ExportException error)
     {
@@ -80,7 +83,7 @@ public static class ExportErrorText
     }
 
     /// <summary>El nombre del archivo de una ruta, o la referencia de paquete tal cual.</summary>
-    private static string CulpritName(string culprit) =>
+    internal static string CulpritName(string culprit) =>
         Path.GetFileName(culprit.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : culprit;
 
     public static string? ActionText(ExportErrorAction action) => action switch

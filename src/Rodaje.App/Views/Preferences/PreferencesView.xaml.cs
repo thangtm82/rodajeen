@@ -36,6 +36,10 @@ internal sealed partial class PreferencesView : UserControl
 
     public string UiLanguageHint => _uiText.Get("Preferences.LanguageHint");
 
+    public string StillCaptureFolderLabel => _uiText.Get("Export.Still.CaptureFolder");
+
+    public string StillCaptureFolderHint => _uiText.Format("Export.Still.CaptureFolderHint", Export.Logic.StillCaptureNaming.DefaultSubfolder);
+
     public string AutomaticProxyHelp => _uiText.Get("Preferences.Proxy.AutomaticHelp");
 
     internal string SelectedUiLanguage =>
