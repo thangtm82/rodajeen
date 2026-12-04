@@ -654,7 +654,7 @@ internal sealed partial class MainWindow : Window, IShellHost
             }
 
             view = _exportView;
-            ModalTitle.Text = "Exportar";
+            ModalTitle.Text = ExportDialogText.Get(Localization.UiText.Current, "ExportButton");
             UiTask.Run(OpenExportAsync(_exportView));
         }
         else

@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Settings;
 using Rodaje.Core.Model;
@@ -22,6 +23,13 @@ public sealed class ExportDialogModel
     public ExportDialogModel(ExportPreferences preferences, Sequence sequence, IReadOnlyCollection<string> selectedClipIds,
         IReadOnlyList<EncoderSpec> encoders, string projectName, string? projectFolder, SequenceMarks marks = default,
         IReadOnlyList<string>? proxyOnlyMedia = null)
+        : this(preferences, sequence, selectedClipIds, encoders, projectName, projectFolder, marks, proxyOnlyMedia, null)
+    {
+    }
+
+    internal ExportDialogModel(ExportPreferences preferences, Sequence sequence, IReadOnlyCollection<string> selectedClipIds,
+        IReadOnlyList<EncoderSpec> encoders, string projectName, string? projectFolder, SequenceMarks marks,
+        IReadOnlyList<string>? proxyOnlyMedia, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -30,8 +38,9 @@ public sealed class ExportDialogModel
         _sequence = sequence;
         Encoders = encoders;
         ProxyOnlyMedia = proxyOnlyMedia ?? [];
-        Ranges = ExportRanges.Choices(sequence, selectedClipIds ?? [], marks);
-        RangeIndex = ExportRanges.DefaultIndex(Ranges);
+        Ranges = ExportRanges.Choices(sequence, selectedClipIds ?? [], marks, text);
+        // The marked option follows the whole sequence, independent of its display label.
+        RangeIndex = ExportRanges.MarkedRange(sequence, marks) is null ? 0 : 1;
         Performance = preferences.Performance;
 
         ExportPreset? remembered = ExportPresetLibrary.Find(preferences, preferences.PresetId);
@@ -82,24 +91,28 @@ public sealed class ExportDialogModel
     /// Con una secuencia HDR: si la salida va en HDR10 o HLG (misma regla que <c>ExportPlan</c>: HEVC, AV1 o ProRes en Y'CbCr de 10 bits) o
     /// por qué cae a SDR. Nulo en una secuencia SDR o sin video.
     /// </summary>
-    public string? HdrNote
-    {
-        get
-        {
-            if (_sequence.ColorSpace == SequenceColorSpace.Sdr709 || Settings.Video is not { } video || VideoEncoder is not { } encoder)
-            {
-                return null;
-            }
+    public string? HdrNote => GetHdrNote(null);
 
-            bool hdrCodec = encoder.Codec is ExportCodec.Hevc or ExportCodec.Av1 or ExportCodec.ProRes;
-            (int width, int height) = OutputSize;
-            ExportColor color = video.Color ?? (encoder.PixelFormatFor(video.BitDepth, video.Chroma, video.Alpha) is { } pixels
-                ? ExportColor.For(width, height, pixels, hdrCodec ? _sequence.ColorSpace : SequenceColorSpace.Sdr709)
-                : ExportColor.Bt709Limited);
-            return color.IsHdr
-                ? $"Sale en {(color.Transfer == ExportTransfer.Pq ? "HDR10 (PQ)" : "HLG")}, BT.2020 de 10 bits."
-                : "Sale en SDR: el HDR necesita HEVC, AV1 o ProRes con 10 bits y sin alfa.";
+    internal string? GetHdrNote(UiText? text)
+    {
+        if (_sequence.ColorSpace == SequenceColorSpace.Sdr709 || Settings.Video is not { } video || VideoEncoder is not { } encoder)
+        {
+            return null;
         }
+
+        bool hdrCodec = encoder.Codec is ExportCodec.Hevc or ExportCodec.Av1 or ExportCodec.ProRes;
+        (int width, int height) = OutputSize;
+        ExportColor color = video.Color ?? (encoder.PixelFormatFor(video.BitDepth, video.Chroma, video.Alpha) is { } pixels
+            ? ExportColor.For(width, height, pixels, hdrCodec ? _sequence.ColorSpace : SequenceColorSpace.Sdr709)
+            : ExportColor.Bt709Limited);
+        if (!color.IsHdr)
+        {
+            return text is null ? "Sale en SDR: el HDR necesita HEVC, AV1 o ProRes con 10 bits y sin alfa."
+                : ExportDialogText.Get(text, "Hdr.Fallback");
+        }
+
+        string transfer = color.Transfer == ExportTransfer.Pq ? "HDR10 (PQ)" : "HLG";
+        return text is null ? $"Sale en {transfer}, BT.2020 de 10 bits." : ExportDialogText.Format(text, "Hdr.Output", transfer);
     }
 
     /// <summary>La salida va en HDR10 (PQ): se ofrece medir MaxCLL/MaxFALL en una pasada previa en vez de declararlos.</summary>
@@ -126,17 +139,23 @@ public sealed class ExportDialogModel
     /// El tamaño que saldría con ese preajuste en esta secuencia: «1080×2400, como la secuencia» o «1920×1080»; vacío si
     /// el preajuste es solo audio. Depende solo de la secuencia, no de lo elegido.
     /// </summary>
-    public string PresetSizeLabel(ExportPreset preset)
+    public string PresetSizeLabel(ExportPreset preset) => PresetSizeLabel(preset, null);
+
+    internal string PresetSizeLabel(ExportPreset preset, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(preset);
         return ExportGeometry.FollowSequence(preset.Settings, SequenceWidth, SequenceHeight).Video is { } video
-            ? SizeLabel(ExportGeometry.OutputSize(video, SequenceWidth, SequenceHeight))
+            ? SizeLabel(ExportGeometry.OutputSize(video, SequenceWidth, SequenceHeight), text)
             : "";
     }
 
     /// <summary>«1080×2400, como la secuencia» o «1920×1080».</summary>
-    public string SizeLabel((int Width, int Height) size) =>
-        size == (SequenceWidth, SequenceHeight) ? $"{size.Width}×{size.Height}, como la secuencia" : $"{size.Width}×{size.Height}";
+    public string SizeLabel((int Width, int Height) size) => SizeLabel(size, null);
+
+    internal string SizeLabel((int Width, int Height) size, UiText? text) =>
+        size != (SequenceWidth, SequenceHeight) ? $"{size.Width}×{size.Height}"
+        : text is null ? $"{size.Width}×{size.Height}, como la secuencia"
+        : ExportDialogText.Format(text, "Size.Sequence", size.Width, size.Height);
 
     /// <summary>El estándar más cercano si la salida tiene un tamaño raro (1080×2400 → 1080×1920); nulo si ya es estándar o no hay video.</summary>
     public (int Width, int Height)? StandardSuggestion =>
@@ -170,31 +189,48 @@ public sealed class ExportDialogModel
     /// sigue al proyecto y la vista ofrece cambiar el formato del proyecto. Los de 16:9 (YouTube, maestros) no avisan.
     /// También avisa si el preajuste fija otra cadencia que la del proyecto (Vertical 9:16 a 30 fps). Nulo si no.
     /// </summary>
-    public string? PresetShapeNote
-    {
-        get
-        {
-            if (ExportPresetLibrary.Find(_preferences, PresetId) is not { Settings.Video: { } video } preset)
-            {
-                return null;
-            }
+    public string? PresetShapeNote => GetPresetShapeNote(null);
 
-            string? shape = video is { Width: { } w, Height: { } h }
-                && ExportGeometry.ShapeDiffers(w, h, SequenceWidth, SequenceHeight) && ExportGeometry.ShapeDiffers(w, h, 16, 9)
-                    ? $"«{preset.Name}» es para {ExportGeometry.AspectName(w, h)} y el proyecto es {ExportGeometry.AspectName(SequenceWidth, SequenceHeight)}: "
-                      + "se exporta con la forma del proyecto"
-                    : null;
-            string? rate = video.FrameRate is { } fps && fps != SequenceFrameRate
-                ? $"a {ExportText.Number(fps.ToDouble(), 3)} fps (el proyecto va a {ExportText.Number(SequenceFrameRate.ToDouble(), 3)})"
-                : null;
-            return (shape, rate) switch
+    internal string? GetPresetShapeNote(UiText? text)
+    {
+        if (ExportPresetLibrary.Find(_preferences, PresetId) is not { Settings.Video: { } video } preset)
+        {
+            return null;
+        }
+
+        int width = video.Width.GetValueOrDefault(), height = video.Height.GetValueOrDefault();
+        bool differs = video.Width.HasValue && video.Height.HasValue
+            && ExportGeometry.ShapeDiffers(width, height, SequenceWidth, SequenceHeight) && ExportGeometry.ShapeDiffers(width, height, 16, 9);
+        Rational? differentRate = video.FrameRate is { } fps && fps != SequenceFrameRate ? fps : null;
+        if (!differs && differentRate is null)
+        {
+            return null;
+        }
+
+        string presetName = text is null ? preset.Name : ExportDialogText.Preset(text, preset).Name;
+        var numbers = text?.NumberFormat ?? SpanishNumbers.Format;
+        string? presetShape = differs ? ExportGeometry.DisplayAspectName(width, height, numbers) : null;
+        string? projectShape = differs ? ExportGeometry.DisplayAspectName(SequenceWidth, SequenceHeight, numbers) : null;
+        string? rate = differentRate?.ToDouble().ToString("0.###", numbers);
+        string projectRate = SequenceFrameRate.ToDouble().ToString("0.###", numbers);
+        if (text is not null)
+        {
+            return (presetShape, rate) switch
             {
-                (null, null) => null,
-                (null, _) => $"«{preset.Name}» se exporta {rate}.",
-                (_, null) => $"{shape}.",
-                _ => $"{shape}, {rate}.",
+                (null, not null) => ExportDialogText.Format(text, "Format.Rate", presetName, rate, projectRate),
+                (not null, null) => ExportDialogText.Format(text, "Format.Shape", presetName, presetShape, projectShape!),
+                _ => ExportDialogText.Format(text, "Format.ShapeRate", presetName, presetShape!, projectShape!, rate!, projectRate),
             };
         }
+
+        string? shapeNote = differs ? $"«{presetName}» es para {presetShape} y el proyecto es {projectShape}: se exporta con la forma del proyecto" : null;
+        string? rateNote = rate is not null ? $"a {rate} fps (el proyecto va a {projectRate})" : null;
+        return (shapeNote, rateNote) switch
+        {
+            (null, _) => $"«{presetName}» se exporta {rateNote}.",
+            (_, null) => $"{shapeNote}.",
+            _ => $"{shapeNote}, {rateNote}.",
+        };
     }
 
     /// <summary>La salida tiene otra forma que la secuencia (solo si se eligió en Avanzado): barras, recorte o estirar.</summary>

@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
 using Rodaje.Export;
@@ -47,16 +48,24 @@ public static class ExportRanges
     /// Las opciones de «Rango»: toda la secuencia; entre la entrada y la salida si hay marcas (la opción que se propone
     /// en ese caso, <see cref="DefaultIndex"/>); lo seleccionado; y cada región.
     /// </summary>
-    public static IReadOnlyList<RangeChoice> Choices(Sequence sequence, IReadOnlyCollection<string> selectedClipIds, SequenceMarks marks = default)
+    public static IReadOnlyList<RangeChoice> Choices(Sequence sequence, IReadOnlyCollection<string> selectedClipIds, SequenceMarks marks = default) =>
+        Choices(sequence, selectedClipIds, marks, null);
+
+    internal static IReadOnlyList<RangeChoice> Choices(Sequence sequence, IReadOnlyCollection<string> selectedClipIds, SequenceMarks marks, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(sequence);
         ArgumentNullException.ThrowIfNull(selectedClipIds);
-        var choices = new List<RangeChoice> { new($"Toda la secuencia ({Clock(sequence.Duration)})", null) };
+        string duration = Clock(sequence.Duration);
+        var choices = new List<RangeChoice>
+        {
+            new(text is null ? $"Toda la secuencia ({duration})" : ExportDialogText.Format(text, "Range.All", duration), null),
+        };
         if (MarkedRange(sequence, marks) is { } marked)
         {
             // Con una sola marca, el otro extremo es el borde de la secuencia: se dice así y no con un tiempo que parece elegido.
-            string from = marks.In is null ? "inicio" : Clock(marked.Start), to = marks.Out is null ? "final" : Clock(marked.End);
-            choices.Add(new($"{MarksLabel} ({from} – {to})", marked));
+            string from = marks.In is null ? text is null ? "inicio" : ExportDialogText.Get(text, "Range.Start") : Clock(marked.Start);
+            string to = marks.Out is null ? text is null ? "final" : ExportDialogText.Get(text, "Range.End") : Clock(marked.End);
+            choices.Add(new(text is null ? $"{MarksLabel} ({from} – {to})" : ExportDialogText.Format(text, "Range.Marked", from, to), marked));
         }
 
         Clip[] selected = [.. selectedClipIds.Select(id => sequence.FindClip(id)?.Clip).OfType<Clip>()];
@@ -66,14 +75,21 @@ public static class ExportRanges
             Time end = selected.Max(c => c.End);
             if (end > start)
             {
-                choices.Add(new($"Lo seleccionado ({Clock(start)} – {Clock(end)})", new ExportRange(start, end)));
+                string from = Clock(start), to = Clock(end);
+                choices.Add(new(text is null ? $"Lo seleccionado ({from} – {to})" : ExportDialogText.Format(text, "Range.Selection", from, to),
+                    new ExportRange(start, end)));
             }
         }
 
         foreach (Region region in sequence.Regions.Where(r => r.End > r.Start))
         {
-            string name = string.IsNullOrWhiteSpace(region.Name) ? "Región" : $"Región «{region.Name}»";
-            choices.Add(new($"{name} ({Clock(region.Start)} – {Clock(region.End)})", new ExportRange(region.Start, region.End)));
+            bool unnamed = string.IsNullOrWhiteSpace(region.Name);
+            string from = Clock(region.Start), to = Clock(region.End);
+            string label = text is null
+                ? $"{(unnamed ? "Región" : $"Región «{region.Name}»")} ({from} – {to})"
+                : unnamed ? ExportDialogText.Format(text, "Range.Region", from, to)
+                    : ExportDialogText.Format(text, "Range.NamedRegion", region.Name!, from, to);
+            choices.Add(new(label, new ExportRange(region.Start, region.End)));
         }
 
         return choices;
