@@ -34,12 +34,12 @@
         <StackPanel Padding="20,16,20,12" Spacing="8" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock Text="Preajuste" Style="{StaticResource PanelTitleTextStyle}" VerticalAlignment="Center" />
+                <TextBlock x:Name="PresetHeading" Style="{StaticResource PanelTitleTextStyle}" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                    <Button Content="Guardar como preajuste…" Click="OnSavePresetClick" />
-                    <Button Content="Importar…" Click="OnImportPresetClick" />
-                    <Button x:Name="ExportPresetButton" Content="Guardar en archivo…" Click="OnExportPresetClick" />
-                    <Button x:Name="RemovePresetButton" Content="Quitar" Click="OnRemovePresetClick" />
+                    <Button x:Name="SavePresetAction" Click="OnSavePresetClick" />
+                    <Button x:Name="ImportPresetAction" Click="OnImportPresetClick" />
+                    <Button x:Name="ExportPresetButton" Click="OnExportPresetClick" />
+                    <Button x:Name="RemovePresetButton" Click="OnRemovePresetClick" />
                 </StackPanel>
             </Grid>
             <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
@@ -57,14 +57,14 @@
 
                 <!-- Vista sencilla y Avanzado -->
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Archivo" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock x:Name="OutputHeading" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="PathBox" LostFocus="OnPathLostFocus" KeyDown="OnPathKeyDown" />
-                        <Button Grid.Column="1" Content="Cambiar…" Click="OnBrowseClick" />
+                        <Button Grid.Column="1" x:Name="BrowseAction" Click="OnBrowseClick" />
                     </Grid>
                     <TextBlock x:Name="PathNote" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
 
@@ -77,28 +77,27 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Rango" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock x:Name="RangeHeading" Style="{StaticResource FieldLabelStyle}" />
                         <ComboBox x:Name="RangeBox" Grid.Column="1" Style="{StaticResource FieldComboStyle}" SelectionChanged="OnRangeChanged" DropDownClosed="OnDropDownClosed" />
-                        <TextBlock Grid.Row="1" Text="Formato" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Top" />
+                        <TextBlock Grid.Row="1" x:Name="FormatHeading" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Top" />
                         <TextBlock x:Name="SummaryText" Grid.Row="1" Grid.Column="1" Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                     </Grid>
 
                     <!-- La salida tiene un tamaño raro (1080×2400 de un celular): se ofrece el estándar solo para esta exportación. -->
                     <StackPanel x:Name="StandardSizePanel" Visibility="Collapsed" Spacing="0">
                         <TextBlock x:Name="StandardSizeText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
-                        <HyperlinkButton x:Name="StandardSizeButton" Padding="0,2" Click="OnUseStandardSizeClick"
-                                         ToolTipService.ToolTip="Solo esta exportación: llena el cuadro recortando un poco. Barras en Avanzado › Forma." />
+                        <HyperlinkButton x:Name="StandardSizeButton" Padding="0,2" Click="OnUseStandardSizeClick" />
                     </StackPanel>
 
                     <!-- El preajuste es para otra forma (Reels 9:16 con un proyecto 16:9): se exporta con la del proyecto. -->
                     <StackPanel x:Name="PresetShapePanel" Visibility="Collapsed" Spacing="0">
                         <TextBlock x:Name="PresetShapeText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
-                        <HyperlinkButton Content="Cambiar el formato del proyecto" Padding="0,2" Click="OnChangeProjectFormatClick" />
+                        <HyperlinkButton x:Name="PresetFormatAction" Padding="0,2" Click="OnChangeProjectFormatClick" />
                     </StackPanel>
                     <ToggleButton x:Name="AdvancedToggle" Margin="0,8,0,0" Padding="12,4" Click="OnAdvancedClick">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon x:Name="AdvancedGlyph" Glyph="&#xE76C;" FontSize="{StaticResource IconSmallFontSize}" />
-                            <TextBlock Text="Avanzado" />
+                            <TextBlock x:Name="AdvancedHeading" />
                         </StackPanel>
                     </ToggleButton>
 
@@ -137,7 +136,7 @@
                         </Grid>
                         <StackPanel x:Name="ProjectFormatRow" Orientation="Horizontal" Spacing="8">
                             <TextBlock x:Name="ProjectFormatText" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
-                            <HyperlinkButton Content="Cambiar el formato del proyecto" Padding="0,2" Click="OnChangeProjectFormatClick" />
+                            <HyperlinkButton x:Name="ProjectFormatAction" Padding="0,2" Click="OnChangeProjectFormatClick" />
                         </StackPanel>
                         <Grid x:Name="VideoGrid" ColumnSpacing="8" RowSpacing="8">
                             <Grid.ColumnDefinitions>
@@ -240,7 +239,7 @@
 
                 <!-- Rendimiento, estimación y avisos -->
                 <StackPanel Grid.Column="1" Spacing="8">
-                    <TextBlock Text="¿Cómo exporto?" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock x:Name="PerformanceHeading" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <RadioButton x:Name="PerformanceFast" GroupName="Performance" Tag="Fastest" Checked="OnPerformanceChecked">
                         <StackPanel Spacing="2">
                             <TextBlock x:Name="PerformanceFastTitle" Style="{StaticResource BodyTextStyle}" FontWeight="SemiBold" />
@@ -256,7 +255,7 @@
 
                     <Border Margin="0,8,0,0" Background="{StaticResource ControlBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,12">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="Estimación" Style="{StaticResource CaptionTextStyle}" />
+                            <TextBlock x:Name="EstimateHeading" Style="{StaticResource CaptionTextStyle}" />
                             <TextBlock x:Name="EstimateText" Style="{StaticResource HeaderTextStyle}" TextWrapping="Wrap" />
                             <TextBlock x:Name="EstimateDetail" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                         </StackPanel>
@@ -279,14 +278,11 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="FooterNote" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" />
-            <Button Grid.Column="1" Content="Cancelar" Click="OnCancelClick" />
-            <Button x:Name="ProjectsButton" Grid.Column="2" Content="Otros proyectos…" Click="OnProjectsClick"
-                    ToolTipService.ToolTip="Elegir varios archivos .rodaje y exportarlos todos con estos ajustes, cada uno junto a su archivo (lote)" />
-            <Button x:Name="VersionsButton" Grid.Column="3" Content="Varias versiones…" Click="OnVersionsClick"
-                    ToolTipService.ToolTip="Elegir varios preajustes y exportarlos todos de una vez (por ejemplo, web 16:9 y vertical 9:16)" />
-            <Button x:Name="HostExportButton" Grid.Column="4" Content="Exportar en el anfitrión" Visibility="Collapsed" Click="OnHostExportClick"
-                    ToolTipService.ToolTip="Pide a quien hospeda la sala que exporte el proyecto en su equipo, con la copia compartida y sus originales; el archivo queda allí" />
-            <Button x:Name="ExportButton" Grid.Column="5" Content="Exportar" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="OnExportClick" />
+            <Button Grid.Column="1" x:Name="CancelAction" Click="OnCancelClick" />
+            <Button x:Name="ProjectsButton" Grid.Column="2" Click="OnProjectsClick" />
+            <Button x:Name="VersionsButton" Grid.Column="3" Click="OnVersionsClick" />
+            <Button x:Name="HostExportButton" Grid.Column="4" Visibility="Collapsed" Click="OnHostExportClick" />
+            <Button x:Name="ExportButton" Grid.Column="5" Style="{StaticResource AccentButtonStyle}" MinWidth="110" Click="OnExportClick" />
         </Grid>
     </Grid>
 </UserControl>

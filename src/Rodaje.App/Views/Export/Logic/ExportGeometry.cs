@@ -1,3 +1,5 @@
+using System.Globalization;
+using Rodaje.App.Services.Format;
 using Rodaje.Core.Timing;
 using Rodaje.Export;
 
@@ -52,11 +54,13 @@ public static class ExportGeometry
     }
 
     /// <summary>«16:9», «9:16», «1:1», «4:5» o el cociente con dos decimales.</summary>
-    public static string AspectName(int width, int height)
+    public static string AspectName(int width, int height) => DisplayAspectName(width, height, SpanishNumbers.Format);
+
+    internal static string DisplayAspectName(int width, int height, NumberFormatInfo numbers)
     {
         int gcd = Gcd(width, height);
         (int w, int h) = (width / gcd, height / gcd);
-        return w <= 32 && h <= 32 ? $"{w}:{h}" : ExportText.Number((double)width / height, 2) + ":1";
+        return w <= 32 && h <= 32 ? $"{w}:{h}" : ((double)width / height).ToString("0.##", numbers) + ":1";
     }
 
     /// <summary>

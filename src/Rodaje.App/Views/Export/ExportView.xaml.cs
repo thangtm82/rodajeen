@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Collab;
 using Rodaje.App.Services.Crashes;
@@ -38,6 +39,7 @@ internal sealed partial class ExportView : UserControl
     private static readonly (string Label, ExportFit Value)[] FitChoices =
         [("Barras (la imagen entera)", ExportFit.Bars), ("Recortar (llena el fotograma)", ExportFit.Crop), ("Estirar (deforma)", ExportFit.Stretch)];
 
+    private readonly UiText _text = UiText.Current;
     private readonly EditorServices _services;
     private readonly ExportJobList _jobs;
     private readonly nint _hwnd;
@@ -66,15 +68,54 @@ internal sealed partial class ExportView : UserControl
         _jobs = jobs;
         _hwnd = hwnd;
         InitializeComponent();
+        ApplyDialogText();
         // El formato de WinRT sigue el idioma de Windows: en es-CO rechazaba «1.5» y leía «1.000» como mil.
         RateValueBox.NumberFormatter = new TypedNumberFormatter(2);
         RateMaxBox.NumberFormatter = new TypedNumberFormatter(2);
         KeyframeBox.NumberFormatter = new TypedNumberFormatter(1);
         AudioRateBox.NumberFormatter = new TypedNumberFormatter(0);
-        PerformanceFastTitle.Text = ExportText.Performance(ExportPerformance.Fastest);
-        PerformanceFastDetail.Text = ExportText.PerformanceDetail(ExportPerformance.Fastest);
-        PerformanceLowTitle.Text = ExportText.Performance(ExportPerformance.Background);
-        PerformanceLowDetail.Text = ExportText.PerformanceDetail(ExportPerformance.Background);
+        PerformanceFastTitle.Text = L("Performance.High");
+        PerformanceFastDetail.Text = L("Performance.HighHelp");
+        PerformanceLowTitle.Text = L("Performance.Low");
+        PerformanceLowDetail.Text = L("Performance.LowHelp");
+    }
+
+    private string L(string key) => ExportDialogText.Get(_text, key);
+
+    private string LF(string key, params object[] arguments) => ExportDialogText.Format(_text, key, arguments);
+
+    private void ApplyDialogText()
+    {
+        PresetHeading.Text = L("PresetHeading");
+        SavePresetAction.Content = L("SavePresetAction");
+        ImportPresetAction.Content = L("ImportPresetAction");
+        ExportPresetButton.Content = L("ExportPresetButton");
+        RemovePresetButton.Content = L("RemovePresetButton");
+        OutputHeading.Text = L("OutputHeading");
+        BrowseAction.Content = L("BrowseAction");
+        RangeHeading.Text = L("RangeHeading");
+        FormatHeading.Text = L("FormatHeading");
+        PresetFormatAction.Content = L("ChangeFormat");
+        ProjectFormatAction.Content = L("ChangeFormat");
+        AdvancedHeading.Text = L("AdvancedHeading");
+        PerformanceHeading.Text = L("PerformanceHeading");
+        EstimateHeading.Text = L("EstimateHeading");
+        CancelAction.Content = L("CancelAction");
+        ProjectsButton.Content = L("ProjectsButton");
+        VersionsButton.Content = L("VersionsButton");
+        HostExportButton.Content = L("HostExportButton");
+        ExportButton.Content = L("ExportButton");
+        ToolTipService.SetToolTip(StandardSizeButton, L("StandardSizeButtonHelp"));
+        ToolTipService.SetToolTip(ProjectsButton, L("ProjectsButtonHelp"));
+        ToolTipService.SetToolTip(VersionsButton, L("VersionsButtonHelp"));
+        ToolTipService.SetToolTip(HostExportButton, L("HostExportButtonHelp"));
+        AutomationProperties.SetName(PathBox, L("OutputPath"));
+        AutomationProperties.SetName(RangeBox, L("RangeHeading"));
+        AutomationProperties.SetName(AdvancedToggle, L("AdvancedHeading"));
+        AutomationProperties.SetName(PerformanceFast, L("Performance.High"));
+        AutomationProperties.SetHelpText(PerformanceFast, L("Performance.HighHelp"));
+        AutomationProperties.SetName(PerformanceLow, L("Performance.Low"));
+        AutomationProperties.SetHelpText(PerformanceLow, L("Performance.LowHelp"));
     }
 
     /// <summary>Pide cerrar la página (Cancelar, o tras lanzar la exportación).</summary>
@@ -110,6 +151,13 @@ internal sealed partial class ExportView : UserControl
             {
                 return $"la tarjeta «{id}» no quedó elegida (modelo: {_model?.PresetId}, marcada: {marked?.Tag})";
             }
+
+            if (ExportPresetLibrary.Factory.FirstOrDefault(p => p.Id == id) is { } preset
+                && (!string.Equals(AutomationProperties.GetName(card), ExportDialogText.Preset(_text, preset).Name, StringComparison.Ordinal)
+                    || !string.Equals(AutomationProperties.GetItemStatus(card), L("Selected"), StringComparison.Ordinal)))
+            {
+                return $"la tarjeta «{id}» no expuso su nombre localizado o estado elegido";
+            }
         }
 
         for (int i = RangeBox.Items.Count - 1; i >= 0; i--)
@@ -133,7 +181,7 @@ internal sealed partial class ExportView : UserControl
         ProjectsButton.IsEnabled = false;
         VersionsButton.IsEnabled = false;
         HostExportButton.IsEnabled = false;
-        FooterNote.Text = "Comprobando los codificadores de este equipo…";
+        FooterNote.Text = L("CheckingEncoders");
         IReadOnlyList<EncoderSpec> encoders = await _jobs.Runner.GetEncodersAsync();
         string? projectFolder = session.FilePath is { } file ? Path.GetDirectoryName(file) : null;
         IReadOnlyList<string> proxyOnly = [.. session.Project.Media
@@ -141,7 +189,7 @@ internal sealed partial class ExportView : UserControl
             .Select(m => m.Name is { Length: > 0 } name ? name : Path.GetFileNameWithoutExtension(m.Path))];
         RoomState room = _services.Collab?.Room.State ?? RoomState.Closed;
         _model = new ExportDialogModel(_services.Settings.Current.Export, session.Sequence, session.SelectedClipIds, encoders, session.ProjectName,
-            projectFolder, new SequenceMarks(session.SequenceIn, session.SequenceOut), proxyOnly)
+            projectFolder, new SequenceMarks(session.SequenceIn, session.SequenceOut), proxyOnly, _text)
         {
             PendingOutputs = [.. _jobs.Entries.Where(e => !e.IsFinished).Select(e => e.OutputPath)],
             RoomGuest = room is { IsHost: false, InRoom: true },
@@ -213,9 +261,12 @@ internal sealed partial class ExportView : UserControl
     private void RefreshPresets(ExportDialogModel model)
     {
         var cards = model.Presets
-            .Select(p => (Id: p.Id, Name: p.Name, Description: p.Origin == ExportPresetOrigin.User ? "Propio · " + p.Description : p.Description,
-                Size: model.PresetSizeLabel(p)))
-            .Append((Id: ExportPresetLibrary.CustomId, Name: "Personalizado", Description: "Lo que elijas en Avanzado.", Size: ""))
+            .Select(p =>
+            {
+                (string name, string description) = ExportDialogText.Preset(_text, p);
+                return (Id: p.Id, Name: name, Description: description, Size: model.PresetSizeLabel(p, _text));
+            })
+            .Append((Id: ExportPresetLibrary.CustomId, Name: L("Preset.Custom.Name"), Description: L("Preset.Custom.Description"), Size: ""))
             .ToList();
         if (ComboChoices.NeedsRebuild(PresetCards.Children.Select(c => (c as Button)?.Tag as string ?? ""), cards.Select(c => c.Id)))
         {
@@ -231,7 +282,7 @@ internal sealed partial class ExportView : UserControl
             bool selected = (string)card.Tag == model.PresetId;
             card.BorderThickness = new Thickness(selected ? 2 : 1);
             card.BorderBrush = (Brush)Application.Current.Resources[selected ? "AccentBrush" : "ControlBorderBrush"];
-            AutomationProperties.SetItemStatus(card, selected ? "Elegido" : "");
+            AutomationProperties.SetItemStatus(card, selected ? L("Selected") : "");
         }
 
         bool userPreset = model.Presets.Any(p => p.Id == model.PresetId && p.Origin == ExportPresetOrigin.User);
@@ -247,7 +298,7 @@ internal sealed partial class ExportView : UserControl
         if (size.Length > 0)
         {
             text.Children.Add(new TextBlock { Text = size, Style = (Style)Application.Current.Resources["CaptionTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis });
-            description = $"{size}. {description}";
+            description = LF("Preset.WithSize", size, description);
         }
 
         text.Children.Add(new TextBlock
@@ -260,6 +311,8 @@ internal sealed partial class ExportView : UserControl
             Content = text, Tag = id, Width = 176, Height = 70, Padding = new Thickness(10, 6, 10, 6),
             HorizontalContentAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Top,
         };
+        AutomationProperties.SetName(card, name);
+        AutomationProperties.SetHelpText(card, description);
         ToolTipService.SetToolTip(card, description);
         card.Click += OnPresetClick;
         return card;
@@ -272,7 +325,7 @@ internal sealed partial class ExportView : UserControl
             PathBox.Text = model.OutputPath;
         }
 
-        string? pathNote = ExportRanges.Describe(model.OutputCheck);
+        string? pathNote = ExportDialogText.OutputNote(_text, model.OutputCheck);
         PathNote.Text = pathNote ?? "";
         PathNote.Visibility = pathNote is null ? Visibility.Collapsed : Visibility.Visible;
 
@@ -282,8 +335,8 @@ internal sealed partial class ExportView : UserControl
         if (model.StandardSuggestion is var (w, h))
         {
             (int ow, int oh) = model.OutputSize;
-            StandardSizeText.Text = $"{ow}×{oh} no es un tamaño estándar: algunas plataformas lo reescalan.";
-            StandardSizeButton.Content = $"Usar {w}×{h}";
+            StandardSizeText.Text = LF("Size.Nonstandard", ow, oh);
+            StandardSizeButton.Content = LF("Size.Use", w, h);
             StandardSizePanel.Visibility = Visibility.Visible;
         }
         else
@@ -291,12 +344,12 @@ internal sealed partial class ExportView : UserControl
             StandardSizePanel.Visibility = Visibility.Collapsed;
         }
 
-        string? presetNote = model.PresetShapeNote;
+        string? presetNote = model.GetPresetShapeNote(_text);
         PresetShapeText.Text = presetNote ?? "";
         PresetShapePanel.Visibility = presetNote is null ? Visibility.Collapsed : Visibility.Visible;
-        ProjectFormatText.Text = $"Formato del proyecto: {ExportGeometry.AspectName(model.SequenceWidth, model.SequenceHeight)} · "
-            + $"{model.SequenceWidth}×{model.SequenceHeight} · {ExportText.Number(model.SequenceFrameRate.ToDouble(), 3)} fps"
-            + (model.HdrNote is { } hdr ? $" · {ProjectFormats.ColorSpaceName(model.SequenceColorSpace)}. {hdr}" : "");
+        ProjectFormatText.Text = LF("Format.Current", ExportGeometry.DisplayAspectName(model.SequenceWidth, model.SequenceHeight, _text.NumberFormat),
+            model.SequenceWidth, model.SequenceHeight, ExportDialogText.Number(_text, model.SequenceFrameRate.ToDouble(), 3))
+            + (model.GetHdrNote(_text) is { } hdr ? $" · {ProjectFormats.ColorSpaceName(model.SequenceColorSpace)}. {hdr}" : "");
     }
 
     private void RefreshVideo(ExportDialogModel model)
@@ -427,9 +480,9 @@ internal sealed partial class ExportView : UserControl
         PerformanceFast.IsChecked = model.Performance == ExportPerformance.Fastest;
         PerformanceLow.IsChecked = model.Performance == ExportPerformance.Background;
         ExportEstimate estimate = model.Estimate;
-        EstimateText.Text = (estimate.Approximate ? "≈ " : "") + ExportText.Bytes(estimate.Bytes);
-        EstimateDetail.Text = $"Unos {ExportText.Duration(estimate.Time)} con {(model.Performance == ExportPerformance.Fastest ? "alto" : "bajo")} rendimiento"
-            + (estimate.Approximate ? ". En calidad constante el tamaño depende de la imagen." : ".");
+        EstimateText.Text = (estimate.Approximate ? "≈ " : "") + ExportDialogText.Bytes(_text, estimate.Bytes);
+        EstimateDetail.Text = LF(model.Performance == ExportPerformance.Fastest ? "Estimate.High" : "Estimate.Low", ExportText.Duration(estimate.Time))
+            + (estimate.Approximate ? " " + L("Estimate.Approximate") : "");
         RefreshStreamCopy(model);
         ShowAdjustments(model);
         IReadOnlyList<string> problems = model.Problems;
@@ -441,21 +494,21 @@ internal sealed partial class ExportView : UserControl
         HostExportButton.Visibility = model.RoomGuest ? Visibility.Visible : Visibility.Collapsed;
         HostExportButton.IsEnabled = model.CanExportOnHost;
         FooterNote.Text = _jobs.Runner.IsSimulation
-            ? "Simulación: no se escribe ningún archivo."
-            : _jobs.ActiveCount > 0 ? "Hay otra exportación en curso: esta esperará su turno." : "";
+            ? L("Simulation")
+            : _jobs.ActiveCount > 0 ? L("WillQueue") : "";
     }
 
     /// <summary>«MP4 · H.264 por GPU (h264_nvenc) · 1920×1080 · 30 fps · VBR 12 Mbps · AAC 192 kbps estéreo».</summary>
-    private static string Summary(ExportDialogModel model)
+    private string Summary(ExportDialogModel model)
     {
         ExportSettings s = model.Settings;
-        var parts = new List<string> { ExportChoices.ContainerName(s.Container) };
+        var parts = new List<string> { s.Container == ExportContainer.ImageSequence ? L("Summary.ImageSequence") : ExportChoices.ContainerName(s.Container) };
         if (s.Video is { } video && model.VideoEncoder is { } encoder)
         {
-            string where = encoder.IsHardware ? "por GPU" : encoder.Vendor == EncoderVendor.Microsoft ? "por Windows" : "por CPU";
-            parts.Add($"{ExportChoices.CodecName(video.Codec)} {where} ({encoder.Id})");
-            parts.Add(model.SizeLabel(model.OutputSize));
-            parts.Add($"{ExportText.Number(model.FrameRate.ToDouble(), 3)} fps");
+            string where = L(encoder.IsHardware ? "Summary.Gpu" : encoder.Vendor == EncoderVendor.Microsoft ? "Summary.Windows" : "Summary.Cpu");
+            parts.Add(LF("Summary.Encoder", ExportChoices.CodecName(video.Codec), where, encoder.Id));
+            parts.Add(model.SizeLabel(model.OutputSize, _text));
+            parts.Add($"{ExportDialogText.Number(_text, model.FrameRate.ToDouble(), 3)} fps");
             if (video.BitDepth != 8)
             {
                 parts.Add($"{video.BitDepth} bits");
@@ -469,29 +522,29 @@ internal sealed partial class ExportView : UserControl
             RateControl rate = video.RateControl;
             parts.Add(ExportChoices.RateChoiceOf(rate.Mode, rate.TargetSizeBytes is not null) switch
             {
-                RateChoice.Vbr => $"VBR {ExportText.Number((rate.BitrateKbps ?? 0) / 1000.0)} Mbps",
-                RateChoice.Cbr => $"CBR {ExportText.Number((rate.BitrateKbps ?? 0) / 1000.0)} Mbps",
-                RateChoice.TargetSize => $"tamaño objetivo {ExportText.Bytes(rate.TargetSizeBytes ?? 0)}",
-                RateChoice.Quality when encoder.Quality is { } q => $"{q.Name} {ExportText.Number(rate.Quality ?? q.Default)}",
-                RateChoice.Lossless => "sin pérdidas",
-                _ => video.Profile is { } p && encoder.Profiles.FirstOrDefault(x => x.Id == p) is { } profile ? profile.Name : "perfil por defecto",
+                RateChoice.Vbr => $"VBR {ExportDialogText.Number(_text, (rate.BitrateKbps ?? 0) / 1000.0)} Mbps",
+                RateChoice.Cbr => $"CBR {ExportDialogText.Number(_text, (rate.BitrateKbps ?? 0) / 1000.0)} Mbps",
+                RateChoice.TargetSize => LF("Summary.TargetSize", ExportDialogText.Bytes(_text, rate.TargetSizeBytes ?? 0)),
+                RateChoice.Quality when encoder.Quality is { } q => $"{q.Name} {ExportDialogText.Number(_text, rate.Quality ?? q.Default)}",
+                RateChoice.Lossless => L("Summary.Lossless"),
+                _ => video.Profile is { } p && encoder.Profiles.FirstOrDefault(x => x.Id == p) is { } profile ? profile.Name : L("Summary.DefaultProfile"),
             });
         }
 
         if (s.Audio is { } audio)
         {
-            string channels = audio.Channels switch { 1 => "mono", 2 => "estéreo", 6 => "5.1", _ => $"{audio.Channels} canales" };
-            string rate = audio.RateControl.Mode == RateControlMode.Lossless ? "sin pérdidas" : $"{audio.RateControl.BitrateKbps} kbps";
+            string channels = audio.Channels switch { 1 => L("Summary.Mono"), 2 => L("Summary.Stereo"), 6 => "5.1", _ => LF("Summary.Channels", audio.Channels) };
+            string rate = audio.RateControl.Mode == RateControlMode.Lossless ? L("Summary.Lossless") : $"{audio.RateControl.BitrateKbps} kbps";
             parts.Add($"{ExportChoices.CodecName(audio.Codec)} {rate} {channels}"
-                + (audio.Loudness is { } l ? $", {ExportText.Number(l.Lufs)} LUFS" : ""));
+                + (audio.Loudness is { } l ? $", {ExportDialogText.Number(_text, l.Lufs)} LUFS" : ""));
         }
         else if (s.Video is not null)
         {
-            parts.Add("sin audio");
+            parts.Add(L("Summary.NoAudio"));
         }
 
         // Con una secuencia HDR, si sale en HDR o cae a SDR se dice aquí y no solo en Avanzado, que suele estar plegado.
-        return string.Join(" · ", parts) + (model.HdrNote is { } hdr ? $"\n{hdr}" : "");
+        return string.Join(" · ", parts) + (model.GetHdrNote(_text) is { } hdr ? $"\n{hdr}" : "");
     }
 
     /// <summary>Pone las opciones y la elegida; si las opciones no cambiaron, solo mueve la elección (ver <see cref="QueueRefresh"/>).</summary>
@@ -571,7 +624,7 @@ internal sealed partial class ExportView : UserControl
         string extension = ExportRanges.Extension(model.Settings);
         EditorSession session = _services.Session;
         string? projectFolder = session.FilePath is { } projectFile ? Path.GetDirectoryName(projectFile) : null;
-        string? path = FileDialogs.Save(_hwnd, "Exportar como", Path.GetFileName(model.OutputPath), extension,
+        string? path = FileDialogs.Save(_hwnd, L("OutputPicker"), Path.GetFileName(model.OutputPath), extension,
             FileDialogFolderPolicy.SaveFolder(_services.Settings.Current, SaveDialogKind.Export, projectFolder),
             ($"{ExportChoices.ContainerName(model.Settings.Container)} (*.{extension})", "*." + extension));
         if (path is not null)
@@ -900,10 +953,11 @@ internal sealed partial class ExportView : UserControl
             return;
         }
 
-        var name = new TextBox { PlaceholderText = "Por ejemplo: Mi canal 1080p", Text = "" };
+        var name = new TextBox { PlaceholderText = L("Preset.Example"), Text = "" };
+        AutomationProperties.SetName(name, L("Preset.Name"));
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Guardar como preajuste", Content = name, PrimaryButtonText = "Guardar", CloseButtonText = "Cancelar",
+            XamlRoot = XamlRoot, Title = L("Preset.SaveTitle"), Content = name, PrimaryButtonText = L("Save"), CloseButtonText = L("CancelAction"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(name.Text))
@@ -915,9 +969,9 @@ internal sealed partial class ExportView : UserControl
         {
             var confirm = new ContentDialog
             {
-                XamlRoot = XamlRoot, Title = $"¿Reemplazar «{existing.Name}»?",
-                Content = "Ya hay un preajuste propio con ese nombre. Si guardas, sus ajustes se cambian por los de ahora.",
-                PrimaryButtonText = "Reemplazar", CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot, Title = LF("Preset.ReplaceTitle", existing.Name),
+                Content = L("Preset.ReplaceBody"),
+                PrimaryButtonText = L("Replace"), CloseButtonText = L("CancelAction"), DefaultButton = ContentDialogButton.Close,
             };
             if (await DialogGate.ShowAsync(confirm) != ContentDialogResult.Primary)
             {
@@ -928,11 +982,11 @@ internal sealed partial class ExportView : UserControl
         try
         {
             ExportPreset preset = model.SavePreset(name.Text);
-            _services.Session.Notify(NotificationSeverity.Success, "Preajuste guardado", $"«{preset.Name}» queda entre los preajustes.");
+            _services.Session.Notify(NotificationSeverity.Success, L("Preset.Saved"), LF("Preset.Added", preset.Name));
         }
         catch (InvalidOperationException ex)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "Preajustes", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, L("Preset.List"), ex.Message);
         }
     }
 
@@ -943,9 +997,9 @@ internal sealed partial class ExportView : UserControl
             return;
         }
 
-        IReadOnlyList<string> picked = FileDialogs.Open(_hwnd, "Importar preajuste", multiple: false,
+        IReadOnlyList<string> picked = FileDialogs.Open(_hwnd, L("Preset.ImportTitle"), multiple: false,
             FileDialogFolderPolicy.OpenFolder(_services.Settings.Current),
-            ("Preajustes de Rodaje", "*" + ExportPresetLibrary.FileExtension));
+            (L("Preset.FileType"), "*" + ExportPresetLibrary.FileExtension));
         FileDialogFolderPolicy.RememberOpen(_services.Settings.Current, picked.Count > 0 ? picked[0] : null);
         if (picked.Count == 0)
         {
@@ -956,11 +1010,11 @@ internal sealed partial class ExportView : UserControl
         {
             ExportPreset preset = ExportPresetLibrary.Import(_services.Settings.Current.Export, picked[0]);
             model.SelectPreset(preset.Id);
-            _services.Session.Notify(NotificationSeverity.Success, "Preajuste importado", $"«{preset.Name}» queda entre los preajustes.");
+            _services.Session.Notify(NotificationSeverity.Success, L("Preset.Imported"), LF("Preset.Added", preset.Name));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "No se pudo importar", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, L("Preset.ImportFailed"), ex.Message);
         }
     }
 
@@ -973,9 +1027,9 @@ internal sealed partial class ExportView : UserControl
 
         string suggested = Path.ChangeExtension(ExportRanges.SuggestFileName(preset.Name, model.Settings), ExportPresetLibrary.FileExtension);
         string? projectFolder = _services.Session.FilePath is { } projectFile ? Path.GetDirectoryName(projectFile) : null;
-        string? path = FileDialogs.Save(_hwnd, "Guardar preajuste", suggested, ExportPresetLibrary.FileExtension.TrimStart('.'),
+        string? path = FileDialogs.Save(_hwnd, L("Preset.WriteTitle"), suggested, ExportPresetLibrary.FileExtension.TrimStart('.'),
             FileDialogFolderPolicy.SaveFolder(_services.Settings.Current, SaveDialogKind.ExportPreset, projectFolder),
-            ("Preajustes de Rodaje", "*" + ExportPresetLibrary.FileExtension));
+            (L("Preset.FileType"), "*" + ExportPresetLibrary.FileExtension));
         if (path is null)
         {
             return;
@@ -990,7 +1044,7 @@ internal sealed partial class ExportView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "No se pudo guardar el preajuste", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, L("Preset.WriteFailed"), ex.Message);
         }
     }
 
@@ -1007,10 +1061,10 @@ internal sealed partial class ExportView : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Quitar el preajuste?",
-            Content = $"Se quitará «{preset.Name}» de tus preajustes. No se puede deshacer.",
-            PrimaryButtonText = "Quitar preajuste",
-            CloseButtonText = "Cancelar",
+            Title = L("Preset.RemoveTitle"),
+            Content = LF("Preset.RemoveBody", preset.Name),
+            PrimaryButtonText = L("Preset.RemoveAction"),
+            CloseButtonText = L("CancelAction"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary
@@ -1041,9 +1095,9 @@ internal sealed partial class ExportView : UserControl
         {
             var confirm = new ContentDialog
             {
-                XamlRoot = XamlRoot, Title = "¿Reemplazar el archivo?",
-                Content = $"Ya existe «{Path.GetFileName(model.OutputPath)}» en esa carpeta, o lo escribirá otra exportación de la cola. Si exportas, se reemplaza al terminar.",
-                PrimaryButtonText = "Reemplazar", CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot, Title = L("Output.ReplaceTitle"),
+                Content = LF("Output.ReplaceBody", Path.GetFileName(model.OutputPath)),
+                PrimaryButtonText = L("Replace"), CloseButtonText = L("CancelAction"), DefaultButton = ContentDialogButton.Close,
             };
             if (await DialogGate.ShowAsync(confirm) != ContentDialogResult.Primary)
             {
