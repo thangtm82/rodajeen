@@ -28,31 +28,32 @@ internal sealed partial class ExportView
         var list = new StackPanel { Spacing = 2 };
         list.Children.Add(new TextBlock
         {
-            Text = $"Se guardan en «{Path.GetDirectoryName(model.OutputPath)}» con el nombre del preajuste al final (y un número si ya existe). "
-                + "Rango, rendimiento y subtítulos, los de ahora."
+            Text = ExportVersionsText.Format(_text, "Instructions", model.VersionFolder)
                 + (model.VersionsNote(choices.Select(c => c.Preset.Id)) is { } note ? $"\n{note}" : ""),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
         foreach ((ExportPreset preset, string? origin) in choices)
         {
-            var label = new TextBlock { Text = preset.Name };
-            if (origin is not null)
+            (string name, string description, string? source, string accessibleName) = ExportVersionsText.Preset(_text, preset, origin is not null);
+            var label = new TextBlock { Text = name };
+            if (source is not null)
             {
-                label.Inlines.Add(new Run { Text = $" · {origin}", Foreground = (Brush)Application.Current.Resources["TextMutedBrush"] });
+                label.Inlines.Add(new Run { Text = $" · {source}", Foreground = (Brush)Application.Current.Resources["TextMutedBrush"] });
             }
 
             var box = new CheckBox { Content = label, Tag = preset.Id, IsChecked = preset.Id == model.PresetId };
-            AutomationProperties.SetName(box, origin is null ? preset.Name : $"{preset.Name}, {origin}");
-            ToolTipService.SetToolTip(box, preset.Description);
+            AutomationProperties.SetName(box, accessibleName);
+            ToolTipService.SetToolTip(box, description);
             boxes.Add(box);
             list.Children.Add(box);
         }
 
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Exportar varias versiones",
+            XamlRoot = XamlRoot, Title = ExportVersionsText.Format(_text, "Title"),
             Content = new ScrollViewer { Content = list, MaxHeight = 420 },
-            PrimaryButtonText = "Exportar", CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Primary,
+            PrimaryButtonText = ExportDialogText.Get(_text, "ExportButton"),
+            CloseButtonText = ExportDialogText.Get(_text, "CancelAction"), DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary)
         {
@@ -74,14 +75,14 @@ internal sealed partial class ExportView
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudieron preparar las versiones", ex.Message);
+            session.Notify(NotificationSeverity.Warning, ExportVersionsText.Format(_text, "CannotPrepare"), ex.Message);
             return;
         }
 
         IReadOnlyList<ExportEntry> entries = _jobs.EnqueueRange(requests);
         Started?.Invoke(this, entries[0]);
-        session.Notify(NotificationSeverity.Informational, "Exportando varias versiones",
-            $"{entries.Count} versiones en la cola; el avance y el orden están en Trabajos.");
+        session.Notify(NotificationSeverity.Informational, ExportVersionsText.Format(_text, "QueuedTitle"),
+            ExportVersionsText.Queued(_text, entries.Count));
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 }
