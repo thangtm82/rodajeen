@@ -34,6 +34,7 @@
         <TabViewItem Header="Rendimiento" IsClosable="False"><ScrollViewer><StackPanel Spacing="16" Padding="12">
             <ComboBox x:Name="ProxyUsageBox" Header="Proxies en la vista previa" />
             <CheckBox x:Name="AutoProxiesBox" Content="Generar proxies al importar videos pesados" />
+            <TextBlock Text="{x:Bind AutomaticProxyHelp, Mode=OneTime}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
             <ComboBox x:Name="PreviewQualityBox" Header="Calidad de la vista previa" />
             <ComboBox x:Name="TenBitViewerBox" Header="Visor de 10 bits" />
             <ComboBox x:Name="HdrViewerBox" Header="Visor HDR en scRGB" />
