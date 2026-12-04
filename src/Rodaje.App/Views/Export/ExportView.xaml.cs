@@ -28,16 +28,15 @@ namespace Rodaje.App.Views.Export;
 /// </summary>
 internal sealed partial class ExportView : UserControl
 {
-    private static readonly (string Label, LoudnessTarget? Value)[] LoudnessChoices =
+    private static readonly (string LabelKey, LoudnessTarget? Value)[] LoudnessChoices =
     [
-        ("No", null),
-        ("−14 LUFS (plataformas de video y música)", LoudnessTarget.Platforms),
-        ("−16 LUFS (pódcast)", new LoudnessTarget(-16)),
-        ("−23 LUFS (televisión, EBU R128)", LoudnessTarget.EbuR128),
+        ("Loudness.Off", null),
+        ("Loudness.Platforms", LoudnessTarget.Platforms),
+        ("Loudness.Podcast", new LoudnessTarget(-16)),
+        ("Loudness.Broadcast", LoudnessTarget.EbuR128),
     ];
 
-    private static readonly (string Label, ExportFit Value)[] FitChoices =
-        [("Barras (la imagen entera)", ExportFit.Bars), ("Recortar (llena el fotograma)", ExportFit.Crop), ("Estirar (deforma)", ExportFit.Stretch)];
+    private static readonly ExportFit[] FitChoices = [ExportFit.Bars, ExportFit.Crop, ExportFit.Stretch];
 
     private readonly UiText _text = UiText.Current;
     private readonly EditorServices _services;
@@ -69,11 +68,12 @@ internal sealed partial class ExportView : UserControl
         _hwnd = hwnd;
         InitializeComponent();
         ApplyDialogText();
+        ApplyAdvancedText();
         // El formato de WinRT sigue el idioma de Windows: en es-CO rechazaba «1.5» y leía «1.000» como mil.
-        RateValueBox.NumberFormatter = new TypedNumberFormatter(2);
-        RateMaxBox.NumberFormatter = new TypedNumberFormatter(2);
-        KeyframeBox.NumberFormatter = new TypedNumberFormatter(1);
-        AudioRateBox.NumberFormatter = new TypedNumberFormatter(0);
+        RateValueBox.NumberFormatter = new TypedNumberFormatter(2, _text.NumberFormat);
+        RateMaxBox.NumberFormatter = new TypedNumberFormatter(2, _text.NumberFormat);
+        KeyframeBox.NumberFormatter = new TypedNumberFormatter(1, _text.NumberFormat);
+        AudioRateBox.NumberFormatter = new TypedNumberFormatter(0, _text.NumberFormat);
         PerformanceFastTitle.Text = L("Performance.High");
         PerformanceFastDetail.Text = L("Performance.HighHelp");
         PerformanceLowTitle.Text = L("Performance.Low");
@@ -116,6 +116,69 @@ internal sealed partial class ExportView : UserControl
         AutomationProperties.SetHelpText(PerformanceFast, L("Performance.HighHelp"));
         AutomationProperties.SetName(PerformanceLow, L("Performance.Low"));
         AutomationProperties.SetHelpText(PerformanceLow, L("Performance.LowHelp"));
+    }
+
+    private string A(string key) => ExportAdvancedText.Get(_text, key);
+
+    private string AF(string key, params object[] arguments) => ExportAdvancedText.Format(_text, key, arguments);
+
+    private void ApplyAdvancedText()
+    {
+        ContainerHeading.Text = A("ContainerHeading");
+        ContainerLabel.Text = A("ContainerLabel");
+        FastStartBox.Content = A("FastStartBox");
+        ChaptersBox.Content = A("ChaptersBox");
+        RenderCacheBox.Content = A("RenderCacheBox");
+        SubtitlesLabel.Text = A("SubtitlesLabel");
+        VideoHeading.Text = A("VideoHeading");
+        VideoCodecLabel.Text = A("CodecHeading");
+        EncoderLabel.Text = A("EncoderLabel");
+        RateLabel.Text = A("RateLabel");
+        SizeLabel.Text = A("SizeLabel");
+        FitLabel.Text = A("FitLabel");
+        FrameRateLabel.Text = A("FrameRateLabel");
+        BitDepthLabel.Text = A("BitDepthLabel");
+        ChromaLabel.Text = A("ChromaLabel");
+        ProfileLabel.Text = A("ProfileLabel");
+        SpeedPresetLabel.Text = A("SpeedPresetLabel");
+        KeyframeLabel.Text = A("KeyframeLabel");
+        MeasureLightBox.Content = A("MeasureLightBox");
+        AudioHeading.Text = A("AudioHeading");
+        AudioCodecLabel.Text = A("CodecHeading");
+        AudioRateLabel.Text = A("AudioRateLabel");
+        SampleRateLabel.Text = A("SampleRateLabel");
+        ChannelsLabel.Text = A("ChannelsLabel");
+        LoudnessLabel.Text = A("LoudnessLabel");
+        CommandButton.Content = A("CommandButton");
+        CommandHint.Text = A("CommandHint");
+        ToolTipService.SetToolTip(RenderCacheBox, A("RenderCacheBoxHelp"));
+        ToolTipService.SetToolTip(SubtitlesBox, A("SubtitlesBoxHelp"));
+        ToolTipService.SetToolTip(ChromaBox, A("ChromaBoxHelp"));
+        ToolTipService.SetToolTip(MeasureLightBox, A("MeasureLightBoxHelp"));
+        ToolTipService.SetToolTip(CommandButton, A("CommandButtonHelp"));
+        AutomationProperties.SetName(ContainerBox, A("ContainerLabel"));
+        AutomationProperties.SetName(SubtitlesBox, A("SubtitlesLabel"));
+        AutomationProperties.SetName(VideoSwitch, A("VideoHeading"));
+        AutomationProperties.SetName(AudioSwitch, A("AudioHeading"));
+        AutomationProperties.SetName(VideoCodecBox, A("CodecHeading"));
+        AutomationProperties.SetName(EncoderBox, A("EncoderLabel"));
+        AutomationProperties.SetName(RateBox, A("RateLabel"));
+        AutomationProperties.SetName(SizeBox, A("SizeLabel"));
+        AutomationProperties.SetName(FitBox, A("FitLabel"));
+        AutomationProperties.SetName(FrameRateBox, A("FrameRateLabel"));
+        AutomationProperties.SetName(BitDepthBox, A("BitDepthLabel"));
+        AutomationProperties.SetName(ChromaBox, A("ChromaLabel"));
+        AutomationProperties.SetName(ProfileBox, A("ProfileLabel"));
+        AutomationProperties.SetName(SpeedPresetBox, A("SpeedPresetLabel"));
+        AutomationProperties.SetName(KeyframeBox, A("KeyframeLabel"));
+        AutomationProperties.SetName(AudioCodecBox, A("CodecHeading"));
+        AutomationProperties.SetName(AudioRateBox, A("AudioRateLabel"));
+        AutomationProperties.SetName(SampleRateBox, A("SampleRateLabel"));
+        AutomationProperties.SetName(ChannelsBox, A("ChannelsLabel"));
+        AutomationProperties.SetName(LoudnessBox, A("LoudnessLabel"));
+        AutomationProperties.SetName(RateValueBox, A("RateValue"));
+        AutomationProperties.SetName(RateMaxBox, A("RateMaximum"));
+        AutomationProperties.SetHelpText(SubtitlesBox, A("SubtitlesBoxHelp"));
     }
 
     /// <summary>Pide cerrar la página (Cancelar, o tras lanzar la exportación).</summary>
@@ -356,7 +419,7 @@ internal sealed partial class ExportView : UserControl
     {
         ExportSettings s = model.Settings;
         _containers = ExportChoices.Containers(model.Encoders);
-        Fill(ContainerBox, _containers.Select(ExportChoices.ContainerName), Index(_containers, s.Container));
+        Fill(ContainerBox, _containers.Select(value => ExportAdvancedText.Container(_text, value)), Index(_containers, s.Container));
         FastStartBox.IsChecked = s.FastStart;
         FastStartBox.IsEnabled = s.Container is ExportContainer.Mp4 or ExportContainer.Mov or ExportContainer.M4a;
         ChaptersBox.IsChecked = s.ChaptersFromMarkers;
@@ -364,7 +427,7 @@ internal sealed partial class ExportView : UserControl
         RenderCacheBox.IsChecked = s.UseRenderCache;
         Visibility subtitles = model.HasSubtitles ? Visibility.Visible : Visibility.Collapsed;
         SubtitlesLabel.Visibility = SubtitlesBox.Visibility = subtitles;
-        Fill(SubtitlesBox, SubtitleModes.Select(m => m.Name), model.AllowsSoftSubtitles ? IndexOf(SubtitleModes, m => m.Mode == s.Subtitles) : 0);
+        Fill(SubtitlesBox, SubtitleModes.Select(m => ExportAdvancedText.Subtitle(_text, m)), model.AllowsSoftSubtitles ? Array.IndexOf(SubtitleModes, s.Subtitles) : 0);
         SubtitlesBox.IsEnabled = model.AllowsSoftSubtitles;
 
         _videoCodecs = ExportChoices.VideoCodecs(s.Container, model.Encoders);
@@ -377,18 +440,18 @@ internal sealed partial class ExportView : UserControl
             return;
         }
 
-        Fill(VideoCodecBox, _videoCodecs.Select(ExportChoices.CodecName), Index(_videoCodecs, video.Codec));
+        Fill(VideoCodecBox, _videoCodecs.Select(value => ExportAdvancedText.Codec(_text, value)), Index(_videoCodecs, video.Codec));
         _videoEncoders = ExportChoices.EncodersFor(video.Codec, model.Encoders);
-        Fill(EncoderBox, _videoEncoders.Select(ExportChoices.EncoderLabel), Index(_videoEncoders, encoder));
+        Fill(EncoderBox, _videoEncoders.Select(value => ExportAdvancedText.Encoder(_text, value)), Index(_videoEncoders, encoder));
 
         _rates = ExportChoices.RateChoices(encoder);
         RateChoice rate = ExportChoices.RateChoiceOf(video.RateControl.Mode, video.RateControl.TargetSizeBytes is not null);
-        Fill(RateBox, _rates.Select(ExportChoices.RateChoiceName), Index(_rates, rate));
+        Fill(RateBox, _rates.Select(value => ExportAdvancedText.Rate(_text, value)), Index(_rates, rate));
         ShowRateValues(video.RateControl, rate, encoder);
 
         _sizes = model.SizeChoices;
         Fill(SizeBox, _sizes.Select(z => z.Label), IndexOf(_sizes, z => z.Width == video.Width && z.Height == video.Height));
-        Fill(FitBox, FitChoices.Select(f => f.Label), Array.FindIndex(FitChoices, f => f.Value == video.Fit));
+        Fill(FitBox, FitChoices.Select(f => ExportAdvancedText.Fit(_text, f)), Array.IndexOf(FitChoices, video.Fit));
         FitBox.IsEnabled = model.ShapeDiffers;
         Fill(FrameRateBox, model.FrameRateLabels, IndexOf(ExportGeometry.FrameRates, f => f.Rate == video.FrameRate));
 
@@ -399,10 +462,10 @@ internal sealed partial class ExportView : UserControl
         ChromaBox.IsEnabled = _chromas.Count > 1;
         ExportPixelFormat? pixels = encoder.PixelFormatFor(video.BitDepth, video.Chroma, video.Alpha);
         _profiles = [null, .. ExportChoices.Profiles(encoder, pixels).Select(p => p.Id)];
-        Fill(ProfileBox, _profiles.Select(id => id is null ? "Automático" : encoder.Profiles.First(p => p.Id == id).Name), Index(_profiles, video.Profile));
+        Fill(ProfileBox, _profiles.Select(id => id is null ? A("Profile.Automatic") : encoder.Profiles.First(p => p.Id == id).Name), Index(_profiles, video.Profile));
         ProfileBox.IsEnabled = _profiles.Count > 1;
         _speedPresets = [null, .. encoder.SpeedPresets];
-        Fill(SpeedPresetBox, _speedPresets.Select(p => p ?? (encoder.DefaultSpeedPreset is { } d ? $"Por defecto ({d})" : "Por defecto")),
+        Fill(SpeedPresetBox, _speedPresets.Select(p => p ?? (encoder.DefaultSpeedPreset is { } d ? AF("Speed.DefaultWithValue", d) : A("Speed.Default"))),
             Index(_speedPresets, video.SpeedPreset));
         SpeedPresetBox.IsEnabled = _speedPresets.Count > 1;
         KeyframeBox.IsEnabled = !encoder.IntraOnly;
@@ -421,12 +484,13 @@ internal sealed partial class ExportView : UserControl
                 RateValueBox.Minimum = scale.Min;
                 RateValueBox.Maximum = scale.Max;
                 RateValueBox.Value = rate.Quality ?? scale.Default;
-                RateUnit.Text = $"{scale.Name} {ExportText.Number(scale.Min)}–{ExportText.Number(scale.Max)}, {(scale.LowerIsBetter ? "menos" : "más")} es mejor";
+                RateUnit.Text = AF(scale.LowerIsBetter ? "Rate.LowerBetter" : "Rate.HigherBetter", scale.Name,
+                    ExportDialogText.Number(_text, scale.Min), ExportDialogText.Number(_text, scale.Max));
                 break;
             case RateChoice.Vbr:
                 SetMbps(RateValueBox, rate.BitrateKbps);
                 SetMbps(RateMaxBox, rate.MaxBitrateKbps ?? rate.BitrateKbps);
-                RateUnit.Text = "Mbps (media y máxima)";
+                RateUnit.Text = A("Rate.MbpsAverageMaximum");
                 break;
             case RateChoice.Cbr:
                 SetMbps(RateValueBox, rate.BitrateKbps);
@@ -436,10 +500,10 @@ internal sealed partial class ExportView : UserControl
                 RateValueBox.Minimum = 1;
                 RateValueBox.Maximum = 1_000_000;
                 RateValueBox.Value = (rate.TargetSizeBytes ?? 0) / 1e6;
-                RateUnit.Text = "MB (dos pasadas)";
+                RateUnit.Text = A("Rate.TwoPass");
                 break;
             default:
-                RateUnit.Text = choice == RateChoice.Lossless ? "Sin pérdidas" : "La fija el perfil";
+                RateUnit.Text = ExportAdvancedText.Rate(_text, choice);
                 break;
         }
     }
@@ -463,16 +527,16 @@ internal sealed partial class ExportView : UserControl
             return;
         }
 
-        Fill(AudioCodecBox, _audioCodecs.Select(ExportChoices.CodecName), Index(_audioCodecs, audio.Codec));
+        Fill(AudioCodecBox, _audioCodecs.Select(value => ExportAdvancedText.Codec(_text, value)), Index(_audioCodecs, audio.Codec));
         bool lossless = audio.RateControl.Mode == RateControlMode.Lossless;
         AudioRateBox.Visibility = lossless ? Visibility.Collapsed : Visibility.Visible;
         AudioRateBox.Value = audio.RateControl.BitrateKbps ?? double.NaN;
-        AudioRateUnit.Text = lossless ? "Sin pérdidas" : "kbps";
+        AudioRateUnit.Text = lossless ? A("Rate.Lossless") : "kbps";
         _sampleRates = ExportChoices.SampleRates(encoder);
-        Fill(SampleRateBox, _sampleRates.Select(r => ExportText.Number(r / 1000.0) + " kHz"), Index(_sampleRates, audio.SampleRate));
+        Fill(SampleRateBox, _sampleRates.Select(r => ExportDialogText.Number(_text, r / 1000.0) + " kHz"), Index(_sampleRates, audio.SampleRate));
         _channels = ExportChoices.Channels(encoder);
-        Fill(ChannelsBox, _channels.Select(c => c switch { 1 => "Mono", 2 => "Estéreo", 6 => "5.1", _ => $"{c} canales" }), Index(_channels, audio.Channels));
-        Fill(LoudnessBox, LoudnessChoices.Select(l => l.Label), Array.FindIndex(LoudnessChoices, l => l.Value?.Lufs == audio.Loudness?.Lufs));
+        Fill(ChannelsBox, _channels.Select(c => c switch { 1 => L("Summary.Mono"), 2 => L("Summary.Stereo"), 6 => "5.1", _ => LF("Summary.Channels", c) }), Index(_channels, audio.Channels));
+        Fill(LoudnessBox, LoudnessChoices.Select(l => A(l.LabelKey)), Array.FindIndex(LoudnessChoices, l => l.Value?.Lufs == audio.Loudness?.Lufs));
     }
 
     private void RefreshSide(ExportDialogModel model)
@@ -502,11 +566,11 @@ internal sealed partial class ExportView : UserControl
     private string Summary(ExportDialogModel model)
     {
         ExportSettings s = model.Settings;
-        var parts = new List<string> { s.Container == ExportContainer.ImageSequence ? L("Summary.ImageSequence") : ExportChoices.ContainerName(s.Container) };
+        var parts = new List<string> { ExportAdvancedText.Container(_text, s.Container) };
         if (s.Video is { } video && model.VideoEncoder is { } encoder)
         {
             string where = L(encoder.IsHardware ? "Summary.Gpu" : encoder.Vendor == EncoderVendor.Microsoft ? "Summary.Windows" : "Summary.Cpu");
-            parts.Add(LF("Summary.Encoder", ExportChoices.CodecName(video.Codec), where, encoder.Id));
+            parts.Add(LF("Summary.Encoder", ExportAdvancedText.Codec(_text, video.Codec), where, encoder.Id));
             parts.Add(model.SizeLabel(model.OutputSize, _text));
             parts.Add($"{ExportDialogText.Number(_text, model.FrameRate.ToDouble(), 3)} fps");
             if (video.BitDepth != 8)
@@ -535,7 +599,7 @@ internal sealed partial class ExportView : UserControl
         {
             string channels = audio.Channels switch { 1 => L("Summary.Mono"), 2 => L("Summary.Stereo"), 6 => "5.1", _ => LF("Summary.Channels", audio.Channels) };
             string rate = audio.RateControl.Mode == RateControlMode.Lossless ? L("Summary.Lossless") : $"{audio.RateControl.BitrateKbps} kbps";
-            parts.Add($"{ExportChoices.CodecName(audio.Codec)} {rate} {channels}"
+            parts.Add($"{ExportAdvancedText.Codec(_text, audio.Codec)} {rate} {channels}"
                 + (audio.Loudness is { } l ? $", {ExportDialogText.Number(_text, l.Lufs)} LUFS" : ""));
         }
         else if (s.Video is not null)
@@ -626,7 +690,7 @@ internal sealed partial class ExportView : UserControl
         string? projectFolder = session.FilePath is { } projectFile ? Path.GetDirectoryName(projectFile) : null;
         string? path = FileDialogs.Save(_hwnd, L("OutputPicker"), Path.GetFileName(model.OutputPath), extension,
             FileDialogFolderPolicy.SaveFolder(_services.Settings.Current, SaveDialogKind.Export, projectFolder),
-            ($"{ExportChoices.ContainerName(model.Settings.Container)} (*.{extension})", "*." + extension));
+            ($"{ExportAdvancedText.Container(_text, model.Settings.Container)} (*.{extension})", "*." + extension));
         if (path is not null)
         {
             FileDialogFolderPolicy.RememberSave(_services.Settings.Current, SaveDialogKind.Export, path);
@@ -671,18 +735,13 @@ internal sealed partial class ExportView : UserControl
 
     private void OnFastStartClick(object sender, RoutedEventArgs e) => _model?.Update(s => s with { FastStart = FastStartBox.IsChecked == true });
 
-    private static readonly (SubtitleExport Mode, string Name)[] SubtitleModes =
-    [
-        (SubtitleExport.Burned, "Quemados en la imagen"),
-        (SubtitleExport.Both, "Quemados y como pista aparte"),
-        (SubtitleExport.Embedded, "Solo como pista aparte (se activan en el reproductor)"),
-    ];
+    private static readonly SubtitleExport[] SubtitleModes = [SubtitleExport.Burned, SubtitleExport.Both, SubtitleExport.Embedded];
 
     private void OnSubtitlesChanged(object sender, SelectionChangedEventArgs e)
     {
         if (TryChange(SubtitlesBox, out int index))
         {
-            SubtitleExport mode = SubtitleModes[index].Mode;
+            SubtitleExport mode = SubtitleModes[index];
             _model!.Update(s => s with { Subtitles = mode });
         }
     }
@@ -794,7 +853,7 @@ internal sealed partial class ExportView : UserControl
     {
         if (TryChange(FitBox, out int index))
         {
-            ExportFit fit = FitChoices[index].Value;
+            ExportFit fit = FitChoices[index];
             UpdateVideo(v => v with { Fit = fit });
         }
     }
@@ -837,7 +896,7 @@ internal sealed partial class ExportView : UserControl
         model.SetOutputPath(PathBox.Text);
         if (!model.CanExport)
         {
-            _services.Session.Notify(NotificationSeverity.Informational, "Línea de ffmpeg", "Arregla primero lo que impide exportar: la línea sale de los ajustes válidos.");
+            _services.Session.Notify(NotificationSeverity.Informational, A("Command.Title"), A("Command.FixSettings"));
             return;
         }
 
@@ -851,15 +910,15 @@ internal sealed partial class ExportView : UserControl
         }
         catch (Exception ex) when (ex is ExportException or ArgumentException or InvalidOperationException)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudo armar la línea de ffmpeg", ex.Message);
+            session.Notify(NotificationSeverity.Warning, A("Command.Failed"), ex.Message);
             return;
         }
 
         var package = new global::Windows.ApplicationModel.DataTransfer.DataPackage();
         package.SetText(text);
         Rodaje.App.Shell.SystemAccess.SetClipboard(package);
-        session.Notify(NotificationSeverity.Success, "Línea de ffmpeg copiada",
-            "Es lo que recibe ffmpeg.exe: la imagen entra compuesta por la tubería (pipe:0) y la mezcla por «mezcla.wav», sin capítulos ni pistas de subtítulos.");
+        session.Notify(NotificationSeverity.Success, A("Command.Copied"),
+            A("Command.Details"));
     }
 
     private void OnProfileChanged(object sender, SelectionChangedEventArgs e)

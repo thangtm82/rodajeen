@@ -1,4 +1,5 @@
 using System.Globalization;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Format;
 using Rodaje.Core.Timing;
 using Rodaje.Export;
@@ -22,17 +23,20 @@ public static class ExportGeometry
     ];
 
     /// <summary>Tamaños de la lista: el de la secuencia, los horizontales habituales y los de redes (9:16, 4:5, 1:1).</summary>
-    public static IReadOnlyList<SizeChoice> Sizes(int sequenceWidth, int sequenceHeight) =>
+    public static IReadOnlyList<SizeChoice> Sizes(int sequenceWidth, int sequenceHeight) => Sizes(sequenceWidth, sequenceHeight, null);
+
+    internal static IReadOnlyList<SizeChoice> Sizes(int sequenceWidth, int sequenceHeight, UiText? text) =>
     [
-        new($"Como la secuencia ({sequenceWidth}×{sequenceHeight})", null, null),
+        new(text is null ? $"Como la secuencia ({sequenceWidth}×{sequenceHeight})"
+            : ExportAdvancedText.Format(text, "Size.Sequence", sequenceWidth, sequenceHeight), null, null),
         new("2160p · 3840×2160", 3840, 2160),
         new("1440p · 2560×1440", 2560, 1440),
         new("1080p · 1920×1080", 1920, 1080),
         new("720p · 1280×720", 1280, 720),
         new("480p · 854×480", 854, 480),
-        new("Vertical 9:16 · 1080×1920", 1080, 1920),
-        new("Retrato 4:5 · 1080×1350", 1080, 1350),
-        new("Cuadrado 1:1 · 1080×1080", 1080, 1080),
+        new(text is null ? "Vertical 9:16 · 1080×1920" : ExportAdvancedText.Get(text, "Size.Vertical"), 1080, 1920),
+        new(text is null ? "Retrato 4:5 · 1080×1350" : ExportAdvancedText.Get(text, "Size.Portrait"), 1080, 1350),
+        new(text is null ? "Cuadrado 1:1 · 1080×1080" : ExportAdvancedText.Get(text, "Size.Square"), 1080, 1080),
     ];
 
     /// <summary>
