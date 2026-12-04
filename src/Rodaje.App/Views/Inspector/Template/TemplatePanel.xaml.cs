@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.MotionTemplates;
@@ -17,6 +18,7 @@ namespace Rodaje.App.Views.Inspector.Template;
 /// </summary>
 internal sealed partial class TemplatePanel : UserControl, IEditorView
 {
+    private readonly UiText _text = UiText.Current;
     private readonly List<Action<JsonNode?>> _refreshers = [];
     private EditorServices? _services;
     private string? _clipId;
@@ -27,7 +29,15 @@ internal sealed partial class TemplatePanel : UserControl, IEditorView
     private bool _updating;
     private bool _active;
 
-    public TemplatePanel() => InitializeComponent();
+    public TemplatePanel()
+    {
+        InitializeComponent();
+        UpdateHint.Text = TemplateInspectorText.Get(_text, "Update.Hint");
+        ToolTipService.SetToolTip(UpdateButton, TemplateInspectorText.Get(_text, "Update.Help"));
+        ConvertButton.Content = TemplateInspectorText.Get(_text, "Convert.Action");
+        ToolTipService.SetToolTip(ConvertButton, TemplateInspectorText.Get(_text, "Convert.Help"));
+        ConvertExplanation.Text = TemplateInspectorText.Get(_text, "Convert.Hint");
+    }
 
     /// <summary>Hay una plantilla seleccionada: la pestaña Texto muestra este panel en lugar del de títulos.</summary>
     public bool IsActive => _active;
@@ -94,9 +104,7 @@ internal sealed partial class TemplatePanel : UserControl, IEditorView
         }
 
         ClipTitle.Text = template.Name;
-        SourceText.Text = template.Source is { } source && PackageReference.TryParse(source, out PackageReference? reference)
-            ? $"Plantilla de {reference.PackageId}, versión {reference.Version}"
-            : "Plantilla propia";
+        SourceText.Text = TemplateInspectorText.Source(_text, template.Source);
         _updating = true;
         try
         {
@@ -135,9 +143,9 @@ internal sealed partial class TemplatePanel : UserControl, IEditorView
         }
 
         UpdateBar.Visibility = _newer is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_newer is { } newer && PackageReference.TryParse(newer.Reference, out PackageReference? reference))
+        if (_newer is { } newer)
         {
-            UpdateButton.Content = $"Actualizar a {reference.Version}";
+            UpdateButton.Content = TemplateInspectorText.UpdateAction(_text, newer.Reference);
         }
     }
 
@@ -182,10 +190,8 @@ internal sealed partial class TemplatePanel : UserControl, IEditorView
         services.Session.BreakMerge();
         if (services.Session.UpdateTemplate(clipId, newer) is { } reset)
         {
-            string version = PackageReference.TryParse(newer.Reference, out PackageReference? reference) ? reference.Version.ToString() : "";
-            services.Session.Notify(NotificationSeverity.Success, $"Plantilla actualizada a {version}", reset.Count == 0
-                ? "Se conservaron todos tus valores."
-                : $"Volvieron a su valor por defecto: {string.Join(", ", reset)}. Lo demás se conservó.");
+            (string title, string message) = TemplateInspectorText.Updated(_text, newer.Reference, reset);
+            services.Session.Notify(NotificationSeverity.Success, title, message);
         }
     }
 
