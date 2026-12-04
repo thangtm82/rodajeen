@@ -17,11 +17,11 @@ internal static class SpeedText
     internal static string Format(UiText text, string key, params object[] values) =>
         string.Format(text.NumberFormat, Get(text, key), values);
 
-    internal static string Rate(UiText text, double value) => SpeedMath.FormatRate(value, text.NumberFormat);
+    internal static string Rate(UiText text, double value) => SpeedMath.DisplayRate(value, text.NumberFormat);
 
     internal static string Rate(UiText text, Rational value) => Rate(text, value.ToDouble());
 
-    internal static string Duration(UiText text, Time duration) => SpeedMath.FormatDuration(duration, text.NumberFormat);
+    internal static string Duration(UiText text, Time duration) => SpeedMath.DisplayDuration(duration, text.NumberFormat);
 
     internal static string Curve(UiText text, SpeedPreset? preset, bool custom) =>
         preset is { } value ? Get(text, "Preset." + value) : Get(text, custom ? "Curve.Custom" : "Curve.None");
