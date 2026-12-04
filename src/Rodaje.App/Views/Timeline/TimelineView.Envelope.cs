@@ -45,7 +45,7 @@ internal sealed partial class TimelineView
         }
 
         Time at = grabbed ?? Clamp(hit.Time.SnapToFrame(session.Sequence.FrameRate), clip.Start, clip.End);
-        session.BeginGesture("Envolvente de volumen");
+        session.BeginGesture("Envolvente de volumen", "VolumeEnvelope");
         if (!session.TryExecute(EnvelopeEdits.SetPoint(session.SequenceId, clip.Id, grabbed, at, EnvelopeEdits.GainDbAtY(row, y))))
         {
             session.CancelGesture();

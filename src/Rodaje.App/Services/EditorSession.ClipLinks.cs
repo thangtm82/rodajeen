@@ -46,7 +46,7 @@ public sealed partial class EditorSession
                 return Execute(Edits.LinkClips(SequenceId, [.. _selection.Where(id => Sequence.FindClip(id) is not null)], _ids));
             case LinkAction.Unlink:
                 List<string> linked = OnePerLink(_selection).FindAll(id => Sequence.GetClip(id).Clip.LinkId is not null);
-                return RunAsOneStep("Desenlazar", linked, id => Edits.UnlinkClips(SequenceId, id, _ids));
+                return RunAsOneStep("Desenlazar", "Unlink", linked, id => Edits.UnlinkClips(SequenceId, id, _ids));
             default:
                 return false;
         }
@@ -66,7 +66,7 @@ public sealed partial class EditorSession
         }
 
         var before = new HashSet<string>(Sequence.AllTracks.SelectMany(t => t.Clips).Select(c => c.Id), StringComparer.Ordinal);
-        bool done = RunAsOneStep("Separar audio", targets, id => Edits.DetachAudio(SequenceId, id, ids: _ids));
+        bool done = RunAsOneStep("Separar audio", "DetachAudio", targets, id => Edits.DetachAudio(SequenceId, id, ids: _ids));
         if (done)
         {
             Select([.. _selection, .. Sequence.AllTracks.SelectMany(t => t.Clips).Select(c => c.Id).Where(id => !before.Contains(id))]);

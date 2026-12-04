@@ -881,7 +881,7 @@ internal sealed partial class TimelineView
         {
             _markerId = marker.Id;
             _mode = PointerMode.DraggingMarker;
-            Session.BeginGesture("Mover marcador");
+            Session.BeginGesture("Mover marcador", "MoveMarker");
         }
         else
         {

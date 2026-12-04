@@ -26,7 +26,7 @@ public sealed partial class EditorSession
             return false;
         }
 
-        return RunAsOneStep("Cortar clip", targets, id =>
+        return RunAsOneStep("Cortar clip", "Split", targets, id =>
             Sequence.FindClip(id) is { } found && found.Clip.Start < at && at < found.Clip.End
                 ? Edits.Split(SequenceId, id, at, _ids)
                 : null);
@@ -84,7 +84,7 @@ public sealed partial class EditorSession
                 {
                     TimelineEdits.RippleDelete(ctx, ripple, scope);
                 }
-            }, _ids));
+            }, _ids) { HistoryLabelId = "Delete" });
             if (removed)
             {
                 ClearSelection();
@@ -104,7 +104,7 @@ public sealed partial class EditorSession
             commands.Add(Edits.RippleDelete(SequenceId, ripple, Timeline.RippleScope, _ids));
         }
 
-        bool done = commands.Count == 1 ? Execute(commands[0]) : Execute(new CompositeCommand("Borrar", commands));
+        bool done = commands.Count == 1 ? Execute(commands[0]) : Execute(new CompositeCommand("Borrar", commands) { HistoryLabelId = "Delete" });
         if (done)
         {
             ClearSelection();
@@ -142,9 +142,9 @@ public sealed partial class EditorSession
     }
 
     /// <summary>Una edición por clip, todas en un paso del historial; cada una se arma con el estado que dejó la anterior.</summary>
-    private bool RunAsOneStep(string description, List<string> clipIds, Func<string, ICommand?> edit)
+    private bool RunAsOneStep(string description, string historyLabelId, List<string> clipIds, Func<string, ICommand?> edit)
     {
-        BeginGesture(description);
+        BeginGesture(description, historyLabelId);
         bool any = false;
         try
         {

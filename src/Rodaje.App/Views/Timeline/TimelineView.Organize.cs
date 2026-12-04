@@ -76,7 +76,7 @@ internal sealed partial class TimelineView
         EditorSession session = Session!;
         if (!session.IsInGesture)
         {
-            session.BeginGesture("Alto de pista");
+            session.BeginGesture("Alto de pista", "TrackHeight");
         }
 
         session.TryExecute(Edits.SetTrackHeight(session.SequenceId, trackId, height));

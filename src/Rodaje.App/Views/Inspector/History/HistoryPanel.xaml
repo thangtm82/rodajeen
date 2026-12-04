@@ -21,7 +21,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="SummaryText" Style="{StaticResource CaptionTextStyle}" />
-            <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextStyle}" Text="Clic en un paso para volver" />
+            <TextBlock x:Name="JumpHint" Grid.Column="1" Style="{StaticResource CaptionTextStyle}" />
         </Grid>
 
         <ListView x:Name="List" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
@@ -35,25 +35,25 @@
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:HistoryItem">
-                    <Grid Height="28">
+                    <Grid Height="28" AutomationProperties.Name="{x:Bind RowName}" ToolTipService.ToolTip="{x:Bind Description}">
                         <Border Background="{StaticResource AccentSubtleBrush}" Opacity="{x:Bind CurrentOpacity}" />
                         <Rectangle Width="2" HorizontalAlignment="Left" Fill="{StaticResource AccentBrush}" Opacity="{x:Bind CurrentOpacity}" />
                         <Grid Padding="12,0,12,0" ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="22" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind StepText}" Style="{StaticResource CaptionTextStyle}" Opacity="{x:Bind TextOpacity}" />
+                            <TextBlock Text="{x:Bind StepText}" Style="{StaticResource CaptionTextStyle}" MinWidth="22" Opacity="{x:Bind TextOpacity}" />
                             <Grid Grid.Column="1">
-                                <TextBlock Text="{x:Bind Description}" Style="{StaticResource BodyTextStyle}" Opacity="{x:Bind PlainOpacity}" />
-                                <TextBlock Text="{x:Bind Description}" Style="{StaticResource BodyTextStyle}" Foreground="{StaticResource AccentBrush}"
+                                <TextBlock Text="{x:Bind Description}" TextTrimming="CharacterEllipsis" Style="{StaticResource BodyTextStyle}" Opacity="{x:Bind PlainOpacity}" />
+                                <TextBlock Text="{x:Bind Description}" TextTrimming="CharacterEllipsis" Style="{StaticResource BodyTextStyle}" Foreground="{StaticResource AccentBrush}"
                                            Opacity="{x:Bind CurrentOpacity}" />
                             </Grid>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Opacity="{x:Bind SavedOpacity}"
-                                        ToolTipService.ToolTip="Así está el proyecto guardado en el archivo">
+                                        ToolTipService.ToolTip="{x:Bind SavedHelp}">
                                 <FontIcon Glyph="&#xE74E;" FontSize="{StaticResource IconFontSize}" Foreground="{StaticResource TextMutedBrush}" />
-                                <TextBlock Text="guardado" Style="{StaticResource CaptionTextStyle}" />
+                                <TextBlock Text="{x:Bind SavedLabel}" Style="{StaticResource CaptionTextStyle}" />
                             </StackPanel>
                         </Grid>
                     </Grid>

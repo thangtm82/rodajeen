@@ -46,7 +46,16 @@ public sealed class ClipDragSession
 
     public void Begin()
     {
-        _session.BeginGesture(Description(Drag.Operation));
+        _session.BeginGesture(Description(Drag.Operation), Drag.Operation switch
+        {
+            DragOperation.Move => "MoveClip",
+            DragOperation.TrimStart => "TrimStart",
+            DragOperation.TrimEnd => "TrimEnd",
+            DragOperation.StretchStart or DragOperation.StretchEnd => "Speed",
+            DragOperation.Roll => "Roll",
+            DragOperation.Slide => "Slide",
+            _ => "Slip",
+        });
         _open = true;
     }
 

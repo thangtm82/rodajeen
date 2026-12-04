@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Titles;
 using Rodaje.Core.Commands;
@@ -37,7 +38,12 @@ public sealed class ProjectEditedEventArgs(EditKind kind, ICommand? command) : E
 /// <param name="IsApplied">Está aplicado (no es un paso deshecho que se puede rehacer).</param>
 /// <param name="IsCurrent">Es el estado actual.</param>
 /// <param name="IsSaved">Coincide con lo guardado en el archivo.</param>
-public sealed record HistoryEntry(int Position, string Description, bool IsApplied, bool IsCurrent, bool IsSaved);
+public sealed record HistoryEntry(int Position, string Description, bool IsApplied, bool IsCurrent, bool IsSaved)
+{
+    internal HistoryCaption Caption { get; init; }
+
+    internal string Display(UiText text) => Caption.Display(text, Description);
+}
 
 /// <summary>
 /// Única fuente de verdad del editor: el proyecto, la secuencia que se ve, el historial, la selección, el transporte y el
@@ -62,6 +68,7 @@ public sealed partial class EditorSession : ObservableObject
     private PlaybackSnapshot _transport = PlaybackSnapshot.Empty;
     private string _durationText = Timecode.Format(Time.Zero);
     private string _originDescription = "Proyecto nuevo";
+    private HistoryCaption _originCaption = new("Inspector.History.Origin.New");
     private string? _filePath;
     private int _busy;
     private Task _saving = Task.CompletedTask;
@@ -240,6 +247,18 @@ public sealed partial class EditorSession : ObservableObject
 
     public string? RedoDescription => CollabHistory is { } c ? c.RedoDescription : History.RedoDescription;
 
+    // Room descriptions are opaque collaborator data; local captions come only from tagged commands.
+    internal string? HistoryActionLabel(UiText text, bool redo)
+    {
+        if (CollabHistory is { } collab)
+        {
+            return redo ? collab.RedoDescription : collab.UndoDescription;
+        }
+
+        IReadOnlyList<ICommand> stack = redo ? History.RedoCommands : History.UndoCommands;
+        return stack.Count == 0 ? null : HistoryText.CommandCaption(stack[^1]).Display(text, stack[^1].Description);
+    }
+
     public bool IsInGesture => History.IsInGroup;
 
     /// <summary>El historial completo, del estado inicial al último paso que se puede rehacer.</summary>
@@ -252,17 +271,23 @@ public sealed partial class EditorSession : ObservableObject
             int? clean = History.CleanIndex;
             var entries = new List<HistoryEntry>(1 + done.Count + undone.Count)
             {
-                new(0, _originDescription, true, done.Count == 0, clean == 0),
+                new(0, _originDescription, true, done.Count == 0, clean == 0) { Caption = _originCaption },
             };
             for (int i = 0; i < done.Count; i++)
             {
-                entries.Add(new HistoryEntry(i + 1, done[i].Description, true, i + 1 == done.Count, clean == i + 1));
+                entries.Add(new HistoryEntry(i + 1, done[i].Description, true, i + 1 == done.Count, clean == i + 1)
+                {
+                    Caption = HistoryText.CommandCaption(done[i]),
+                });
             }
 
             for (int j = undone.Count - 1; j >= 0; j--)
             {
                 int position = done.Count + (undone.Count - j);
-                entries.Add(new HistoryEntry(position, undone[j].Description, false, false, clean == position));
+                entries.Add(new HistoryEntry(position, undone[j].Description, false, false, clean == position)
+                {
+                    Caption = HistoryText.CommandCaption(undone[j]),
+                });
             }
 
             return entries;
@@ -371,7 +396,8 @@ public sealed partial class EditorSession : ObservableObject
         {
             if (CollabHistory is not null)
             {
-                Notify(NotificationSeverity.Informational, "Mientras colaboras", "El historial es solo de tus cambios: usa Deshacer y Rehacer. Para volver atrás en un salto, sal de la sala.");
+                Notify(NotificationSeverity.Informational, UiText.Current.Get("Inspector.History.Room.Title"),
+                    UiText.Current.Get("Inspector.History.Room.Message"));
             }
 
             return false;
@@ -406,10 +432,12 @@ public sealed partial class EditorSession : ObservableObject
     }
 
     /// <summary>Empieza un gesto: todo lo que se ejecute hasta <see cref="EndGesture"/> se deshace en un paso.</summary>
-    public void BeginGesture(string description)
+    public void BeginGesture(string description) => BeginGesture(description, null);
+
+    internal void BeginGesture(string description, string? historyLabelId)
     {
         VerifyAccess();
-        History.BeginGroup(description);
+        History.BeginGroup(description, historyLabelId);
     }
 
     /// <summary>Cierra el gesto abierto; si ya se canceló (Esc), no hace nada más que cortar la fusión.</summary>
@@ -642,7 +670,8 @@ public sealed partial class EditorSession : ObservableObject
     /// Cambia de proyecto: historial nuevo, selección vacía y el reproductor desde el principio. Con
     /// <paramref name="unsaved"/>, el proyecto ya no es igual a su archivo (se corrigió al abrirlo) y empieza con cambios.
     /// </summary>
-    private void ReplaceProject(Project project, string sequenceId, string? filePath, string originDescription, bool unsaved = false)
+    private void ReplaceProject(Project project, string sequenceId, string? filePath, string originDescription,
+        HistoryCaption originCaption, bool unsaved = false)
     {
         History.Changed -= OnHistoryChanged;
         Project = project;
@@ -658,6 +687,7 @@ public sealed partial class EditorSession : ObservableObject
 
         History.Changed += OnHistoryChanged;
         _originDescription = originDescription;
+        _originCaption = originCaption;
         _selection = [];
         _selectedTransition = null;
         _editVersion++;

@@ -17,6 +17,7 @@ public sealed class UndoStack
     private readonly List<ICommand> _redo = [];
     private readonly List<ICommand> _groupCommands = [];
     private string _groupDescription = "";
+    private string? _groupLabelId;
     private int _groupDepth;
 
     private bool _mergeBarrier;
@@ -147,12 +148,15 @@ public sealed class UndoStack
     public void BreakMerge() => _mergeBarrier = true;
 
     /// <summary>Abre un grupo anidable; manda la descripción del más externo.</summary>
-    public void BeginGroup(string description)
+    public void BeginGroup(string description) => BeginGroup(description, null);
+
+    public void BeginGroup(string description, string? historyLabelId)
     {
         ArgumentNullException.ThrowIfNull(description);
         if (_groupDepth == 0)
         {
             _groupDescription = description;
+            _groupLabelId = historyLabelId;
             _groupCommands.Clear();
         }
 
@@ -171,7 +175,7 @@ public sealed class UndoStack
         _groupDepth--;
         if (_groupDepth == 0 && _groupCommands.Count > 0)
         {
-            CompositeCommand group = CompositeCommand.FromApplied(_groupDescription, _groupCommands);
+            CompositeCommand group = new(_groupDescription, _groupCommands) { HistoryLabelId = _groupLabelId };
             _groupCommands.Clear();
             ClearRedo();
             Push(group);

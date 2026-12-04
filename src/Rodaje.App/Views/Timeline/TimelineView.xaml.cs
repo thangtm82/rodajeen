@@ -859,7 +859,7 @@ internal sealed partial class TimelineView : UserControl, IEditorView
         EditorSession session = Session!;
         if (!session.IsInGesture)
         {
-            session.BeginGesture("Volumen de la pista");
+            session.BeginGesture("Volumen de la pista", "TrackVolume");
         }
 
         session.TryExecute(EnvelopeEdits.SetTrackGain(session.SequenceId, trackId, gainDb, session.EditPosition));

@@ -52,7 +52,7 @@ public sealed partial class EditorSession
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(clipIds);
         List<string> targets = OnePerLink([.. clipIds]);
-        return targets.Count > 0 && RunAsOneStep("Cambiar velocidad", targets, id =>
+        return targets.Count > 0 && RunAsOneStep("Cambiar velocidad", "Speed", targets, id =>
             Sequence.FindClip(id) is { } found && Retimable(found.Clip)
                 ? Edits.SetSpeed(SequenceId, id, rate, SpeedScope, _ids)
                 : null);
@@ -63,7 +63,7 @@ public sealed partial class EditorSession
     {
         VerifyAccess();
         List<string> targets = SpeedTargets();
-        return targets.Count > 0 && RunAsOneStep(faster ? "Más rápido" : "Más lento", targets, id =>
+        return targets.Count > 0 && RunAsOneStep(faster ? "Más rápido" : "Más lento", faster ? "Faster" : "Slower", targets, id =>
         {
             if (Sequence.FindClip(id) is not { } found || !Retimable(found.Clip))
             {
@@ -121,7 +121,8 @@ public sealed partial class EditorSession
         }
 
         bool reverse = !targets.TrueForAll(id => Sequence.GetClip(id).Clip.Speed is { Reverse: true });
-        return RunAsOneStep(reverse ? "Invertir" : "Quitar invertir", targets, id => Edits.SetReverse(SequenceId, id, reverse, _ids));
+        return RunAsOneStep(reverse ? "Invertir" : "Quitar invertir", reverse ? "Reverse" : "Unreverse", targets,
+            id => Edits.SetReverse(SequenceId, id, reverse, _ids));
     }
 
     /// <summary>El escalón siguiente (o anterior) a <paramref name="current"/>; <c>null</c> en el extremo.</summary>

@@ -122,9 +122,9 @@ internal sealed partial class TitleBar : UserControl
         }
 
         UiText text = UiText.Current;
-        UndoItem.Text = Session.UndoDescription is { } undo
+        UndoItem.Text = Session.HistoryActionLabel(text, redo: false) is { } undo
             ? text.Format("Shell.UndoAction", undo) : text.Get("Shell.Menu.Node.UndoItem");
-        RedoItem.Text = Session.RedoDescription is { } redo
+        RedoItem.Text = Session.HistoryActionLabel(text, redo: true) is { } redo
             ? text.Format("Shell.RedoAction", redo) : text.Get("Shell.Menu.Node.RedoItem");
         UndoItem.IsEnabled = Session.CanUndo;
         RedoItem.IsEnabled = Session.CanRedo;
