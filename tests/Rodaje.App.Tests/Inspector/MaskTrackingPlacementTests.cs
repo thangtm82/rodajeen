@@ -1,4 +1,6 @@
 using System.Xml.Linq;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Inspector;
 
 namespace Rodaje.App.Tests.Inspector;
 
@@ -30,11 +32,14 @@ public sealed class MaskTrackingPlacementTests
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         XElement masks = XDocument.Load(Path.Combine(root, "src", "Rodaje.App", "Views", "Inspector", "Masks", "MasksPanel.xaml")).Root!;
         XElement item = Assert.Single(masks.Descendants(), element => (string?)element.Attribute("Tag") == "removeBackground");
-        Assert.Equal("Sujeto (Quitar fondo)", (string?)item.Attribute("Text"));
+        Assert.Equal("AddBackgroundMask", (string?)item.Attribute(x + "Name"));
         Assert.Equal("OnAddClick", (string?)item.Attribute("Click"));
         Assert.Equal("FromSubjectItem", (string?)item.ElementsAfterSelf().First().Attribute(x + "Name"));
 
         string code = File.ReadAllText(Path.Combine(root, "src", "Rodaje.App", "Views", "Inspector", "Masks", "MasksPanel.xaml.cs"));
+        Assert.Contains("AddBackgroundMask.Text = Get(\"AddBackgroundMask\");", code, StringComparison.Ordinal);
+        Assert.Equal("Subject (Remove Background)", MaskText.Get(new UiText("en"), "AddBackgroundMask"));
+        Assert.Equal("Sujeto (Quitar fondo)", MaskText.Get(new UiText("es"), "AddBackgroundMask"));
         Assert.Contains("Shortcuts.Invoke(Vision.VisionCommands.RemoveBackground)", code, StringComparison.Ordinal);
         string commands = File.ReadAllText(Path.Combine(root, "src", "Rodaje.App", "Views", "Vision", "VisionCommands.cs"));
         Assert.Contains($"RemoveBackground = \"{Rodaje.App.Views.Analysis.QuickTools.RemoveBackground}\";", commands, StringComparison.Ordinal);
