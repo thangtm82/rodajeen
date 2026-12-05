@@ -124,10 +124,13 @@ internal sealed class Replica : IAsyncDisposable
         return enabled;
     }
 
-    public void Attach(Project live, Func<bool>? isBusy = null)
+    public void Attach(Project live, Func<bool>? isBusy = null, Action<ReservationBlock, string?>? reservationNotice = null)
     {
         Live = live;
-        Engine = new CollabEngine(live, Room, Presence, Ui.Post, () => Interlocked.Increment(ref Refreshes), (text, problem) => Notices.Enqueue(text), isBusy);
+        Engine = new CollabEngine(live, Room, Presence, Ui.Post, () => Interlocked.Increment(ref Refreshes), (text, problem) => Notices.Enqueue(text), isBusy)
+        {
+            ReservationNotice = reservationNotice,
+        };
         Engine.Desynced += Desyncs.Enqueue;
         _late.Target = Engine;
     }
@@ -174,7 +177,8 @@ public sealed class CollabEngineTests
     private static Marker MarkerAt(string id, string name, double seconds = 1) => new() { Id = id, Name = name, Time = Time.FromSeconds(seconds) };
 
     /// <summary>Anfitrión con el proyecto de ejemplo y un invitado que lo recibió por el mismo camino que en la app.</summary>
-    internal static async Task<(Replica Host, Replica Guest)> StartAsync(Rol role = Rol.Editar)
+    internal static async Task<(Replica Host, Replica Guest)> StartAsync(Rol role = Rol.Editar,
+        Action<ReservationBlock, string?>? reservationNotice = null)
     {
         Replica host = new(standbyWait: TimeSpan.FromMilliseconds(100)), guest = new(standbyWait: TimeSpan.FromMilliseconds(100));
         await host.Room.HostAsync("Ana", CollabHarness.TempFolder());
@@ -190,7 +194,7 @@ public sealed class CollabEngineTests
         (string json, long seq) = host.Engine.CaptureForGuest();
         ProjectParseResult parsed = ProjectWire.TryParse(json);
         Assert.True(parsed.IsValid, parsed.Rejection?.Message);
-        guest.Attach(parsed.Project!);
+        guest.Attach(parsed.Project!, reservationNotice: reservationNotice);
         await guest.Ui.Post(() => guest.Engine.StartAsGuest(parsed.Project!.Clone(), parsed.Versions!, seq));
         await CollabHarness.Until(() => host.Room.State.Members.Count == 2 && guest.Room.State.Members.Count == 2, "dos miembros");
         return (host, guest);
@@ -383,7 +387,8 @@ public sealed class CollabEngineTests
     [SalaFact]
     public async Task Si_un_cambio_propio_no_entra_lo_que_vino_despues_sigue_adelante()
     {
-        (Replica host, Replica guest) = await StartAsync();
+        var notice = new TaskCompletionSource<(ReservationBlock Block, string? Dependent)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        (Replica host, Replica guest) = await StartAsync(reservationNotice: (block, edits) => notice.TrySetResult((block, edits)));
         await using Replica h = host;
         await using Replica g = guest;
         Assert.True(await host.Room.ReserveAsync(PatchReservations.Project), "el anfitrión tiene la reserva de lo global");
@@ -398,7 +403,11 @@ public sealed class CollabEngineTests
             guest.Engine.OnLocalChange("Apagar clip");
         });
 
-        await CollabHarness.Until(() => !guest.Notices.IsEmpty, "el aviso del cambio que no entró");
+        var (block, dependent) = await notice.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(PatchReservations.Project, block.Key);
+        Assert.Empty(block.TrackId); // reservar el proyecto no puede ofrecer la acción «Pedir la pista»
+        Assert.Equal("Ana", block.OwnerAlias);
+        Assert.Null(dependent); // el clip posterior es independiente y debe seguir hasta el anfitrión
         await CollabHarness.Until(() => host.Live.Sequences[0].VideoTracks.SelectMany(t => t.Clips).First(c => c.Id == "c3").Enabled == false, "el clip apagado en el anfitrión");
         Assert.DoesNotContain(guest.Live.Sequences[0].Markers, m => m.Id == "mk-no-entra");
         Assert.False(guest.Live.Sequences[0].VideoTracks.SelectMany(t => t.Clips).First(c => c.Id == "c3").Enabled);

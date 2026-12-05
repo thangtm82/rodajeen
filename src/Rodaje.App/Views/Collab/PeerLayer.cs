@@ -126,7 +126,7 @@ internal sealed class PeerLayer
         var strip = new Rectangle { Width = 4, Height = Math.Max(rowHeight, 0), Fill = new SolidColorBrush(color) };
         Canvas.SetTop(strip, top);
         _canvas.Children.Add(strip);
-        string text = trackLock.Mine ? "Reservada para ti" : $"{trackLock.OwnerAlias} edita aquí";
+        string text = CollabTrackText.Current.Lock(trackLock);
         var tag = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(trackLock.Mine ? (byte)120 : (byte)235, color.R, color.G, color.B)),

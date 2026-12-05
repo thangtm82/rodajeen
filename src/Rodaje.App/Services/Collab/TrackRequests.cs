@@ -62,6 +62,7 @@ public sealed partial class TrackRequests : IDisposable
     private readonly Func<string, string?> _trackName;
     private readonly Func<bool> _isBusy;
     private readonly Func<long> _clock;
+    private readonly CollabTrackText _text;
     private readonly RoomService? _service;
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _stop = new();
@@ -81,12 +82,13 @@ public sealed partial class TrackRequests : IDisposable
         room.StateChanged += OnState;
     }
 
-    internal TrackRequests(ITrackRequestRoom room, Func<string, string?> trackName, Func<bool>? isBusy = null, Func<long>? clock = null)
+    internal TrackRequests(ITrackRequestRoom room, Func<string, string?> trackName, Func<bool>? isBusy = null, Func<long>? clock = null, CollabTrackText? text = null)
     {
         _room = room;
         _trackName = trackName;
         _isBusy = isBusy ?? (() => false);
         _clock = clock ?? (() => Environment.TickCount64);
+        _text = text ?? CollabTrackText.Current;
     }
 
     /// <summary>Otra persona pide una pista de este equipo: la ventana ofrece «Soltar la pista» y «Ahora no». Llega en el hilo de Sala.</summary>
@@ -128,13 +130,16 @@ public sealed partial class TrackRequests : IDisposable
         {
             throw new CollabException(state.MyRole != Rol.Editar
                 ? "Solo puedes mirar en esta sala, así que no puedes pedir pistas."
-                : "Ahora no hay conexión con la sala. Pide la pista cuando vuelva.");
+                : "Ahora no hay conexión con la sala. Pide la pista cuando vuelva.")
+            {
+                Caption = new(state.MyRole != Rol.Editar ? "Track.Error.ViewOnly" : "Track.Error.Offline"),
+            };
         }
 
-        string name = _trackName(trackId) ?? throw new CollabException("Esa pista ya no está en el proyecto.");
+        string name = _trackName(trackId) ?? throw new CollabException("Esa pista ya no está en el proyecto.") { Caption = new("Track.Error.Missing") };
         if (_room.Reservations.GetValueOrDefault(CollabPresence.KeyForTrack(trackId)) is not { } owner || owner == state.MyKey)
         {
-            return $"La pista {name} ya está libre: puedes editarla.";
+            return _text.Format("AlreadyFree", name);
         }
 
         string alias = AliasOf(state, owner);
@@ -143,12 +148,12 @@ public sealed partial class TrackRequests : IDisposable
             Expire(_clock());
             if (_outgoing.TryGetValue(trackId, out (string Owner, long At) pending) && pending.Owner == owner)
             {
-                return $"Ya le pediste la pista {name} a {alias}. Espera su respuesta.";
+                return _text.Format("AlreadyAsked", name, alias);
             }
 
             if (!_outgoing.ContainsKey(trackId) && _outgoing.Count >= MaxOutgoing)
             {
-                throw new CollabException("Ya pediste muchas pistas a la vez. Espera alguna respuesta y vuelve a probar.");
+                throw new CollabException("Ya pediste muchas pistas a la vez. Espera alguna respuesta y vuelve a probar.") { Caption = new("Track.Error.Limit") };
             }
 
             _outgoing[trackId] = (owner, _clock());
@@ -169,7 +174,7 @@ public sealed partial class TrackRequests : IDisposable
             throw;
         }
 
-        return $"Le pediste la pista {name} a {alias}. Te avisaremos cuando la suelte.";
+        return _text.Format("Asked", name, alias);
     }
 
     /// <summary>«Soltar la pista»: se suelta ya o, si hay un gesto a medias, al terminarlo.</summary>
@@ -208,11 +213,11 @@ public sealed partial class TrackRequests : IDisposable
         }
         catch (CollabException)
         {
-            Told?.Invoke($"No se pudo soltar la pista {request.TrackName}. Se soltará sola a los 2 minutos sin usarla.");
+            Told?.Invoke(_text.Format("ReleaseFailed", request.TrackName));
             return;
         }
 
-        Told?.Invoke($"Soltaste la pista {request.TrackName}. {request.FromAlias} ya puede editarla.");
+        Told?.Invoke(_text.Format("Released", request.TrackName, request.FromAlias));
     }
 
     /// <summary>«Ahora no»: quien la pidió ve que la pista sigue ocupada.</summary>
@@ -299,11 +304,11 @@ public sealed partial class TrackRequests : IDisposable
                 string name = _trackName(trackId) ?? "";
                 if (name.Length > 0 && (owner is null || owner == state.MyKey))
                 {
-                    text = $"Ya puedes editar la pista {name}.";
+                    text = _text.Format("Available", name);
                 }
                 else if (name.Length > 0)
                 {
-                    text = $"{AliasOf(state, owner!)} tomó la pista {name}. Si la necesitas, pídesela.";
+                    text = _text.Format("NewOwner", AliasOf(state, owner!), name);
                 }
             }
         }
@@ -457,7 +462,7 @@ public sealed partial class TrackRequests : IDisposable
             _outgoing.Remove(trackId);
         }
 
-        Told?.Invoke($"{AliasOf(state, owner)} sigue con la pista {trackName}.");
+        Told?.Invoke(_text.Format("Kept", AliasOf(state, owner), trackName));
     }
 
     private void Send(JsonElement payload, string to) => UiTask.Run(SendQuietlyAsync(payload, to));
@@ -476,7 +481,7 @@ public sealed partial class TrackRequests : IDisposable
 
     private static RoomMember? Editor(RoomState state, string key) => state.Members.FirstOrDefault(m => m.Key == key && m.Role == Rol.Editar && !m.IsMe);
 
-    private static string AliasOf(RoomState state, string key) => state.Members.FirstOrDefault(m => m.Key == key)?.Alias ?? "Alguien";
+    private string AliasOf(RoomState state, string key) => _text.Alias(state.Members.FirstOrDefault(m => m.Key == key)?.Alias);
 
     /// <summary>Como mucho <see cref="RateMax"/> mensajes cada 10 s por persona; solo se llama con miembros, así que la tabla es corta.</summary>
     private bool Admit(string sender)

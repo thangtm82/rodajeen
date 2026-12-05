@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Dathinel.Sala;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Collab;
 
 namespace Rodaje.App.Tests.Collab;
@@ -59,11 +60,11 @@ public sealed class TrackRequestsTests
     private static string Key(string track) => CollabPresence.KeyForTrack(track);
 
     private static (TrackRequests Requests, FakeRoom Room, List<TrackRequest> Asked, List<string> Told) Make(string me, Func<long>? clock = null, Func<bool>? busy = null,
-        Dictionary<string, string>? tracks = null)
+        Dictionary<string, string>? tracks = null, string locale = "es")
     {
         FakeRoom room = new(me);
         Dictionary<string, string> names = tracks ?? Tracks;
-        TrackRequests requests = new(room, id => names.GetValueOrDefault(id), busy, clock ?? (() => 0));
+        TrackRequests requests = new(room, id => names.GetValueOrDefault(id), busy, clock ?? (() => 0), new CollabTrackText(new UiText(locale)));
         List<TrackRequest> asked = [];
         List<string> told = [];
         requests.Requested += asked.Add;
@@ -72,6 +73,77 @@ public sealed class TrackRequestsTests
     }
 
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) ? v.GetString() : null;
+
+    [Theory]
+    [InlineData("en", "You requested", "already requested", "can now edit", "is still using", "You can only view")]
+    [InlineData("es", "Le pediste", "Ya le pediste", "Ya puedes editar", "sigue con la pista", "Solo puedes mirar")]
+    public async Task LocalizedTrackFeedbackKeepsWireIdsAndReservationSemantics(
+        string locale, string sent, string duplicate, string free, string kept, string viewOnly)
+    {
+        const string id = "v1";
+        const string name = "Giọng thử {0}";
+        (TrackRequests requests, FakeRoom room, _, List<string> told) = Make(Ana, tracks: new() { [id] = name }, locale: locale);
+        using var owned = requests;
+        room.Held[Key(id)] = Host;
+
+        string visible = await requests.AskAsync(id);
+        Assert.Contains(sent, visible);
+        Assert.Contains(name, visible);
+        Assert.Contains("Sara", visible);
+        Assert.Contains(duplicate, await requests.AskAsync(id));
+        var outgoing = Assert.Single(room.Sent);
+        Assert.Equal("""{"tipo":"pedir-pista","pista":"v1"}""", outgoing.Payload.GetRawText());
+        Assert.Null(outgoing.To);
+
+        requests.OnDirect(Host, Json("""{"tipo":"pista-ocupada","pista":"v1"}"""));
+        Assert.Contains(kept, Assert.Single(told));
+        Assert.Equal(Host, room.Held[Key(id)]);
+        Assert.Contains(sent, await requests.AskAsync(id));
+        room.Held.Remove(Key(id));
+        requests.OnReservation(Key(id), null);
+        Assert.Contains(free, told[1]);
+        Assert.Contains(name, told[1]);
+
+        room.MyRole = Rol.Mirar;
+        room.Held[Key(id)] = Host;
+        Assert.Null(requests.OwnerToAsk(id));
+        var error = await Assert.ThrowsAsync<CollabException>(() => requests.AskAsync(id));
+        Assert.Contains(viewOnly, new CollabTrackText(new UiText(locale)).Error(error));
+        Assert.Equal(2, room.Sent.Count);
+    }
+
+    [Theory]
+    [InlineData("en", "Reserved for you", "editing here", "reserved this track", "project-wide change", "also set aside", "Someone")]
+    [InlineData("es", "Reservada para ti", "edita aquí", "tiene esa pista", "proyecto entero", "Tampoco entró", "Alguien")]
+    public void ReservationNoticesKeepAuthoredNamesAndDistinguishTrackFromProject(
+        string locale, string mine, string editing, string track, string project, string also, string someone)
+    {
+        const string alias = "Khách {1}";
+        const string name = "Âm thanh {0}";
+        var ui = new CollabTrackText(new UiText(locale));
+        var request = new TrackRequest(Ana, alias, "v1", name);
+
+        Assert.Contains(alias, ui.Request(request));
+        Assert.Contains(name, ui.Request(request));
+        Assert.DoesNotContain(Ana, ui.Request(request));
+        Assert.Equal(mine, ui.Lock(new TrackLock("v1", Ana, alias, 0, true)));
+        string remote = ui.Lock(new TrackLock("v1", Ana, alias, 0, false));
+        Assert.Contains(alias, remote);
+        Assert.Contains(editing, remote);
+        var block = new ReservationBlock(Key("v1"), "v1", alias);
+        string reverted = ui.Reverted(block, name);
+        Assert.Contains(track, reverted);
+        Assert.Contains(alias, reverted);
+        Assert.Contains(also, reverted);
+        Assert.Contains(name, reverted);
+        Assert.DoesNotContain(project, reverted);
+        string global = ui.Reverted(new ReservationBlock("proyecto", "", "Alguien") { OwnerKnown = false }, null);
+        Assert.Contains(project, global);
+        Assert.Contains(someone, global);
+        Assert.DoesNotContain(also, global);
+        Assert.Equal("sin nombre", ui.TrackName("sin nombre")); // authored name, not a missing-name sentinel
+        Assert.NotEmpty(ui.TrackName(""));
+    }
 
     [Fact]
     public async Task El_invitado_pide_al_anfitrion_una_sola_vez_y_el_anfitrion_ve_el_pedido()
