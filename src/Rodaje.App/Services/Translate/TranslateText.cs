@@ -55,8 +55,8 @@ internal sealed class TranslateText(UiText text)
         string device = run.GpuLayers >= AiHardwarePlan.AllLayers ? Get("EstimateGpu")
             : run.GpuLayers > 0 ? Format("EstimateHybrid", run.GpuLayers, AiHardwarePlan.TranslateLayers)
             : Format(run.Threads == 1 ? "EstimateCpuOne" : "EstimateCpuMany", run.Threads);
-        string summary = Format("EstimateSummary", Duration(estimate.Seconds), device);
-        if (!estimate.Measured) summary += " " + Get("EstimateUnmeasured");
+        string summary = text.Format("AiEstimate.Summary", AiEstimateText.Duration(text, estimate.Seconds), device);
+        if (!estimate.Measured) summary += " " + text.Get("AiEstimate.Unmeasured");
         string? warning = estimate.Warning is null ? null
             : Format("EstimateWarning", Ram(run.RamMb), Ram(plan.Machine.RamFreeMb));
         if (warning is not null && estimate.Alternative is not null) warning += " " + Get("EstimateAlternative");
@@ -66,18 +66,4 @@ internal sealed class TranslateText(UiText text)
     private string Ram(int mb) => mb >= 1024
         ? (mb / 1024.0).ToString("0.#", text.NumberFormat) + " GB"
         : mb.ToString(text.NumberFormat) + " MB";
-
-    // Same time buckets as the estimate shown before localization. The measured rate and scheduler are untouched.
-    private string Duration(double seconds)
-    {
-        if (!double.IsFinite(seconds) || seconds < 0) return Get("EstimateUnknown");
-        if (seconds < 10) return Get("EstimateFew");
-        if (seconds < 90) return Format("EstimateSeconds", Math.Round(seconds / 5) * 5);
-        double minutes = seconds / 60;
-        if (minutes < 60) return Format("EstimateMinutes", Math.Round(minutes));
-        int hours = (int)(minutes / 60);
-        int rest = (int)Math.Round((minutes - hours * 60) / 10) * 10;
-        if (rest == 60) (hours, rest) = (hours + 1, 0);
-        return rest == 0 ? Format("EstimateHours", hours) : Format("EstimateHoursMinutes", hours, rest);
-    }
 }

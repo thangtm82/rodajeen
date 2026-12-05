@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Voice;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
@@ -56,7 +57,7 @@ public sealed partial class EditorSession
                 ?? TimelineEdits.AddTrack(ctx, TrackKind.Audio, ctx.Sequence.AudioTracks.Count, trackName);
             return TimelineEdits.InsertMedia(ctx, media.Id, Time.Zero, media.Duration, trackId, at, PlacementMode.Strict);
         }, _ids);
-        if (!Execute(new CompositeCommand("Insertar voz", [new AddMediaCommand(media), place])))
+        if (!Execute(new CompositeCommand("Insertar voz", [new AddMediaCommand(media), place]) { HistoryLabelId = "InsertVoice" }))
         {
             return false;
         }
@@ -88,7 +89,7 @@ public sealed partial class EditorSession
             clip.SourceOut = media.Duration;
             if (track.Clips.Find(c => c != clip && c.Start < clip.End && c.End > clip.Start) is { } blocking)
             {
-                throw new EditException($"La voz nueva es más larga y choca con «{ctx.Project.FindMedia(blocking.MediaId)?.Name ?? blocking.Id}». Deja espacio después del clip.");
+                throw new EditException(UiText.Current.Format("Voice.Overlap", ctx.Project.FindMedia(blocking.MediaId)?.Name ?? blocking.Id, media.Path));
             }
 
             ctx.EnsureValid();
@@ -100,7 +101,7 @@ public sealed partial class EditorSession
             commands.Add(new RemoveMediaCommand(oldMedia));
         }
 
-        return Execute(new CompositeCommand("Regenerar voz", commands));
+        return Execute(new CompositeCommand("Regenerar voz", commands) { HistoryLabelId = "RegenerateVoice" });
     }
 
     private MediaRef VoiceMedia(string wavPath, VoiceSettings settings, long frames, int sampleRate)

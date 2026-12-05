@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Modules;
 using Rodaje.Media.Ai;
 using Rodaje.Modules.Protocol;
@@ -16,6 +17,18 @@ public sealed record SynthesizedVoice(float[] Samples, int SampleRate, IReadOnly
     public double Seconds => Samples.Length / (double)SampleRate;
 }
 
+internal enum VoiceFailure
+{
+    Unknown,
+    NotInstalled,
+    NoText,
+    NoResponse,
+    InvalidRate,
+    NoAudio,
+    NoAudioToken,
+    ShortBuffer,
+}
+
 /// <summary>El módulo devolvió algo que no se puede usar como audio.</summary>
 public sealed partial class VoiceException : Exception
 {
@@ -24,6 +37,10 @@ public sealed partial class VoiceException : Exception
     public VoiceException(string message) : base(message) { }
 
     public VoiceException(string message, Exception innerException) : base(message, innerException) { }
+
+    internal VoiceException(VoiceFailure failure, string message) : base(message) => Failure = failure;
+
+    internal VoiceFailure Failure { get; }
 }
 
 /// <summary>Lo que la síntesis necesita de una llamada de módulo (así se prueba sin un proceso).</summary>
@@ -62,16 +79,16 @@ public static class VoiceSynthesis
         VoiceSettings s = settings.Clamped();
         if (string.IsNullOrWhiteSpace(s.Text))
         {
-            throw new VoiceException("Escribe el texto que se va a leer.");
+            throw new VoiceException(VoiceFailure.NoText, "Escribe el texto que se va a leer.");
         }
 
         long guess = Math.Clamp((long)Math.Ceiling(s.EstimateSeconds() * SampleRate), SampleRate, MaxFirstBufferFrames);
         SharedBufferRef output = call.CreateAudioBuffer(guess, SampleRate);
         ModuleResult result = await call.InvokeAsync(SpeakFunction, s.ToParameters(), [output], 0, 0.95).ConfigureAwait(false);
-        JsonElement value = result.Value is { ValueKind: JsonValueKind.Object } v ? v : throw new VoiceException("El módulo de voz no devolvió el audio.");
+        JsonElement value = result.Value is { ValueKind: JsonValueKind.Object } v ? v : throw new VoiceException(VoiceFailure.NoResponse, "El módulo de voz no devolvió el audio.");
 
-        int rate = Int(value, "sampleRate") is int r and >= 8_000 and <= 192_000 ? r : throw new VoiceException("Tasa de muestreo inválida.");
-        long frames = Long(value, "frames") is long f and > 0 and <= MaxFrames ? f : throw new VoiceException("El módulo no generó audio.");
+        int rate = Int(value, "sampleRate") is int r and >= 8_000 and <= 192_000 ? r : throw new VoiceException(VoiceFailure.InvalidRate, "Tasa de muestreo inválida.");
+        long frames = Long(value, "frames") is long f and > 0 and <= MaxFrames ? f : throw new VoiceException(VoiceFailure.NoAudio, "El módulo no generó audio.");
         bool written = value.TryGetProperty("written", out JsonElement w) && w.ValueKind == JsonValueKind.True;
 
         float[] samples;
@@ -84,7 +101,7 @@ public static class VoiceSynthesis
         {
             string token = value.TryGetProperty("audio", out JsonElement t) && t.ValueKind == JsonValueKind.String && t.GetString() is { Length: > 0 } tok
                 ? tok
-                : throw new VoiceException("El módulo no dijo dónde está el audio.");
+                : throw new VoiceException(VoiceFailure.NoAudioToken, "El módulo no dijo dónde está el audio.");
             SharedBufferRef exact = call.CreateAudioBuffer(frames, rate);
             ModuleResult delivered = await call.InvokeAsync(DeliverFunction, TokenParameters(token), [exact], 0.95, 1).ConfigureAwait(false);
             samples = Read(call, delivered.Buffers.Count == 1 ? delivered.Buffers[0] : exact, frames);
@@ -112,7 +129,7 @@ public static class VoiceSynthesis
         Span<byte> bytes = call.Map(buffer);
         if (bytes.Length < frames * sizeof(float))
         {
-            throw new VoiceException("El audio no cabe en el búfer que devolvió el módulo.");
+            throw new VoiceException(VoiceFailure.ShortBuffer, "El audio no cabe en el búfer que devolvió el módulo.");
         }
 
         float[] samples = MemoryMarshal.Cast<byte, float>(bytes[..checked((int)(frames * sizeof(float)))]).ToArray();
@@ -177,7 +194,7 @@ public sealed class ModuleVoiceSynthesizer(ModuleManager modules) : IVoiceSynthe
     public async Task<VoiceCatalog> GetVoicesAsync(CancellationToken cancellationToken)
     {
         EnsureInstalled();
-        ModuleResult r = await modules.InvokeAsync(VoiceSynthesis.ModuleId, VoiceSynthesis.VoicesFunction, null, "Voces disponibles", cancellationToken).ConfigureAwait(false);
+        ModuleResult r = await modules.InvokeAsync(VoiceSynthesis.ModuleId, VoiceSynthesis.VoicesFunction, null, UiText.Current.Get("Voice.VoicesJob"), cancellationToken).ConfigureAwait(false);
         return VoiceCatalog.Parse(r.Value);
     }
 
@@ -199,13 +216,24 @@ public sealed class ModuleVoiceSynthesizer(ModuleManager modules) : IVoiceSynthe
     }
 
     /// <summary>Cuánto tardará en este equipo, o <c>null</c> sin perfil de IA.</summary>
-    public AiEstimate? Estimate(string text) => modules.Ai is { } ai ? AiEstimator.ForVoice(ai.Plan(), text?.Length ?? 0, ai.Rates) : null;
+    public AiEstimate? Estimate(string text) => EstimateWithPlan(text ?? "")?.Estimate;
+
+    internal (AiEstimate Estimate, int Threads)? EstimateWithPlan(string text)
+    {
+        if (modules.Ai is not { } ai)
+        {
+            return null;
+        }
+
+        AiPlan plan = ai.Plan();
+        return (AiEstimator.ForVoice(plan, text.Length, ai.Rates), plan.CpuThreads);
+    }
 
     private void EnsureInstalled()
     {
         if (!IsInstalled)
         {
-            throw new VoiceException(NotInstalled);
+            throw new VoiceException(VoiceFailure.NotInstalled, NotInstalled);
         }
     }
 

@@ -1,9 +1,10 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.LongActions;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Services.Operations;
 using Rodaje.App.Services.Voice;
@@ -25,6 +26,8 @@ internal static class VoiceDialog
 
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
+        var labels = new VoiceText(UiText.Current);
+        string title = labels.Get("Title");
         EditorSession session = services.Session;
         if (services.Shell.XamlRoot is not { } root)
         {
@@ -34,7 +37,7 @@ internal static class VoiceDialog
         IVoiceSynthesizer synth = services.Modules is { } modules ? new ModuleVoiceSynthesizer(modules) : new MissingSynthesizer();
         if (!synth.IsInstalled)
         {
-            session.Notify(NotificationSeverity.Informational, "Texto a voz", ModuleVoiceSynthesizer.NotInstalled);
+            session.Notify(NotificationSeverity.Informational, title, labels.Get("NotInstalled"));
             return;
         }
 
@@ -48,32 +51,33 @@ internal static class VoiceDialog
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Height = 120,
-            PlaceholderText = "Escribe o pega el texto. «[pausa 1]» agrega un silencio de 1 s.",
+            PlaceholderText = labels.Get("Placeholder"),
         };
+        AutomationProperties.SetName(text, labels.Get("Script"));
         ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
         panel.Children.Add(text);
-        var fromClip = new HyperlinkButton { Content = "Usar el texto del clip seleccionado", IsEnabled = session.SelectedClipText() is not null, Padding = new Thickness(0) };
+        var fromClip = new HyperlinkButton { Content = labels.Get("FromClip"), IsEnabled = session.SelectedClipText() is not null, Padding = new Thickness(0) };
         fromClip.Click += (_, _) => text.Text = session.SelectedClipText() ?? text.Text;
         panel.Children.Add(fromClip);
 
         // Los desplegables llevan textos y se elige por posición: mostrar una propiedad del elemento enlaza por reflexión, que con Native AOT
         // no encuentra la propiedad de un record de C# y deja los elementos en blanco.
         // Desactivados hasta tener las voces: llenarlos con la lista abierta cierra WinUI (tarea 91).
-        var language = new ComboBox { Header = "Idioma", Width = AnalysisUi.PreviewWidth, IsEnabled = false };
-        var voice = new ComboBox { Header = "Voz", Width = AnalysisUi.PreviewWidth, IsEnabled = false };
+        var language = new ComboBox { Header = labels.Get("Language"), Width = AnalysisUi.PreviewWidth, IsEnabled = false };
+        var voice = new ComboBox { Header = labels.Get("Speaker"), Width = AnalysisUi.PreviewWidth, IsEnabled = false };
         VoiceLanguage[] langs = [];
-        VoiceChoice[] choices = [];
+        VoiceInfo[] choices = [];
         panel.Children.Add(language);
         panel.Children.Add(voice);
 
-        Slider speed = AnalysisUi.Slider(panel, "Velocidad", VoiceSettings.MinSpeed, VoiceSettings.MaxSpeed, start.Speed, 0.05, v => Fmt($"{v:0.00}×"), () => { });
-        Slider pitch = AnalysisUi.Slider(panel, "Tono", -VoiceSettings.MaxPitch, VoiceSettings.MaxPitch, start.Pitch, 0.5, v => Fmt($"{v:+0.#;-0.#;0} semitonos"), () => { });
-        Slider sentencePause = AnalysisUi.Slider(panel, "Pausa entre frases", 0, 2, start.SentencePause, 0.05, AnalysisUi.Sec, () => { });
-        Slider commaPause = AnalysisUi.Slider(panel, "Pausa en comas", 0, 1, start.CommaPause, 0.05, AnalysisUi.Sec, () => { });
+        Slider speed = VoiceSlider("Speed", VoiceSettings.MinSpeed, VoiceSettings.MaxSpeed, start.Speed, 0.05, labels.Speed);
+        Slider pitch = VoiceSlider("Pitch", -VoiceSettings.MaxPitch, VoiceSettings.MaxPitch, start.Pitch, 0.5, labels.Pitch);
+        Slider sentencePause = VoiceSlider("SentencePause", 0, 2, start.SentencePause, 0.05, labels.Seconds);
+        Slider commaPause = VoiceSlider("CommaPause", 0, 1, start.CommaPause, 0.05, labels.Seconds);
 
-        var listen = new Button { Content = "Escuchar", IsEnabled = false };
+        var listen = new Button { Content = labels.Get("Listen"), IsEnabled = false };
         var busy = new OperationProgressView { Width = AnalysisUi.PreviewWidth - 20, ShowMessage = false, ShowCancel = false };
-        var status = new TextBlock { Text = "Cargando las voces…", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Width = 330 };
+        var status = new TextBlock { Text = labels.Get("Loading"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Width = 330 };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
         row.Children.Add(listen);
         row.Children.Add(status);
@@ -83,21 +87,34 @@ internal static class VoiceDialog
         panel.Children.Add(advice.Panel);
         if (synth is ModuleVoiceSynthesizer estimating)
         {
-            advice.Show(estimating.Estimate(text.Text));
-            text.TextChanged += (_, _) => advice.Show(estimating.Estimate(text.Text));
+            void UpdateEstimate()
+            {
+                if (estimating.EstimateWithPlan(text.Text) is { } estimate)
+                {
+                    advice.ShowText(labels.Advice(estimate.Estimate, estimate.Threads));
+                }
+                else
+                {
+                    advice.ShowText(null);
+                }
+            }
+
+            UpdateEstimate();
+            text.TextChanged += (_, _) => UpdateEstimate();
         }
         else
         {
-            advice.Show(null);
+            advice.ShowText(null);
         }
 
         var saveIn = new GeneratedFolderRow(services);
         panel.Children.Add(saveIn.Element);
 
-        ContentDialog dialog = AnalysisUi.Dialog(root, "Texto a voz", existing is null ? "Insertar en el cursor" : "Regenerar", panel);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, labels.Get(existing is null ? "Insert" : "Regenerate"), panel);
+        dialog.CloseButtonText = labels.Get("Cancel");
         if (existing is not null)
         {
-            dialog.SecondaryButtonText = "Insertar nuevo";
+            dialog.SecondaryButtonText = labels.Get("InsertNew");
         }
 
         VoiceCatalog catalog = VoiceCatalog.Empty;
@@ -110,7 +127,7 @@ internal static class VoiceDialog
         VoiceSettings Current() => new(
             text.Text,
             Chosen(language, langs)?.Id ?? start.Language,
-            Chosen(voice, choices)?.Voice.Id ?? start.Voice,
+            Chosen(voice, choices)?.Id ?? start.Voice,
             speed.Value, pitch.Value, sentencePause.Value, commaPause.Value);
 
         void Refresh()
@@ -128,10 +145,10 @@ internal static class VoiceDialog
                 return;
             }
 
-            string wanted = Chosen(voice, choices)?.Voice.Id ?? start.Voice;
-            choices = [.. catalog.VoicesFor(lang.Id).Select(v => new VoiceChoice(v))];
-            voice.ItemsSource = choices.Select(c => c.Label).ToArray();
-            voice.SelectedIndex = choices.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(choices, c => c.Voice.Id == wanted));
+            string wanted = Chosen(voice, choices)?.Id ?? start.Voice;
+            choices = [.. catalog.VoicesFor(lang.Id)];
+            voice.ItemsSource = choices.Select(labels.Speaker).ToArray();
+            voice.SelectedIndex = choices.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(choices, c => c.Id == wanted));
         }
 
         // Hasta que el trabajo de módulo exista (o si no lo hay), un avance propio con lo que lleva; luego, el del trabajo.
@@ -159,33 +176,34 @@ internal static class VoiceDialog
             }
 
             generating = true;
-            ShowBusy("Generando la voz…");
-            status.Text = "Generando la voz…";
-            scope?.Report(null, "Generando la voz…");
+            string running = labels.Get("Generating");
+            ShowBusy(running);
+            status.Text = running;
+            scope?.Report(null, running);
             Refresh();
             try
             {
                 Task<SynthesizedVoice> call;
                 using (ModuleJobList.CaptureNext(Adopt))
                 {
-                    call = synth.SynthesizeAsync(wanted, "Texto a voz", work.Token);
+                    call = synth.SynthesizeAsync(wanted, title, work.Token);
                 }
 
                 SynthesizedVoice v = await call;
                 made = (wanted, v);
-                status.Text = Fmt($"Listo: {v.Seconds:0.0} s de audio.");
+                status.Text = labels.Ready(v.Seconds);
                 return v;
             }
             catch (OperationCanceledException)
             {
-                status.Text = "Cancelado.";
+                status.Text = labels.Get("Cancelled");
                 return null;
             }
 #pragma warning disable CA1031 // Un fallo del módulo se explica en el diálogo; el proyecto no cambia.
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                status.Text = ex is VoiceException ? ex.Message : "No se pudo generar la voz. El proyecto no cambió.";
+                status.Text = labels.Failure(ex, readingVoices: false);
                 if (ex is not VoiceException)
                 {
                     UiTask.Report(ex, notify: false);
@@ -215,7 +233,7 @@ internal static class VoiceDialog
             {
                 plays++;
                 player.Stop();
-                listen.Content = "Escuchar";
+                listen.Content = labels.Get("Listen");
                 Refresh();
                 return;
             }
@@ -226,16 +244,16 @@ internal static class VoiceDialog
                 player.Play(v);
                 if (player.Problem is { } problem)
                 {
-                    status.Text = problem;
+                    status.Text = labels.Format("NoPreview", problem);
                 }
 
-                listen.Content = "Detener";
+                listen.Content = labels.Get("Stop");
                 int play = ++plays;
                 await Task.Delay(TimeSpan.FromSeconds(v.Seconds + 0.3));
                 if (play == plays)
                 {
                     player.Stop();
-                    listen.Content = "Escuchar";
+                    listen.Content = labels.Get("Listen");
                     Refresh();
                 }
             }
@@ -270,7 +288,7 @@ internal static class VoiceDialog
 
         ContentDialogResult? answer = await DialogGate.ShowAsync(dialog);
         player.Stop();
-        await work.CloseAsync(services.LongActions, "Texto a voz", scope);
+        await work.CloseAsync(services.LongActions, title, scope);
         if (answer is not (ContentDialogResult.Primary or ContentDialogResult.Secondary) || chosen is null || made is not { } done)
         {
             return;
@@ -286,7 +304,7 @@ internal static class VoiceDialog
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            session.Notify(NotificationSeverity.Error, "No se pudo guardar la voz", $"{folder}: {ex.Message}");
+            session.Notify(NotificationSeverity.Error, labels.Get("SaveFailed"), labels.Format("SaveDetails", folder, ex.Message));
             return;
         }
 
@@ -302,7 +320,7 @@ internal static class VoiceDialog
         // Leer las voces arranca el módulo (hasta 30 s en frío): el círculo se mueve mientras tanto.
         async Task LoadVoices()
         {
-            ShowBusy("Cargando las voces…");
+            ShowBusy(labels.Get("Loading"));
             try
             {
                 await ReadVoices();
@@ -336,31 +354,32 @@ internal static class VoiceDialog
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                status.Text = ex is VoiceException ? ex.Message : "No se pudieron leer las voces del módulo.";
+                status.Text = labels.Failure(ex, readingVoices: true);
                 return;
             }
 
             if (catalog.Voices.Count == 0)
             {
-                status.Text = "El módulo de voz no tiene voces instaladas.";
+                status.Text = labels.Get("NoVoices");
                 return;
             }
 
             langs = [.. catalog.Languages.Where(l => catalog.VoicesFor(l.Id).Count > 0)];
-            language.ItemsSource = langs.Select(l => l.Name).ToArray();
+            language.ItemsSource = langs.Select(labels.Language).ToArray();
             language.SelectedIndex = langs.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(langs, l => l.Id == start.Language));
             FillVoices();
             language.IsEnabled = voice.IsEnabled = true;
-            status.Text = existing is null ? "" : "Cambia el texto o la voz y pulsa «Regenerar».";
+            status.Text = existing is null ? "" : labels.Get("RegenerateHint");
             Refresh();
         }
-    }
 
-    private static string Fmt(FormattableString s) => s.ToString(SpanishNumbers.Format);
-
-    private sealed record VoiceChoice(VoiceInfo Voice)
-    {
-        public string Label => Voice.Name + (Voice.Gender switch { "f" => " (mujer)", "m" => " (hombre)", _ => "" });
+        Slider VoiceSlider(string key, double min, double max, double value, double step, Func<double, string> format)
+        {
+            string label = labels.Get(key);
+            Slider slider = AnalysisUi.Slider(panel, label, min, max, value, step, format, () => { });
+            AutomationProperties.SetName(slider, label);
+            return slider;
+        }
     }
 
     /// <summary>El elemento elegido en un desplegable de textos hecho con <paramref name="items"/>, o null si no hay.</summary>
@@ -375,6 +394,6 @@ internal static class VoiceDialog
         public Task<VoiceCatalog> GetVoicesAsync(CancellationToken cancellationToken) => Task.FromResult(VoiceCatalog.Empty);
 
         public Task<SynthesizedVoice> SynthesizeAsync(VoiceSettings settings, string title, CancellationToken cancellationToken) =>
-            throw new VoiceException(ModuleVoiceSynthesizer.NotInstalled);
+            throw new VoiceException(VoiceFailure.NotInstalled, ModuleVoiceSynthesizer.NotInstalled);
     }
 }
