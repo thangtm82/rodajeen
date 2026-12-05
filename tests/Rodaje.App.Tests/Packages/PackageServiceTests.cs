@@ -270,8 +270,14 @@ public sealed class PackageServiceTests : IDisposable
         var downloader = new FakeDownloader(archive, InstallerHash(archive));
         PackageService service = new(PackageLocations.Under(Path.Combine(_folder.Path, "complementos")), PackageService.LoadBundledCatalog(), downloader);
 
-        InstallResult result = await service.InstallFromCatalogAsync(service.Catalog.Find("rodaje-filtros")!);
+        var stages = new List<InstallProgress>();
+        InstallResult result = await service.InstallFromCatalogAsync(service.Catalog.Find("rodaje-filtros")!,
+            new DirectProgress<InstallProgress>(stages.Add));
 
+        InstallProgress stage = Assert.Single(stages);
+        Assert.Equal(1d, stage.Fraction);
+        Assert.Equal("Paquete", stage.Stage);
+        Assert.Equal(InstallProgressKind.Package, stage.Kind);
         Assert.Equal("rodaje-filtros", result.Package.Id);
         Assert.False(File.Exists(archive));
         Assert.True(service.Entries().Single(e => e.Id == "rodaje-filtros").IsInstalled);

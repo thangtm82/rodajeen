@@ -47,7 +47,7 @@ internal sealed class PluginCatalogText(UiText text)
     private string WithDetails(string heading, string? diagnostic, string key = "WithDetails") =>
         string.IsNullOrWhiteSpace(diagnostic) ? heading : Format(key, heading, diagnostic);
 
-    private string Size(long bytes) => bytes >= 1L << 30
+    internal string Size(long bytes) => bytes >= 1L << 30
         ? (bytes / (double)(1L << 30)).ToString("0.0", text.NumberFormat) + " GB"
         : Math.Max(1, (long)Math.Round(bytes / (double)(1L << 20))).ToString(text.NumberFormat) + " MB";
 }
