@@ -54,7 +54,7 @@ public sealed partial class CollabHost : IDisposable
         Presence = new CollabPresence(Room);
         TrackRequests = new TrackRequests(Room, Presence, id => _trackNames.GetValueOrDefault(id), () => _session?.IsInGesture == true);
         TrackRequests.Requested += request => _post(() => ShowTrackRequest(request));
-        TrackRequests.Told += text => _post(() => _session?.Notify(NotificationSeverity.Informational, "Colaboración", text));
+        TrackRequests.Told += text => _post(() => _session?.Notify(NotificationSeverity.Informational, CollabTrackText.Current.Get("Title"), text));
     }
 
     private readonly FileStream? _identityLock;
@@ -98,9 +98,10 @@ public sealed partial class CollabHost : IDisposable
         }
 
         Dictionary<string, string> names = new(StringComparer.Ordinal);
+        CollabTrackText text = CollabTrackText.Current;
         foreach (Track track in session.Project.Sequences.SelectMany(s => s.AllTracks))
         {
-            names.TryAdd(track.Id, track.Name.Length > 0 ? track.Name : "sin nombre");
+            names.TryAdd(track.Id, text.TrackName(track.Name));
         }
 
         if (names.Count != _trackNames.Count || names.Any(kv => _trackNames.GetValueOrDefault(kv.Key) != kv.Value))
@@ -117,6 +118,7 @@ public sealed partial class CollabHost : IDisposable
 
     private async Task AskTrackAsync(string trackId)
     {
+        CollabTrackText ui = CollabTrackText.Current;
         string text;
         bool problem = false;
         try
@@ -125,26 +127,36 @@ public sealed partial class CollabHost : IDisposable
         }
         catch (CollabException ex)
         {
-            text = ex.Message;
+            text = ui.Error(ex);
             problem = true;
         }
 
-        _session?.Notify(problem ? NotificationSeverity.Warning : NotificationSeverity.Informational, "Colaboración", text);
+        _session?.Notify(problem ? NotificationSeverity.Warning : NotificationSeverity.Informational, ui.Get("Title"), text);
     }
 
-    private void ShowTrackRequest(TrackRequest request) =>
-        _session?.Notify(NotificationSeverity.Informational, "Colaboración", $"{request.FromAlias} te pide la pista {request.TrackName}.",
-            new NotificationAction("Soltar la pista", () => UiTask.Run(TrackRequests.YieldAsync(request))),
-            new NotificationAction("Ahora no", () => UiTask.Run(TrackRequests.DeclineAsync(request))));
+    private void ShowTrackRequest(TrackRequest request)
+    {
+        CollabTrackText ui = CollabTrackText.Current;
+        _session?.Notify(NotificationSeverity.Informational, ui.Get("Title"), ui.Request(request),
+            new NotificationAction(ui.Get("Release"), () => UiTask.Run(TrackRequests.YieldAsync(request))),
+            new NotificationAction(ui.Get("Decline"), () => UiTask.Run(TrackRequests.DeclineAsync(request))));
+    }
 
-    /// <summary>Un aviso de la edición compartida; si es el de un cambio que chocó con una pista ajena, lleva «Pedir la pista».</summary>
     private void NotifyCollab(EditorSession session, string text, bool problem)
     {
-        NotificationAction? ask = Presence.TakeLastBlock() is { TrackId.Length: > 0 } block && text.Contains(block.Describe(), StringComparison.Ordinal)
+        // Consume a stale block here as before; other notices do not offer to request a track.
+        Presence.TakeLastBlock();
+        session.Notify(problem ? NotificationSeverity.Warning : NotificationSeverity.Informational, CollabTrackText.Current.Get("Title"), text);
+    }
+
+    private void NotifyReservation(EditorSession session, ReservationBlock block, string? dependentEdits)
+    {
+        CollabTrackText ui = CollabTrackText.Current;
+        NotificationAction? ask = Presence.TakeLastBlock() == block && block.TrackId.Length > 0
             && TrackRequests.OwnerToAsk(block.TrackId) is not null
-            ? new NotificationAction("Pedir la pista", () => AskTrack(block.TrackId))
+            ? new NotificationAction(ui.Get("Ask"), () => AskTrack(block.TrackId))
             : null;
-        session.Notify(problem ? NotificationSeverity.Warning : NotificationSeverity.Informational, "Colaboración", text, ask);
+        session.Notify(NotificationSeverity.Warning, ui.Get("Title"), ui.Reverted(block, dependentEdits), ask);
     }
 
     private void RefreshSelection()
@@ -267,7 +279,10 @@ public sealed partial class CollabHost : IDisposable
                 }
             },
             (text, problem) => NotifyCollab(session, text, problem),
-            () => session.IsInGesture);
+            () => session.IsInGesture)
+        {
+            ReservationNotice = (block, edits) => NotifyReservation(session, block, edits),
+        };
         engine.Desynced += reason => UiInvoke.Run<int>(_post, () =>
         {
             UiTask.Run(Room.EndWithAsync("Tu copia del proyecto dejó de coincidir con la de la sala y no se puede seguir editando así. "

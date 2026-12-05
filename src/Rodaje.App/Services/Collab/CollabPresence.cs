@@ -9,13 +9,18 @@ public sealed record PeerPresence(string Key, string Alias, int ColorIndex, doub
 /// <summary>Una reserva que tiene otra persona: la clave, la pista (si es de pista) y quién la tiene.</summary>
 public sealed record ReservationBlock(string Key, string TrackId, string OwnerAlias)
 {
+    internal bool OwnerKnown { get; init; } = true;
+
     public string Describe() => TrackId.Length > 0
         ? $"{OwnerAlias} tiene esa pista ahora. Espera a que termine o pídesela."
         : $"{OwnerAlias} está cambiando algo del proyecto entero. Espera a que termine.";
 }
 
 /// <summary>Una pista que tiene reservada alguien: <paramref name="Mine"/> si es este equipo.</summary>
-public sealed record TrackLock(string TrackId, string OwnerKey, string OwnerAlias, int ColorIndex, bool Mine);
+public sealed record TrackLock(string TrackId, string OwnerKey, string OwnerAlias, int ColorIndex, bool Mine)
+{
+    internal bool OwnerKnown { get; init; } = true;
+}
 
 /// <summary>
 /// La presencia de los demás y las reservas por pista, vistas desde la línea de tiempo. Lo propio (cabezal, selección) se
@@ -147,8 +152,8 @@ public sealed partial class CollabPresence : IDisposable
                 string? ownerKey = _room.Reservations.GetValueOrDefault(key);
                 if (ownerKey is not null && ownerKey != _room.State.MyKey)
                 {
-                    string alias = _room.State.Members.FirstOrDefault(m => m.Key == ownerKey)?.Alias ?? "Alguien";
-                    ReservationBlock block = new(key, trackId, alias);
+                    string? alias = _room.State.Members.FirstOrDefault(m => m.Key == ownerKey)?.Alias;
+                    ReservationBlock block = new(key, trackId, alias ?? "Alguien") { OwnerKnown = alias is not null };
                     Interlocked.Exchange(ref _lastBlock, block);
                     return block;
                 }
@@ -353,7 +358,10 @@ public sealed partial class CollabPresence : IDisposable
             }
 
             RoomMember? member = state.Members.FirstOrDefault(m => m.Key == owner);
-            next[key[TrackPrefix.Length..]] = new TrackLock(key[TrackPrefix.Length..], owner, member?.Alias ?? "Alguien", MemberColors.IndexFor(owner), owner == state.MyKey);
+            next[key[TrackPrefix.Length..]] = new TrackLock(key[TrackPrefix.Length..], owner, member?.Alias ?? "Alguien", MemberColors.IndexFor(owner), owner == state.MyKey)
+            {
+                OwnerKnown = member is not null,
+            };
         }
 
         bool changed;

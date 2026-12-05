@@ -111,6 +111,9 @@ public sealed partial class CollabEngine : ICollabPayloadHandler, ICollabHistory
     /// <summary>Lo confirmado y lo vivo dejaron de coincidir y no hay arreglo seguro: la persona tiene que volver a entrar.</summary>
     public event Action<string>? Desynced;
 
+    /// <summary>Reserva rechazada y títulos de cambios dependientes, exclusivamente para su presentación.</summary>
+    internal Action<ReservationBlock, string?>? ReservationNotice { get; init; }
+
     /// <summary>Cambios ajenos retenidos mientras hay un gesto abierto (solo para las pruebas).</summary>
     internal int DeferredCount => _deferred.Count;
 
@@ -359,7 +362,7 @@ public sealed partial class CollabEngine : ICollabPayloadHandler, ICollabHistory
             if (blocked is not null)
             {
                 pending.Sent.TrySetResult(Guid.Empty);
-                await _ui(() => Revert(pending, blocked.Describe(), "Otra persona tiene la pista reservada. Puedes conservar este cambio como uno nuevo en otra pista o descartarlo.")).ConfigureAwait(false);
+                await _ui(() => Revert(pending, blocked.Describe(), "Otra persona tiene la pista reservada. Puedes conservar este cambio como uno nuevo en otra pista o descartarlo.", blocked)).ConfigureAwait(false);
                 return;
             }
 
@@ -753,7 +756,7 @@ public sealed partial class CollabEngine : ICollabPayloadHandler, ICollabHistory
         }
     }
 
-    private void Revert(Pending pending, string text, string? unsettledReason = null)
+    private void Revert(Pending pending, string text, string? unsettledReason = null, ReservationBlock? block = null)
     {
         lock (_m)
         {
@@ -772,7 +775,14 @@ public sealed partial class CollabEngine : ICollabPayloadHandler, ICollabHistory
 
         lock (_m) Persist();
         _liveChanged();
-        string also = lost.Count == 0 ? "" : $" Tampoco entró lo que hiciste después y dependía de eso ({string.Join(", ", lost.Select(p => p.Description))}).";
+        string? dependentEdits = lost.Count == 0 ? null : string.Join(", ", lost.Select(p => p.Description));
+        if (block is not null && ReservationNotice is { } notify)
+        {
+            notify(block, dependentEdits);
+            return;
+        }
+
+        string also = dependentEdits is null ? "" : $" Tampoco entró lo que hiciste después y dependía de eso ({dependentEdits}).";
         _notice($"Un cambio tuyo no se pudo aplicar: {text} Lo deshicimos para que sigas igual que los demás.{also}", true);
     }
 
