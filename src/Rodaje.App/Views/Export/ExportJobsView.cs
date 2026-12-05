@@ -14,6 +14,7 @@ using Rodaje.App.Views.Inspector;
 using Rodaje.App.Views.Shared;
 using Rodaje.Export;
 using Rodaje.Media.Video;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Rodaje.App.Views.Export;
 
@@ -154,11 +155,21 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
                     new NotificationAction(_text.Get("Export.Jobs.OpenFolder"), () => OpenFolder(entry)));
                 break;
             case ExportJobState.Failed when entry.Failure is { } failure:
-                ExportErrorView error = ExportErrorText.For(failure);
+                ExportFailureDisplay error = ExportFailureText.For(_text, failure);
                 session.Notify(NotificationSeverity.Error, error.Title, error.Message,
-                    error.ActionText is { } text ? new NotificationAction(text, () => RunAction(entry, error.Action)) : null);
+                    error.ActionText is { } text ? new NotificationAction(text, () => RunAction(entry, error.Action)) : null,
+                    error.TechnicalDetails is { } details
+                        ? new NotificationAction(_text.Get("Export.Failure.CopyDetails"), () => CopyDetails(details))
+                        : null);
                 break;
         }
+    }
+
+    private static void CopyDetails(string details)
+    {
+        var package = new DataPackage();
+        package.SetText(details);
+        Rodaje.App.Shell.SystemAccess.SetClipboard(package);
     }
 
     private void RunAction(ExportEntry entry, ExportErrorAction action)
@@ -243,6 +254,8 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         private readonly Shared.OperationProgressView _progress = new() { ShowCancel = false, Margin = new Thickness(0, 4, 0, 0) };
         private readonly OperationProgress _operation = new();
+        private readonly Button _copyDetails = new() { Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
+        private string? _technicalDetails;
         private readonly Button _cancel = new() { Content = "", FontSize = ThemeResources.Size("CaptionFontSize") };
         private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
         private BgraImage? _shownThumbnail;
@@ -259,6 +272,14 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             _status.Style = Resource<Style>("CaptionTextStyle");
             _error.Style = Resource<Style>("CaptionTextStyle");
             _error.Foreground = Resource<Brush>("MeterHighBrush");
+            _copyDetails.Content = owner._text.Get("Export.Failure.CopyDetails");
+            _copyDetails.Click += (_, _) =>
+            {
+                if (_technicalDetails is { } details)
+                {
+                    owner.AfterClick(() => CopyDetails(details));
+                }
+            };
             _cancel.Style = Resource<Style>("ToolButtonStyle");
             string cancelLabel = owner._text.Get("Export.Jobs.Cancel");
             ToolTipService.SetToolTip(_cancel, cancelLabel);
@@ -276,6 +297,7 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             text.Children.Add(_progress);
             text.Children.Add(_error);
             text.Children.Add(_actions);
+            text.Children.Add(_copyDetails);
 
             var grid = new Grid { ColumnSpacing = 8 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -349,6 +371,8 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         {
             _actions.Children.Clear();
             _error.Visibility = Visibility.Collapsed;
+            _copyDetails.Visibility = Visibility.Collapsed;
+            _technicalDetails = null;
             switch (state)
             {
                 case ExportJobState.Completed:
@@ -358,9 +382,11 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
                 case ExportJobState.Failed:
                     if (_entry.Failure is { } failure)
                     {
-                        ExportErrorView error = ExportErrorText.For(failure);
-                        _error.Text = $"{error.Title}. {error.Message}";
+                        ExportFailureDisplay error = ExportFailureText.For(_owner._text, failure);
+                        _error.Text = error.Title + "\n" + error.Message;
                         _error.Visibility = Visibility.Visible;
+                        _technicalDetails = error.TechnicalDetails;
+                        _copyDetails.Visibility = _technicalDetails is null ? Visibility.Collapsed : Visibility.Visible;
                         if (error.ActionText is { } text)
                         {
                             AddAction(text, () => _owner.RunAction(_entry, error.Action));
