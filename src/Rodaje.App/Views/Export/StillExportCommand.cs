@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Settings;
@@ -44,6 +45,7 @@ internal static partial class StillExportCommand
         private readonly IDisposable _exportBinding;
         private readonly IDisposable _captureBinding;
         private readonly StillExportFlow _flow;
+        private readonly UiText _text = UiText.Current;
         private bool _disposed;
 
         public Runner(ShortcutRouter router, EditorServices services, nint owner)
@@ -51,7 +53,7 @@ internal static partial class StillExportCommand
             _services = services;
             _owner = owner;
             _flow = new StillExportFlow(Ask, ExportAsync,
-                n => _services.Session.Notify(n.Severity, n.Title, n.Message, n.Action, n.SecondaryAction));
+                n => _services.Session.Notify(n.Severity, n.Title, n.Message, n.Action, n.SecondaryAction), _text);
             _exportBinding = router.Bind(ActionIds.ExportFrame, () => UiTask.Run(_flow.StartAsync(request: null)));
             _captureBinding = router.Bind(ActionIds.CaptureFrame, () => UiTask.Run(CaptureFrameAsync()));
         }
@@ -82,7 +84,7 @@ internal static partial class StillExportCommand
             }
             catch (Exception ex)
             {
-                _services.Session.Notify(NotificationSeverity.Error, "No se pudo crear la carpeta de capturas", ex.Message);
+                _services.Session.Notify(NotificationSeverity.Error, T("FolderFailed"), ex.Message);
                 return Task.CompletedTask;
             }
 
@@ -95,9 +97,9 @@ internal static partial class StillExportCommand
             {
                 _services.Session.Notify(
                     NotificationSeverity.Success,
-                    "Captura guardada",
-                    $"Fotograma guardado en «{Path.GetFileName(result.OutputPath)}».",
-                    new NotificationAction("Abrir carpeta", () =>
+                    T("Captured"),
+                    T("CapturedFile", Path.GetFileName(result.OutputPath)),
+                    new NotificationAction(T("OpenFolder"), () =>
                     {
                         try
                         {
@@ -107,7 +109,7 @@ internal static partial class StillExportCommand
                         {
                         }
                     }),
-                    new NotificationAction("Añadir a la biblioteca", () =>
+                    new NotificationAction(T("AddLibrary"), () =>
                     {
                         UiTask.Run(_services.Session.ImportMediaAsync([result.OutputPath]));
                     }));
@@ -123,9 +125,9 @@ internal static partial class StillExportCommand
             long frame = position.ToFrames(rate);
             string? projectFolder = session.FilePath is { } file ? Path.GetDirectoryName(file) : null;
             string name = string.Concat(string.Create(SpanishNumbers.Format, $"{session.ProjectName} - fotograma {frame}").Split(Path.GetInvalidFileNameChars()));
-            string? path = FileDialogs.Save(_owner, "Exportar fotograma", name + ".png", "png",
+            string? path = FileDialogs.Save(_owner, T("SaveTitle"), name + ".png", "png",
                 FileDialogFolderPolicy.SaveFolder(_services.Settings.Current, SaveDialogKind.Still, projectFolder),
-                ("Imagen PNG (*.png)", "*.png"), ("Imagen JPEG (*.jpg)", "*.jpg;*.jpeg"));
+                (T("PngFilter"), "*.png"), (T("JpegFilter"), "*.jpg;*.jpeg"));
             if (path is null)
             {
                 return null;
@@ -141,11 +143,13 @@ internal static partial class StillExportCommand
                 new StillSettings { Format = format }) { ProjectDirectory = projectFolder };
         }
 
+        private string T(string key, params object[] arguments) => StillExportText.Format(_text, key, arguments);
+
         /// <summary>Busca el ffmpeg.exe LGPL y exporta el fotograma con el render real.</summary>
         private async Task<StillResult> ExportAsync(StillRequest request, CancellationToken cancellationToken)
         {
             FfmpegExecutable ffmpeg = await Task.Run(() => FfmpegExecutable.TryLocate(out string? reason)
-                ?? throw new ExportException(ExportErrorCode.EncoderMissing, reason ?? "No se encontró el ffmpeg.exe LGPL."), cancellationToken);
+                ?? throw new ExportException(ExportErrorCode.EncoderMissing, reason ?? T("FfmpegUnavailable")), cancellationToken);
             var exporter = new StillExporter(new ExportRunnerOptions
             {
                 Ffmpeg = ffmpeg,
