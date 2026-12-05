@@ -1,3 +1,4 @@
+using System.Globalization;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
 using Rodaje.Core.Interchange;
@@ -175,12 +176,17 @@ public sealed class InterchangeService(IMediaProber prober, IIdGenerator? ids = 
     public static string ReportText(InterchangeReport report, Sequence sequence, InterchangeOptions options)
     {
         ArgumentNullException.ThrowIfNull(report);
+        return report.ToText(ReportTimeFormatter(sequence, options, Format.SpanishNumbers.Format));
+    }
+
+    internal static Func<Time, string> ReportTimeFormatter(Sequence sequence, InterchangeOptions options, NumberFormatInfo numberFormat)
+    {
         ArgumentNullException.ThrowIfNull(sequence);
         Rational rate = sequence.FrameRate;
         string start = sequence.StartTimecode ?? options.DefaultStartTimecode;
         bool known = SmpteTimecode.TryParse(start, rate, out SmpteTimecode origin);
-        return report.ToText(t => known
+        return t => known
             ? SmpteTimecode.FromFrame(origin.Frame + Math.Max(0, t.ToFrames(rate)), rate, origin.DropFrame).Format()
-            : t.ToSeconds().ToString("0.00", Format.SpanishNumbers.Format) + " s");
+            : t.ToSeconds().ToString("0.00", numberFormat) + " s";
     }
 }

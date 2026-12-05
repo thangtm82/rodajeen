@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Interchange;
 using Rodaje.App.Shell;
@@ -16,7 +17,7 @@ namespace Rodaje.App.Views.Interchange;
 internal static class InterchangeReportDialog
 {
     /// <summary>Antes de exportar: lo que no llega igual a <paramref name="format"/>. Verdadero si se sigue.</summary>
-    public static async Task<bool> ConfirmAsync(EditorServices services, InterchangeFormat format, InterchangeReport preview)
+    public static async Task<bool> ConfirmAsync(EditorServices services, UiText text, InterchangeFormat format, InterchangeReport preview)
     {
         if (services.Shell.XamlRoot is not { } root)
         {
@@ -26,43 +27,43 @@ internal static class InterchangeReportDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = $"Exportar a {Name(format)}",
+            Title = InterchangeUiText.Format(text, "ConfirmTitle", Name(format)),
             Content = Scrolling(new TextBlock
             {
-                Text = "Esto no llega igual al otro programa:\n\n• " + string.Join("\n• ", preview.Summary()),
+                Text = InterchangeUiText.Get(text, "ConfirmIntro") + "\n\n• " + string.Join("\n• ", InterchangeUiText.Summary(text, preview)),
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             }),
-            PrimaryButtonText = "Exportar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = InterchangeUiText.Get(text, "ConfirmExport"),
+            CloseButtonText = InterchangeUiText.Get(text, "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
     /// <summary>La lista completa de un intercambio ya hecho.</summary>
-    public static async Task ShowAsync(EditorServices services, string title, InterchangeReport report, Sequence sequence, InterchangeOptions options)
+    public static async Task ShowAsync(EditorServices services, UiText locale, string title, InterchangeReport report, Sequence sequence, InterchangeOptions options)
     {
         if (services.Shell.XamlRoot is not { } root)
         {
             return;
         }
 
-        string text = InterchangeService.ReportText(report, sequence, options);
+        string text = InterchangeUiText.Report(locale, report, sequence, options);
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = $"{title}: informe",
+            Title = InterchangeUiText.Format(locale, "ReportTitle", title),
             Content = Scrolling(new TextBlock
             {
-                Text = text.Length == 0 ? "Todo llegó igual." : text,
+                Text = text.Length == 0 ? InterchangeUiText.Get(locale, "ReportEmpty") : text,
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
                 FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"),
             }),
-            PrimaryButtonText = "Copiar",
-            SecondaryButtonText = "Guardar como .txt",
-            CloseButtonText = "Cerrar",
+            PrimaryButtonText = InterchangeUiText.Get(locale, "Copy"),
+            SecondaryButtonText = InterchangeUiText.Get(locale, "SaveText"),
+            CloseButtonText = InterchangeUiText.Get(locale, "Close"),
             DefaultButton = ContentDialogButton.Close,
         };
         ContentDialogResult? result = await DialogGate.ShowAsync(dialog);
@@ -73,8 +74,8 @@ internal static class InterchangeReportDialog
             Rodaje.App.Shell.SystemAccess.SetClipboard(package);
         }
         else if (result == ContentDialogResult.Secondary
-            && FileDialogs.Save(InterchangeCommands.Owner(services), "Guardar el informe", $"{sequence.Name} - informe", "txt",
-                services.Settings.Current.LastProjectFolder, ("Texto (*.txt)", "*.txt")) is { } path)
+            && FileDialogs.Save(InterchangeCommands.Owner(services), InterchangeUiText.Get(locale, "SaveTitle"), $"{sequence.Name} - informe", "txt",
+                services.Settings.Current.LastProjectFolder, (InterchangeUiText.Get(locale, "TextFiles"), "*.txt")) is { } path)
         {
             await File.WriteAllTextAsync(path, text, new UTF8Encoding(true));
         }
