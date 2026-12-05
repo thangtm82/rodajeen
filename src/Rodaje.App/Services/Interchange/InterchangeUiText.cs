@@ -61,7 +61,7 @@ internal static class InterchangeUiText
 
         string template = text.GetOr(Prefix + "Diagnostic." + diagnostic.Code, "");
         return template.Length == 0 ? issue.Message
-            : string.Format(CultureInfo.InvariantCulture, template, diagnostic.Value, diagnostic.SecondValue);
+            : string.Format(CultureInfo.InvariantCulture, template, diagnostic.Value, diagnostic.SecondValue, diagnostic.ThirdValue);
     }
 
     private static string Severity(UiText text, IssueSeverity severity) => Get(text, severity switch
