@@ -60,7 +60,8 @@ public static class EdlReader
                 {
                     if (rate is not null)
                     {
-                        report.Add(IssueSeverity.Info, IssueKind.Rounding, "La EDL está en drop frame: se lee a 29,97 cuadros por segundo.");
+                        report.Add(IssueSeverity.Info, IssueKind.Rounding, "La EDL está en drop frame: se lee a 29,97 cuadros por segundo.",
+                            diagnostic: new(InterchangeDiagnosticCode.EdlDropFrame));
                     }
 
                     rate = Rational.Ntsc30;
@@ -86,7 +87,8 @@ public static class EdlReader
                 }
                 else
                 {
-                    report.Add(IssueSeverity.Lost, IssueKind.Speed, $"Línea {lineNumber}: M2 que no se entiende.", line);
+                    report.Add(IssueSeverity.Lost, IssueKind.Speed, $"Línea {lineNumber}: M2 que no se entiende.", line,
+                        diagnostic: new(InterchangeDiagnosticCode.EdlInvalidMotion, lineNumber.ToString(CultureInfo.InvariantCulture)));
                 }
 
                 continue;
@@ -128,13 +130,15 @@ public static class EdlReader
             // Un aviso por línea, pero no millones: un archivo basura no llena la memoria con el informe.
             if (++unknown <= 100)
             {
-                report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Línea {lineNumber} de la EDL que no se entiende: se salta.", line.Length > 60 ? line[..60] : line);
+                report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Línea {lineNumber} de la EDL que no se entiende: se salta.", line.Length > 60 ? line[..60] : line,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlUnknownLine, lineNumber.ToString(CultureInfo.InvariantCulture)));
             }
         }
 
         if (unknown > 100)
         {
-            report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Y {unknown - 100} líneas más que no se entienden.");
+            report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Y {unknown - 100} líneas más que no se entienden.",
+                diagnostic: new(InterchangeDiagnosticCode.EdlMoreUnknownLines, (unknown - 100).ToString(CultureInfo.InvariantCulture)));
         }
 
         chosenRate = rate ?? Rational.Fps25;
@@ -145,7 +149,8 @@ public static class EdlReader
     {
         if (parts.Length < 8)
         {
-            report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Línea {lineNumber}: evento incompleto.", string.Join(' ', parts));
+            report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Línea {lineNumber}: evento incompleto.", string.Join(' ', parts),
+                diagnostic: new(InterchangeDiagnosticCode.EdlIncompleteEvent, lineNumber.ToString(CultureInfo.InvariantCulture)));
             return null;
         }
 
@@ -158,20 +163,23 @@ public static class EdlReader
             transition = type == "D" ? EdlTransition.Dissolve : EdlTransition.Wipe;
             if (parts.Length < 9 || !long.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out frames))
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Transition, $"Línea {lineNumber}: transición sin duración.", string.Join(' ', parts));
+                report.Add(IssueSeverity.Lost, IssueKind.Transition, $"Línea {lineNumber}: transición sin duración.", string.Join(' ', parts),
+                    diagnostic: new(InterchangeDiagnosticCode.EdlMissingTransitionDuration, lineNumber.ToString(CultureInfo.InvariantCulture)));
                 return null;
             }
 
             next = 5;
             if (type != "D" && !type.StartsWith('W'))
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Transition, $"Línea {lineNumber}: transición «{type}» desconocida: va como fundido.", parts[1]);
+                report.Add(IssueSeverity.Approximate, IssueKind.Transition, $"Línea {lineNumber}: transición «{type}» desconocida: va como fundido.", parts[1],
+                    diagnostic: new(InterchangeDiagnosticCode.EdlUnknownTransitionDissolve, lineNumber.ToString(CultureInfo.InvariantCulture), type));
             }
         }
 
         if (parts.Length < next + 4)
         {
-            report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Línea {lineNumber}: faltan códigos de tiempo.", string.Join(' ', parts));
+            report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Línea {lineNumber}: faltan códigos de tiempo.", string.Join(' ', parts),
+                diagnostic: new(InterchangeDiagnosticCode.EdlMissingTimecodes, lineNumber.ToString(CultureInfo.InvariantCulture)));
             return null;
         }
 
@@ -188,7 +196,9 @@ public static class EdlReader
 
             if (!SmpteTimecode.TryParse(value, rate, out SmpteTimecode parsed))
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Rounding, $"Línea {lineNumber}: código de tiempo «{value}» que no vale a {rate}.", parts[1]);
+                report.Add(IssueSeverity.Lost, IssueKind.Rounding, $"Línea {lineNumber}: código de tiempo «{value}» que no vale a {rate}.", parts[1],
+                    diagnostic: new InterchangeDiagnostic(InterchangeDiagnosticCode.EdlInvalidEventTimecode, lineNumber.ToString(CultureInfo.InvariantCulture), value)
+                    { ThirdValue = rate.Den == 1 ? rate.Num.ToString(CultureInfo.InvariantCulture) : FormattableString.Invariant($"{rate.Num}/{rate.Den}") });
                 return null;
             }
 
@@ -197,7 +207,8 @@ public static class EdlReader
 
         if (tc[1] < tc[0] || tc[3] < tc[2])
         {
-            report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Línea {lineNumber}: la salida va antes de la entrada.", parts[1]);
+            report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Línea {lineNumber}: la salida va antes de la entrada.", parts[1],
+                diagnostic: new(InterchangeDiagnosticCode.EdlOutBeforeIn, lineNumber.ToString(CultureInfo.InvariantCulture)));
             return null;
         }
 
@@ -239,12 +250,14 @@ public static class EdlReader
             }
             else
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Marker, "Un marcador con un TC que no se entiende.", loc);
+                report.Add(IssueSeverity.Lost, IssueKind.Marker, "Un marcador con un TC que no se entiende.", loc,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlInvalidMarkerTimecode));
             }
         }
         else if (Value(comment, "TITLE:") is { } title)
         {
-            report.Add(IssueSeverity.Lost, IssueKind.Title, "La EDL nombra un título que no lleva.", title);
+            report.Add(IssueSeverity.Lost, IssueKind.Title, "La EDL nombra un título que no lleva.", title,
+                diagnostic: new(InterchangeDiagnosticCode.EdlReferencedTitleMissing));
         }
     }
 

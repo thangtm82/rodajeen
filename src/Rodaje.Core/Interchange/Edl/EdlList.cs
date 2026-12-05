@@ -76,7 +76,8 @@ internal sealed class EdlList
         if (!SmpteTimecode.TryParse(start, rate, out SmpteTimecode origin))
         {
             origin = SmpteTimecode.Parse("01:00:00:00", rate);
-            report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"El TC de inicio «{start}» no vale a esta tasa: se usa 01:00:00:00.");
+            report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"El TC de inicio «{start}» no vale a esta tasa: se usa 01:00:00:00.",
+                diagnostic: new(InterchangeDiagnosticCode.EdlStartTimecodeFallback, start));
         }
 
         var list = new EdlList { Title = Clean(sequence.Name), DropFrame = origin.DropFrame };
@@ -120,13 +121,15 @@ internal sealed class EdlList
             }
             else if (withAudio && track.Items.OfType<WalkClip>().Any())
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Audio, "La EDL solo lleva las dos primeras pistas de audio.", track.Track.Name);
+                report.Add(IssueSeverity.Lost, IssueKind.Audio, "La EDL solo lleva las dos primeras pistas de audio.", track.Track.Name,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlFirstTwoAudioTracks));
             }
         }
 
         foreach (WalkTrack track in walk.Where(t => t.Kind == TrackKind.Video && t.Index != videoIndex && t.Items.OfType<WalkClip>().Any()))
         {
-            report.Add(IssueSeverity.Info, IssueKind.Track, "Cada pista de video va en su propia EDL.", track.Track.Name);
+            report.Add(IssueSeverity.Info, IssueKind.Track, "Cada pista de video va en su propia EDL.", track.Track.Name,
+                diagnostic: new(InterchangeDiagnosticCode.EdlSeparateVideoTracks));
         }
 
         var events = new List<EdlEvent>();
@@ -163,13 +166,15 @@ internal sealed class EdlList
             EdlEvent? cover = list.Events.Find(e => e.Channel == "V" && e.RecordIn <= frame && frame < e.RecordOut);
             if (cover is null)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Marker, "Un marcador fuera de los clips de video no cabe en la EDL.", marker.Name, null, marker.Time);
+                report.Add(IssueSeverity.Lost, IssueKind.Marker, "Un marcador fuera de los clips de video no cabe en la EDL.", marker.Name, null, marker.Time,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlMarkerOutsideVideo));
                 continue;
             }
 
             if (marker.Color is not null || marker.Note is not null)
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Marker, "La EDL no lleva el color ni la nota del marcador.", marker.Name, null, marker.Time);
+                report.Add(IssueSeverity.Approximate, IssueKind.Marker, "La EDL no lleva el color ni la nota del marcador.", marker.Name, null, marker.Time,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlMarkerDetailsLost));
             }
 
             cover.Markers.Add((frame, Clean(marker.Name)));
@@ -177,7 +182,8 @@ internal sealed class EdlList
 
         foreach (Region region in sequence.Regions)
         {
-            report.Add(IssueSeverity.Lost, IssueKind.Marker, "La EDL no lleva regiones.", region.Name, null, region.Start);
+            report.Add(IssueSeverity.Lost, IssueKind.Marker, "La EDL no lleva regiones.", region.Name, null, region.Start,
+                diagnostic: new(InterchangeDiagnosticCode.EdlRegionsLost));
         }
 
         Number(list.Events);
@@ -188,7 +194,8 @@ internal sealed class EdlList
             long frames = time.ToFrames(rate);
             if (Time.FromFrames(frames, rate) != time)
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, "La EDL trabaja en cuadros enteros: un tiempo se redondeó al cuadro.", "", null, time);
+                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, "La EDL trabaja en cuadros enteros: un tiempo se redondeó al cuadro.", "", null, time,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlWholeFrameRounding));
             }
 
             return frames;
@@ -199,43 +206,50 @@ internal sealed class EdlList
             Clip clip = item.Clip;
             if (clip.Generator is { } generator)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Title, "La EDL no lleva títulos.", generator.Text.Split('\n')[0], clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Title, "La EDL no lleva títulos.", generator.Text.Split('\n')[0], clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlTitlesLost));
                 return null;
             }
 
             if (item.Media is not { Path.Length: > 0 } media)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Media, "Un clip sin medio no cabe en la EDL.", "", clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Media, "Un clip sin medio no cabe en la EDL.", "", clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlClipWithoutMedia));
                 return null;
             }
 
             if (!clip.Enabled)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Unknown, "La EDL no lleva clips desactivados.", media.Name, clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Unknown, "La EDL no lleva clips desactivados.", media.Name, clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlDisabledClipLost));
                 return null;
             }
 
             if (clip.Effects.Count > 0)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Effect, "La EDL no lleva efectos.", media.Name, clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Effect, "La EDL no lleva efectos.", media.Name, clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlEffectsLost));
             }
 
             if (clip.Color is not null || clip.GroupId is not null || clip.LinkId is not null)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Unknown, "La EDL no lleva el color, el grupo ni el enlace del clip.", media.Name, clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Unknown, "La EDL no lleva el color, el grupo ni el enlace del clip.", media.Name, clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlClipPropertiesLost));
             }
 
             long mediaStart = media.Timecode is { } tc && SmpteTimecode.TryParse(tc, rate, out SmpteTimecode mediaTc) ? mediaTc.Frame : 0;
             if (media.FrameRate is { } mediaRate && mediaRate != rate)
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, "El medio tiene otra tasa: su TC va a la tasa de la secuencia.", media.Name, clip.Id, item.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, "El medio tiene otra tasa: su TC va a la tasa de la secuencia.", media.Name, clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlMediaDifferentRate));
             }
 
             long recordIn = origin.Frame + Frames(item.Start);
             long duration = Math.Max(1, Frames(item.Start + item.Duration) - Frames(item.Start));
             if (recordIn + duration > (long)nominal * 86_400 - (origin.DropFrame ? nominal / 15 * 1296 : 0))
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Rounding, "Un clip que pasa de las 24 h del TC no cabe en la EDL (el TC daría la vuelta).", media.Name, clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Rounding, "Un clip que pasa de las 24 h del TC no cabe en la EDL (el TC daría la vuelta).", media.Name, clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlTimecodeDayOverflow));
                 return null;
             }
             ClipSpeed? speed = clip.Speed;
@@ -253,7 +267,8 @@ internal sealed class EdlList
                     tenths = (int)Math.Round(rateValue * nominal * 10) * (speed.Reverse ? -1 : 1);
                     if (speed.Curve is not null || Math.Abs(Math.Abs(tenths.Value) - (rateValue * nominal * 10)) > 1e-9)
                     {
-                        report.Add(IssueSeverity.Approximate, IssueKind.Speed, "La EDL lleva la velocidad en décimas de cuadro por segundo: se redondeó.", media.Name, clip.Id, item.Start);
+                        report.Add(IssueSeverity.Approximate, IssueKind.Speed, "La EDL lleva la velocidad en décimas de cuadro por segundo: se redondeó.", media.Name, clip.Id, item.Start,
+                            diagnostic: new(InterchangeDiagnosticCode.EdlSpeedRounded));
                     }
 
                     if (tenths == 0)
@@ -266,14 +281,16 @@ internal sealed class EdlList
 
                 if (speed.Offset != Time.Zero)
                 {
-                    report.Add(IssueSeverity.Approximate, IssueKind.Speed, "La EDL no lleva el desplazamiento de la velocidad.", media.Name, clip.Id, item.Start);
+                    report.Add(IssueSeverity.Approximate, IssueKind.Speed, "La EDL no lleva el desplazamiento de la velocidad.", media.Name, clip.Id, item.Start,
+                        diagnostic: new(InterchangeDiagnosticCode.EdlSpeedOffsetLost));
                 }
             }
 
             long sourceIn = mediaStart + Frames(anchor);
             if (sourceIn < 0)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Media, "Un clip que empieza antes del inicio de su medio no cabe en la EDL.", media.Name, clip.Id, item.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Media, "Un clip que empieza antes del inicio de su medio no cabe en la EDL.", media.Name, clip.Id, item.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlBeforeMediaStart));
                 return null;
             }
 
@@ -299,18 +316,21 @@ internal sealed class EdlList
             if (total <= 0 || outgoing.SpeedTenths is not null || incoming.SpeedTenths is not null
                 || outgoing.RecordOut - outgoing.RecordIn <= before || incoming.SourceIn < before)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Transition, "Esta transición no cabe en la EDL (velocidad o sin material antes del clip).", name, incomingClip.Clip.Id, incomingClip.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Transition, "Esta transición no cabe en la EDL (velocidad o sin material antes del clip).", name, incomingClip.Clip.Id, incomingClip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlUnsupportedTransition));
                 return;
             }
 
             if (transition.Type != BuiltInTransitions.Crossfade || transition.Curve is not null || transition.Parameters.Count > 0)
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Transition, "La EDL solo lleva fundidos y barridos sin ajustes: la transición vuelve como fundido.", name, incomingClip.Clip.Id, incomingClip.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Transition, "La EDL solo lleva fundidos y barridos sin ajustes: la transición vuelve como fundido.", name, incomingClip.Clip.Id, incomingClip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlTransitionBecomesDissolve));
             }
 
             if (before > 0)
             {
-                report.Add(IssueSeverity.Info, IssueKind.Transition, "En la EDL la transición empieza en el corte: el corte se movió a su inicio (la imagen es la misma).", name, incomingClip.Clip.Id, incomingClip.Start);
+                report.Add(IssueSeverity.Info, IssueKind.Transition, "En la EDL la transición empieza en el corte: el corte se movió a su inicio (la imagen es la misma).", name, incomingClip.Clip.Id, incomingClip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.EdlTransitionMovesCut));
             }
 
             outgoing.RecordOut -= before;
@@ -375,7 +395,8 @@ internal sealed class EdlList
 
             if (edlEvent.Reel == "AX" && edlEvent.SourceFile is null && edlEvent.ClipName is null)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Media, "Un evento AX sin archivo no se sabe a qué medio va.", "AX", null, Time.FromFrames(edlEvent.RecordIn - start, rate));
+                report.Add(IssueSeverity.Lost, IssueKind.Media, "Un evento AX sin archivo no se sabe a qué medio va.", "AX", null, Time.FromFrames(edlEvent.RecordIn - start, rate),
+                    diagnostic: new(InterchangeDiagnosticCode.EdlAxWithoutFile));
                 continue;
             }
 
@@ -391,7 +412,8 @@ internal sealed class EdlList
             };
             if (targets.Count == 0)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Canal «{edlEvent.Channel}» desconocido.", edlEvent.Reel, null, Time.FromFrames(edlEvent.RecordIn - start, rate));
+                report.Add(IssueSeverity.Lost, IssueKind.Unknown, $"Canal «{edlEvent.Channel}» desconocido.", edlEvent.Reel, null, Time.FromFrames(edlEvent.RecordIn - start, rate),
+                    diagnostic: new(InterchangeDiagnosticCode.EdlUnknownChannel, edlEvent.Channel));
                 continue;
             }
 
@@ -415,7 +437,8 @@ internal sealed class EdlList
                 string? path = edlEvent.SourceFile is { } file ? SequenceBuilder.NormalizePath(file, baseDirectory) : null;
                 if (edlEvent.SourceFile is not null && path is null)
                 {
-                    report.Add(IssueSeverity.Info, IssueKind.Media, "La ruta del medio es de red o no se entiende: se buscará por el nombre.", edlEvent.SourceFile);
+                    report.Add(IssueSeverity.Info, IssueKind.Media, "La ruta del medio es de red o no se entiende: se buscará por el nombre.", edlEvent.SourceFile,
+                        diagnostic: new(InterchangeDiagnosticCode.EdlMediaPathByName));
                 }
 
                 source = new MediaRef
@@ -453,12 +476,14 @@ internal sealed class EdlList
                     if (speed.Freeze && track.Kind == TrackKind.Audio)
                     {
                         speed = new ClipSpeed { Rate = new Rational(1, 1) };
-                        report.Add(IssueSeverity.Approximate, IssueKind.Speed, "Un congelado no vale en el audio: va a 1×.", source.Name, null, startTime);
+                        report.Add(IssueSeverity.Approximate, IssueKind.Speed, "Un congelado no vale en el audio: va a 1×.", source.Name, null, startTime,
+                            diagnostic: new(InterchangeDiagnosticCode.EdlAudioFreezeNormalSpeed));
                     }
 
                     if (!RetimeMath.IsValidRate(speed.Rate))
                     {
-                        report.Add(IssueSeverity.Lost, IssueKind.Speed, "Velocidad fuera de 0,1× a 100×: va a 1×.", source.Name, null, startTime);
+                        report.Add(IssueSeverity.Lost, IssueKind.Speed, "Velocidad fuera de 0,1× a 100×: va a 1×.", source.Name, null, startTime,
+                            diagnostic: new(InterchangeDiagnosticCode.EdlSpeedOutOfRange));
                         speed = new ClipSpeed();
                     }
 
@@ -499,7 +524,8 @@ internal sealed class EdlList
                     }
                     else
                     {
-                        report.Add(IssueSeverity.Lost, IssueKind.Transition, "Una transición sin clip pegado antes no se puede poner.", source.Name, null, startTime);
+                        report.Add(IssueSeverity.Lost, IssueKind.Transition, "Una transición sin clip pegado antes no se puede poner.", source.Name, null, startTime,
+                            diagnostic: new(InterchangeDiagnosticCode.EdlTransitionWithoutAdjacentClip));
                     }
                 }
 

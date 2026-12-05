@@ -76,6 +76,66 @@ public sealed class InterchangeDiagnosticLocalizationTests
         Assert.Contains(warning, InterchangeUiText.Report(new UiText(language), editReport, imported.Sequence, options), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("en", "29.97 fps", "Line 3: timecode", "is invalid at frame rate 30000/1001.")]
+    [InlineData("es", "29,97 fps", "Línea 3: el código de tiempo", "no es válido a la tasa 30000/1001.")]
+    public void EdlImportLocalizesInvalidDropFrameCodeWithoutChangingTheValidEdit(
+        string language, string fps, string line, string rate)
+    {
+        const string edl = """
+            TITLE: Thăng Long {0}
+            FCM: DROP FRAME
+            001 A001 V C 00:01:00;00 00:01:00;12 01:00:00;00 01:00:00;10
+            002 A002 V C 00:01:00;02 00:01:00;12 01:00:00;00 01:00:00;10
+            * FROM CLIP NAME: Tấm bia bạc {1}.mov
+            """;
+        var options = new InterchangeOptions { FrameRate = Rational.Fps25 };
+        var report = new InterchangeReport();
+        TimelineDraft draft = InterchangeFiles.ReadDraft(edl, InterchangeFormat.Edl, null, options, report);
+        Clip clip = Assert.Single(draft.Sequence.VideoTracks[0].Clips);
+        Assert.Equal(Rational.Ntsc30, draft.Sequence.FrameRate);
+        Assert.Equal(Time.FromFrames(1800, Rational.Ntsc30), clip.SourceIn);
+        Assert.Equal(Time.FromFrames(10, Rational.Ntsc30), clip.Duration);
+        Assert.Equal("Tấm bia bạc {1}.mov", Assert.Single(draft.Project.Media).Name);
+        InterchangeIssue issue = Assert.Single(report.Issues, i => i.Diagnostic?.Code == InterchangeDiagnosticCode.EdlInvalidEventTimecode);
+        Assert.Equal(IssueSeverity.Lost, issue.Severity);
+        Assert.Equal("A001", issue.Name);
+        Assert.Equal("Línea 3: código de tiempo «00:01:00;00» que no vale a 30000/1001.", issue.Message);
+        var text = new UiText(language);
+        string projected = InterchangeUiText.Report(text, report, draft.Sequence, options);
+        Assert.Contains(fps, projected, StringComparison.Ordinal);
+        Assert.Contains(line, projected, StringComparison.Ordinal);
+        Assert.Contains("00:01:00;00", projected, StringComparison.Ordinal);
+        Assert.Contains(rate, projected, StringComparison.Ordinal);
+        Assert.Contains(issue.Message, report.Summary()[0], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en", "An EDL does not carry disabled clips.")]
+    [InlineData("es", "Una EDL no incluye clips desactivados.")]
+    public void EdlExportReportsOmittedClipWithItsOriginalNameAndSmptePosition(string language, string warning)
+    {
+        using var folder = new TempDirectory();
+        Project project = ProjectWithTwoClips(folder);
+        Sequence sequence = project.Sequences[0];
+        sequence.StartTimecode = "01:00:00;00";
+        sequence.VideoTracks[0].Clips[1].Enabled = false;
+        var options = new InterchangeOptions { FrameRate = Rational.Ntsc30 };
+        var report = new InterchangeReport();
+        InterchangeOutput output = Assert.Single(InterchangeFiles.Serialize(project, sequence, folder.Path, InterchangeFormat.Edl, options, report));
+        InterchangeIssue issue = Assert.Single(report.Issues, i => i.Diagnostic?.Code == InterchangeDiagnosticCode.EdlDisabledClipLost);
+        Assert.Equal(("Tấm bia bạc B.mov", "clipB", IssueSeverity.Lost), (issue.Name, issue.ClipId, issue.Severity));
+        Assert.Equal("La EDL no lleva clips desactivados.", issue.Message);
+        Assert.Equal(Time.FromFrames(60, Rational.Ntsc30), issue.Time);
+        string projected = InterchangeUiText.Report(new UiText(language), report, sequence, options);
+        Assert.Contains("01:00:02;00  ", projected, StringComparison.Ordinal);
+        Assert.Contains(issue.Name, projected, StringComparison.Ordinal);
+        Assert.Contains(warning, projected, StringComparison.Ordinal);
+        Assert.DoesNotContain(issue.Name, output.Text, StringComparison.Ordinal);
+        TimelineDraft draft = InterchangeFiles.ReadDraft(output.Text, InterchangeFormat.Edl, folder.Path, options, new InterchangeReport());
+        Assert.Equal(Time.FromFrames(60, Rational.Ntsc30), Assert.Single(draft.Sequence.VideoTracks[0].Clips).Duration);
+    }
+
     private static Project ProjectWithTwoClips(TempDirectory folder)
     {
         var track = new Track { Id = "v1", Name = "V1", Kind = TrackKind.Video };
