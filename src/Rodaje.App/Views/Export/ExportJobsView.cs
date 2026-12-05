@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Operations;
 using Rodaje.App.Services.Shortcuts;
@@ -17,22 +19,21 @@ namespace Rodaje.App.Views.Export;
 
 /// <summary>
 /// Trabajos → Exportaciones: una tarjeta por exportación con miniatura, avance, fps, tiempo restante y cancelar; al
-/// terminar, abrir la carpeta o reproducir; si falla, el error en español con su acción. Avisa también en la barra de
+/// terminar, abrir la carpeta o reproducir; si falla, el error con su acción. Avisa también en la barra de
 /// la ventana al terminar, porque el panel puede no estar a la vista.
 /// </summary>
 internal sealed partial class ExportJobsView : UserControl, IEditorView
 {
+    private readonly UiText _text = UiText.Current;
     private readonly StackPanel _list = new() { Spacing = 8 };
     private readonly TextBlock _empty = new()
     {
-        Text = "No hay exportaciones. Usa EXPORTAR (Ctrl+E) para crear el video terminado; puedes seguir editando mientras tanto.",
         TextWrapping = TextWrapping.Wrap,
     };
 
-    private readonly Button _clear = new() { Content = "Limpiar terminadas", IsEnabled = false };
+    private readonly Button _clear = new() { IsEnabled = false };
     private readonly ToggleButton _pause = new()
     {
-        Content = "Pausar la cola",
         BorderThickness = new Thickness(1),
         BorderBrush = Resource<Brush>("ControlBorderBrush"),
         Padding = new Thickness(12, 0, 12, 0),
@@ -45,8 +46,11 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
 
     public ExportJobsView()
     {
+        _empty.Text = _text.Get("Export.Jobs.Empty");
+        _clear.Content = _text.Get("Export.Jobs.Clear");
+        _pause.Content = _text.Get("Export.Jobs.Pause");
         _empty.Style = Resource<Style>("CaptionTextStyle");
-        var title = new TextBlock { Text = "Exportaciones", Style = Resource<Style>("PanelTitleTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = _text.Get("Export.Jobs.Title"), Style = Resource<Style>("PanelTitleTextStyle"), VerticalAlignment = VerticalAlignment.Center };
         var header = new Grid { ColumnSpacing = 8 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -54,7 +58,7 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         header.Children.Add(title);
         Grid.SetColumn(_pause, 1);
         header.Children.Add(_pause);
-        ToolTipService.SetToolTip(_pause, "En pausa, la exportación en marcha termina pero no empieza ninguna otra");
+        ToolTipService.SetToolTip(_pause, _text.Get("Export.Jobs.PauseHint"));
         _pause.Click += (_, _) =>
         {
             if (_jobs is not null)
@@ -127,7 +131,7 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         }
 
         _pause.IsChecked = jobs.IsPaused;
-        _pause.Content = jobs.IsPaused ? "Reanudar la cola" : "Pausar la cola";
+        _pause.Content = _text.Get(jobs.IsPaused ? "Export.Jobs.Resume" : "Export.Jobs.Pause");
 
         _empty.Visibility = jobs.Entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _clear.IsEnabled = jobs.Entries.Any(e => e.IsFinished);
@@ -145,9 +149,9 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         switch (entry.Progress.State)
         {
             case ExportJobState.Completed:
-                session.Notify(NotificationSeverity.Success, "Exportación terminada",
-                    $"«{entry.Title}» está listo ({ExportText.Duration(entry.Progress.Elapsed)})." + (entry.Job?.MeasuredNote is { } note ? $" {note}." : ""),
-                    new NotificationAction("Abrir carpeta", () => OpenFolder(entry)));
+                session.Notify(NotificationSeverity.Success, _text.Get("Export.Jobs.CompletionTitle"),
+                    ExportJobsText.Completion(_text, entry.Title, entry.Progress.Elapsed, Measurement(entry)),
+                    new NotificationAction(_text.Get("Export.Jobs.OpenFolder"), () => OpenFolder(entry)));
                 break;
             case ExportJobState.Failed when entry.Failure is { } failure:
                 ExportErrorView error = ExportErrorText.For(failure);
@@ -207,14 +211,18 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            _services?.Session.Notify(NotificationSeverity.Warning, "No se pudo abrir", ex.Message);
+            _services?.Session.Notify(NotificationSeverity.Warning, _text.Get("Export.Jobs.CannotOpen"), ex.Message);
         }
     }
 
-    private void NotWritten(ExportEntry entry) => _services?.Session.Notify(NotificationSeverity.Warning, "No está el archivo",
+    private void NotWritten(ExportEntry entry) => _services?.Session.Notify(NotificationSeverity.Warning, _text.Get("Export.Jobs.OutputMissingTitle"),
         _jobs?.Runner.IsSimulation == true
-            ? "Esta exportación fue una simulación: no se escribió ningún archivo."
-            : $"«{entry.Title}» ya no está en su carpeta; quizá se movió o se borró.");
+            ? _text.Get("Export.Jobs.SimulationNoOutput")
+            : _text.Format("Export.Jobs.OutputMissing", entry.Title));
+
+    private string? Measurement(ExportEntry entry) => entry.Job is { } job
+        ? ExportJobsText.Measurement(_text, job.MeasuredLight, job.MeasuredLight is null ? job.MeasuredNote : null)
+        : null;
 
     /// <summary>
     /// La acción de un botón de una tarjeta, después de su clic: quitar o reintentar quita la tarjeta (y su botón) del árbol, y
@@ -252,7 +260,9 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             _error.Style = Resource<Style>("CaptionTextStyle");
             _error.Foreground = Resource<Brush>("MeterHighBrush");
             _cancel.Style = Resource<Style>("ToolButtonStyle");
-            ToolTipService.SetToolTip(_cancel, "Cancelar la exportación");
+            string cancelLabel = owner._text.Get("Export.Jobs.Cancel");
+            ToolTipService.SetToolTip(_cancel, cancelLabel);
+            AutomationProperties.SetName(_cancel, cancelLabel);
             _cancel.Click += (_, _) => owner.AfterClick(() => owner._jobs?.Cancel(entry));
 
             var thumbFrame = new Border
@@ -301,8 +311,8 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             _status.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
             _status.Text = running ? ""
                 : position > 0
-                    ? $"En cola · {position}.º" + (_owner._jobs?.IsPaused == true ? " · la cola está en pausa" : "")
-                    : ExportText.Status(progress) + (progress.State == ExportJobState.Completed && _entry.Job?.MeasuredNote is { } note ? $" · {note}" : "");
+                    ? ExportJobsText.QueuePosition(_owner._text, position, _owner._jobs?.IsPaused == true)
+                    : ExportJobsText.Status(_owner._text, progress, progress.State == ExportJobState.Completed ? _owner.Measurement(_entry) : null);
             _cancel.Visibility = progress.State.IsFinished() ? Visibility.Collapsed : Visibility.Visible;
             if (_entry.Thumbnail is { } thumbnail && !ReferenceEquals(thumbnail, _shownThumbnail))
             {
@@ -324,14 +334,14 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             {
                 if (progress.PassCount > 1)
                 {
-                    _operation.SetPhase(progress.Pass, progress.PassCount, "Exportando");
+                    _operation.SetPhase(progress.Pass, progress.PassCount, _owner._text.Get("Export.Jobs.Encoding"));
                 }
 
-                _operation.Report(progress.Fraction, ExportText.Number(progress.FramesPerSecond, 0) + " fps");
+                _operation.Report(progress.Fraction, _owner._text.Format("Export.Jobs.Fps", ExportText.Number(progress.FramesPerSecond, 0)));
             }
             else
             {
-                _operation.Report(null, ExportText.State(progress));
+                _operation.Report(null, ExportJobsText.State(_owner._text, progress));
             }
         }
 
@@ -342,8 +352,8 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             switch (state)
             {
                 case ExportJobState.Completed:
-                    AddAction("Abrir carpeta", () => _owner.OpenFolder(_entry));
-                    AddAction("Reproducir", () => _owner.Play(_entry));
+                    AddAction(_owner._text.Get("Export.Jobs.OpenFolder"), () => _owner.OpenFolder(_entry));
+                    AddAction(_owner._text.Get("Export.Jobs.Play"), () => _owner.Play(_entry));
                     break;
                 case ExportJobState.Failed:
                     if (_entry.Failure is { } failure)
@@ -362,23 +372,23 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
                     int waiting = jobs.Waiting.Count;
                     if (_shownPosition > 1)
                     {
-                        AddAction("Empezar antes", () => jobs.Move(_entry, earlier: true));
+                        AddAction(_owner._text.Get("Export.Jobs.MoveEarlier"), () => jobs.Move(_entry, earlier: true));
                     }
 
                     if (_shownPosition < waiting)
                     {
-                        AddAction("Empezar después", () => jobs.Move(_entry, earlier: false));
+                        AddAction(_owner._text.Get("Export.Jobs.MoveLater"), () => jobs.Move(_entry, earlier: false));
                     }
 
                     return;
                 case ExportJobState.Canceled:
-                    AddAction("Volver a exportar", () => _owner._jobs?.Retry(_entry, current: _owner._services?.Session.Project));
+                    AddAction(_owner._text.Get("Export.Jobs.Retry"), () => _owner._jobs?.Retry(_entry, current: _owner._services?.Session.Project));
                     break;
                 default:
                     return;
             }
 
-            AddAction("Quitar", () => _owner._jobs?.Remove(_entry));
+            AddAction(_owner._text.Get("Export.Jobs.Remove"), () => _owner._jobs?.Remove(_entry));
         }
 
         private void AddAction(string text, Action run)

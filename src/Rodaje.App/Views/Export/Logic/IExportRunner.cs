@@ -1,6 +1,7 @@
 using Rodaje.Export;
 using Rodaje.Media.Export;
 using Rodaje.Media.Video;
+using Rodaje.Render.Export;
 
 namespace Rodaje.App.Views.Export;
 
@@ -45,6 +46,9 @@ public interface IExportJob : IDisposable
 
     /// <summary>Lo medido en la exportación que vale la pena decir al terminar (MaxCLL/MaxFALL); <c>null</c> si nada.</summary>
     string? MeasuredNote => null;
+
+    /// <summary>Measured HDR light levels, before presentation formatting.</summary>
+    ContentLight? MeasuredLight => null;
 
     /// <summary>Pide cancelar; el trabajo borra el temporal y pasa a <see cref="ExportJobState.Canceled"/>.</summary>
     void Cancel();
