@@ -81,6 +81,22 @@ public sealed record RelinkProbe(
 /// </param>
 public sealed record MediaRelinkTarget(string MediaId, string Path, RelinkProbe? Probe = null);
 
+/// <summary>Stable reasons for rejecting a proposed replacement without changing the original diagnostic.</summary>
+public enum RelinkProblemCode
+{
+    NoDuration,
+    NoVideo,
+    NoAudio,
+    TimecodeTooLate,
+    TooShort,
+    TakenPending,
+    TakenLinked,
+    Unreadable,
+}
+
+public sealed record RelinkProblem(RelinkProblemCode Code, string Raw, string? Name = null, string? Track = null,
+    Time? Duration = null, Time? Required = null);
+
 /// <summary>Volver a enlazar medios movidos o renombrados.</summary>
 public static class MediaRelinkEdits
 {
@@ -109,14 +125,17 @@ public static class MediaRelinkEdits
     /// Por qué <paramref name="probe"/> no puede ocupar el lugar de <paramref name="media"/>: le falta la imagen o el
     /// sonido que usan sus clips, o es más corto que lo que usan. <c>null</c> si puede.
     /// </summary>
-    public static string? CheckReplacement(Project project, MediaRef media, RelinkProbe probe)
+    public static string? CheckReplacement(Project project, MediaRef media, RelinkProbe probe) =>
+        ReplacementProblem(project, media, probe)?.Raw;
+
+    private static RelinkProblem? ReplacementProblem(Project project, MediaRef media, RelinkProbe probe)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(probe);
         if (!probe.IsStillImage && probe.Duration <= Time.Zero)
         {
-            return "El archivo no tiene duración.";
+            return new(RelinkProblemCode.NoDuration, "El archivo no tiene duración.");
         }
 
         Time shift = RebaseShift(media, probe);
@@ -130,12 +149,12 @@ public static class MediaRelinkEdits
                 {
                     if (track.Kind == TrackKind.Video && !probe.HasVideo)
                     {
-                        return $"El archivo no tiene imagen y «{media.Name}» se usa en la pista de video «{track.Name}».";
+                        return new(RelinkProblemCode.NoVideo, $"El archivo no tiene imagen y «{media.Name}» se usa en la pista de video «{track.Name}».", media.Name, track.Name);
                     }
 
                     if (track.Kind == TrackKind.Audio && !probe.HasAudio)
                     {
-                        return $"El archivo no tiene sonido y «{media.Name}» se usa en la pista de audio «{track.Name}».";
+                        return new(RelinkProblemCode.NoAudio, $"El archivo no tiene sonido y «{media.Name}» se usa en la pista de audio «{track.Name}».", media.Name, track.Name);
                     }
 
                     used = Time.Max(used, clip.SourceOut + shift);
@@ -146,11 +165,12 @@ public static class MediaRelinkEdits
 
         if (first < Time.Zero && !probe.IsStillImage)
         {
-            return $"El código de tiempo del archivo empieza después de lo que usan los clips de «{media.Name}».";
+            return new(RelinkProblemCode.TimecodeTooLate, $"El código de tiempo del archivo empieza después de lo que usan los clips de «{media.Name}».", media.Name);
         }
 
         return !probe.IsStillImage && probe.Duration < used
-            ? $"El archivo dura {probe.Duration.ToSeconds():0.##} s y los clips de «{media.Name}» usan hasta el segundo {used.ToSeconds():0.##}."
+            ? new(RelinkProblemCode.TooShort, $"El archivo dura {probe.Duration.ToSeconds():0.##} s y los clips de «{media.Name}» usan hasta el segundo {used.ToSeconds():0.##}.",
+                media.Name, Duration: probe.Duration, Required: used)
             : null;
     }
 
@@ -208,7 +228,10 @@ public static class MediaRelinkEdits
     /// proyecto o el que se eligió para otro en <paramref name="pending"/> (cambios aún sin aplicar). Las rutas se comparan
     /// sin distinguir mayúsculas (salvo dos rutas POSIX en Linux) y después de <see cref="NormalizePath"/>. <c>null</c> si está libre.
     /// </summary>
-    public static string? CheckTaken(Project project, MediaRef media, string path, IEnumerable<MediaRelinkTarget>? pending = null)
+    public static string? CheckTaken(Project project, MediaRef media, string path, IEnumerable<MediaRelinkTarget>? pending = null) =>
+        TakenProblem(project, media, path, pending)?.Raw;
+
+    public static RelinkProblem? TakenProblem(Project project, MediaRef media, string path, IEnumerable<MediaRelinkTarget>? pending = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(media);
@@ -219,7 +242,7 @@ public static class MediaRelinkEdits
             if (target.MediaId != media.Id && SamePath(target.Path, path))
             {
                 string name = project.FindMedia(target.MediaId)?.Name ?? target.MediaId;
-                return $"Ese archivo ya está elegido para «{name}»; un archivo no puede ser el de dos medios.";
+                return new(RelinkProblemCode.TakenPending, $"Ese archivo ya está elegido para «{name}»; un archivo no puede ser el de dos medios.", name);
             }
         }
 
@@ -227,7 +250,7 @@ public static class MediaRelinkEdits
         var moving = others.Select(t => t.MediaId).ToHashSet(StringComparer.Ordinal);
         MediaRef? owner = project.Media.FirstOrDefault(m =>
             m.Id != media.Id && !moving.Contains(m.Id) && SamePath(m.Path, path));
-        return owner is null ? null : $"Ese archivo ya es el de «{owner.Name}»; un archivo no puede ser el de dos medios.";
+        return owner is null ? null : new(RelinkProblemCode.TakenLinked, $"Ese archivo ya es el de «{owner.Name}»; un archivo no puede ser el de dos medios.", owner.Name);
     }
 
     /// <summary>
@@ -238,20 +261,22 @@ public static class MediaRelinkEdits
     public static MediaRelinkTarget TargetFor(
         Project project, MediaRef media, string path, RelinkProbe probe, Time? durationTolerance = null, IEnumerable<MediaRelinkTarget>? pending = null)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        if (CheckTaken(project, media, path, pending) is { } taken)
-        {
-            throw new EditException(taken);
-        }
+        (MediaRelinkTarget? target, RelinkProblem? problem) = CheckTarget(project, media, path, probe, durationTolerance, pending);
+        return target ?? throw new EditException(problem!.Raw);
+    }
 
-        if (CheckReplacement(project, media, probe) is { } problem)
+    public static (MediaRelinkTarget? Target, RelinkProblem? Problem) CheckTarget(
+        Project project, MediaRef media, string path, RelinkProbe probe, Time? durationTolerance = null, IEnumerable<MediaRelinkTarget>? pending = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if ((TakenProblem(project, media, path, pending) ?? ReplacementProblem(project, media, probe)) is { } problem)
         {
-            throw new EditException(problem);
+            return (null, problem);
         }
 
         RelinkProbe expected = RelinkProbe.Of(media);
         bool same = !expected.IsProvisional && probe.Matches(expected, durationTolerance ?? DefaultDurationTolerance);
-        return new MediaRelinkTarget(media.Id, path, same ? null : probe);
+        return (new MediaRelinkTarget(media.Id, path, same ? null : probe), null);
     }
 
     /// <summary>

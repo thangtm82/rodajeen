@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Collab;
 using Rodaje.App.Services.Crashes;
 using Rodaje.Core.Commands;
@@ -91,11 +92,18 @@ public sealed partial class MediaRelinkService
     public async Task<(MediaRelinkTarget? Target, string? Problem)> CheckFileAsync(
         Project project, MediaRef media, string path, IReadOnlyCollection<MediaRelinkTarget>? pending = null)
     {
+        (MediaRelinkTarget? target, RelinkProblem? problem) = await CheckFileDetailsAsync(project, media, path, pending);
+        return (target, problem?.Raw);
+    }
+
+    internal async Task<(MediaRelinkTarget? Target, RelinkProblem? Problem)> CheckFileDetailsAsync(
+        Project project, MediaRef media, string path, IReadOnlyCollection<MediaRelinkTarget>? pending = null)
+    {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(path);
         List<MediaRelinkTarget> others = [.. pending ?? []];
-        if (MediaRelinkEdits.CheckTaken(project, media, path, others) is { } taken)
+        if (MediaRelinkEdits.TakenProblem(project, media, path, others) is { } taken)
         {
             return (null, taken);
         }
@@ -103,17 +111,11 @@ public sealed partial class MediaRelinkService
         RelinkProbe? probe = await Task.Run(() => Probe(path));
         if (probe is null)
         {
-            return (null, $"«{Path.GetFileName(path)}» no se puede leer como video, audio o imagen.");
+            string name = Path.GetFileName(path);
+            return (null, new(RelinkProblemCode.Unreadable, $"«{name}» no se puede leer como video, audio o imagen.", name));
         }
 
-        try
-        {
-            return (MediaRelinkEdits.TargetFor(project, media, path, probe, SearchOptions.DurationTolerance, others), null);
-        }
-        catch (EditException ex)
-        {
-            return (null, ex.Message);
-        }
+        return MediaRelinkEdits.CheckTarget(project, media, path, probe, SearchOptions.DurationTolerance, others);
     }
 
     /// <summary>
@@ -214,7 +216,8 @@ public sealed partial class MediaRelinkService
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(missing);
         ArgumentNullException.ThrowIfNull(action);
-        session.Notify(NotificationSeverity.Warning, missing.Count == 1 ? "Falta un medio" : "Faltan medios", Describe(missing),
+        var text = new RelinkText(UiText.Current);
+        session.Notify(NotificationSeverity.Warning, missing.Count == 1 ? text.Get("One") : text.Format("Many", missing.Count), text.MissingBody(missing),
             action, isStale: () => missing.All(m => session.Project.FindMedia(m.Id) is null));
     }
 
@@ -234,16 +237,20 @@ public sealed partial class MediaRelinkService
     /// El nombre que se enseña de un medio que falta: su nombre en el proyecto; si no tiene, el del archivo; y si tampoco
     /// (o la ruta es la de relleno de una sala, que acaba en el id interno), <see cref="UnnamedMedia"/>.
     /// </summary>
-    public static string DisplayName(MediaRef media)
+    public static string DisplayName(MediaRef media) => DisplayName(media, out _);
+
+    internal static string DisplayName(MediaRef media, out bool unnamed)
     {
         ArgumentNullException.ThrowIfNull(media);
         if (!string.IsNullOrWhiteSpace(media.Name))
         {
+            unnamed = false;
             return media.Name.Trim();
         }
 
         string file = MediaRelinkSearch.FileName(media.Path);
-        return file.Length == 0 || MediaPlaceholders.IsPlaceholder(media) ? UnnamedMedia : file;
+        unnamed = file.Length == 0 || MediaPlaceholders.IsPlaceholder(media);
+        return unnamed ? UnnamedMedia : file;
     }
 
     /// <summary>La ruta que se enseña debajo del nombre; <c>null</c> si no hay o es la de relleno de una sala.</summary>
