@@ -133,6 +133,8 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         SetLabel(DetailsToggle, _text.Get("Library.Control.Details"), _text.Get("Library.Control.DetailsTip"));
         SetLabel(UpButton, _text.Get("Library.Control.ParentFolder"), _text.Get("Library.Control.ParentFolderTip"));
 
+        EmptyAudioText.Text = _text.Get("Library.Empty.Audio");
+        SetHeading(PackageSoundsHeading, LibrarySoundCommands.Get(_text, "Heading"));
         SetHeading(ResolutionHeading, _text.Get("Library.Column.Resolution"));
         SetHeading(DurationHeading, _text.Get("Library.Column.Duration"));
         SetHeading(FrameRateHeading, _text.Get("Library.Column.FrameRate"));

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
+using Rodaje.App.Views.Library.Logic;
 using Rodaje.App.Services.Packages;
 using Rodaje.App.Tests.Support;
 using Rodaje.App.Views.Export;
@@ -75,6 +77,62 @@ public sealed class SoundsAndExportPresetsTests : IDisposable
         Assert.Null(SoundDrag.Resolve(scan, "no es una referencia", out string? invalid));
         Assert.NotNull(invalid);
     }
+
+    [Theory]
+    [InlineData("en", "The sound reference is invalid.", "is missing", "Technical details:", "Add sound")]
+    [InlineData("es", "La referencia del sonido no es válida.", "Falta el paquete", "Detalles técnicos:", "Añadir sonido")]
+    public void DiagAndHistoryKeepPackageIdentityAndProjectCopiesAcrossLocales(
+        string locale, string referenceError, string missingText, string technical, string historyText) => UiThread.Run(async () =>
+    {
+        const string reference = "rodaje-sonidos-prueba@1.0.0/golpe";
+        UiText text = new(locale);
+        PackageScan scan = Install();
+        var tile = Assert.Single(LibraryElements.For(text, LibraryCategory.Audio, scan), item => item.Reference == reference);
+        Assert.Equal("Golpe", tile.Name);
+        Assert.Equal("Sonidos de prueba", tile.Source);
+
+        Assert.Null(SoundDrag.ResolveDetailed(scan, "invalid", out SoundIssue? invalid));
+        Assert.Equal(referenceError, LibrarySoundCommands.Issue(text, invalid, ""));
+        Assert.Null(SoundDrag.ResolveDetailed(scan, "rodaje-sonidos-prueba@1.0.0/ausente", out SoundIssue? missingItem));
+        Assert.Equal(SoundIssueKind.MissingSound, missingItem!.Kind);
+        Assert.Contains("rodaje-sonidos-prueba", LibrarySoundCommands.Issue(text, missingItem, ""));
+        Assert.Null(SoundDrag.ResolveDetailed(scan, "rodaje-sonidos-prueba@1.0.0/roto", out SoundIssue? damaged));
+        string error = LibrarySoundCommands.Issue(text, damaged, "");
+        Assert.Contains(technical, error);
+        Assert.Contains("Roto", error);
+        Assert.NotEmpty(damaged!.Detail!);
+        Assert.Contains(damaged.Detail!, error);
+
+        var sound = Assert.IsType<PackageSound>(SoundDrag.ResolveDetailed(scan, reference, out SoundIssue? healthy));
+        Assert.Null(healthy);
+        string folder = Path.Combine(_root, "Dự án thử.medios");
+        string copy = SoundDrag.CopyInto(sound, folder);
+        byte[] original = File.ReadAllBytes(sound.FilePath);
+        Assert.Equal(original, File.ReadAllBytes(copy));
+        Assert.Equal(Path.Combine(folder, "sonidos", "rodaje-sonidos-prueba-golpe.wav"), copy);
+
+        var session = new EditorSession(new FakePlayback(), new FakeProber(), new FakeDialogs(), new SequentialIdGenerator());
+        Assert.True(session.InsertSound(copy, sound, Time.Zero, null));
+        var inserted = session.Sequence.GetClip(session.SelectedClipIds[0]);
+        Assert.Equal(EditorSession.SoundsTrackName, inserted.Track.Name);
+        Assert.Equal("Golpe", session.Project.FindMedia(inserted.Clip.MediaId)!.Name);
+        HistoryEntry entry = session.HistoryEntries[^1];
+        Assert.Equal("Añadir sonido", entry.Description);
+        Assert.Equal(historyText, entry.Caption.Display(text, entry.Description));
+
+        Directory.Delete(Path.Combine(_root, "p", "rodaje-sonidos-prueba"), recursive: true);
+        var after = PackageLibrary.Scan(new PackageLocations(Path.Combine(_root, "p"), Path.Combine(_root, "m"),
+            Path.Combine(_root, "propios"), []), "rodaje");
+        Assert.Empty(LibraryElements.For(text, LibraryCategory.Audio, after));
+        Assert.Null(SoundDrag.ResolveDetailed(after, reference, out SoundIssue? missing));
+        string warning = LibrarySoundCommands.Issue(text, missing, "");
+        Assert.Contains(missingText, warning);
+        Assert.Contains("rodaje-sonidos-prueba", warning);
+        Assert.Equal(copy, session.Project.FindMedia(inserted.Clip.MediaId)!.Path);
+        Assert.Equal(original, File.ReadAllBytes(copy));
+        session.History.Undo();
+        Assert.DoesNotContain(session.Project.Media, m => m.Path == copy);
+    });
 
     [Fact]
     public void Package_export_presets_become_dialog_presets_that_validate()

@@ -93,7 +93,7 @@ public static class LibraryElements
         LibraryCategory.Text => "Mis estilos de texto",
         LibraryCategory.Effects => "Mis efectos",
         LibraryCategory.Filters => UiText.Current.Get("Inspector.Filters.Preset.LibraryTitle"),
-        LibraryCategory.Audio => "Mis sonidos",
+        LibraryCategory.Audio => UiText.Current.Get("Library.Sound.OwnTitle"),
         LibraryCategory.MotionTemplates => "Mis plantillas",
         _ => "Mis transiciones",
     };
@@ -118,9 +118,13 @@ public static class LibraryElements
                     continue;
                 }
 
-                string source = category == LibraryCategory.Filters
-                    ? FilterPresetText.Source(text, entry.Package.Origin == PackageOrigin.Own, entry.Package.Manifest.Name)
-                    : entry.Package.Origin == PackageOrigin.Own ? "Mío" : entry.Package.Manifest.Name;
+                bool own = entry.Package.Origin == PackageOrigin.Own;
+                string source = category switch
+                {
+                    LibraryCategory.Filters => FilterPresetText.Source(text, own, entry.Package.Manifest.Name),
+                    LibraryCategory.Audio when own => text.Get("Library.Sound.OwnSource"),
+                    _ => own ? "Mío" : entry.Package.Manifest.Name,
+                };
                 elements.Add(new LibraryElement(entry.Item.Name, entry.Item.Description ?? "", source, entry.Reference.ToString(), true, entry.Package.Origin, kind)
                 {
                     LegacyReference = entry.LegacyReference?.ToString(),

@@ -43,8 +43,10 @@ public sealed partial class EditorSession
                 ? target.Id
                 : TimelineEdits.AddTrack(ctx, TrackKind.Audio, ctx.Sequence.AudioTracks.Count, trackName);
             return TimelineEdits.InsertMedia(ctx, media.Id, Time.Zero, media.Duration, id, start, PlacementMode.Strict);
-        }, _ids);
-        ICommand command = existing is null ? new CompositeCommand("Añadir sonido", [new AddMediaCommand(media), place]) : place;
+        }, _ids) { HistoryLabelId = "InsertPackageSound" };
+        ICommand command = existing is null
+            ? new CompositeCommand("Añadir sonido", [new AddMediaCommand(media), place]) { HistoryLabelId = "InsertPackageSound" }
+            : place;
         if (!Execute(command))
         {
             return false;
