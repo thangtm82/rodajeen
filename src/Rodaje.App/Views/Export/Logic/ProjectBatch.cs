@@ -5,11 +5,22 @@ using Rodaje.Export;
 namespace Rodaje.App.Views.Export;
 
 /// <summary>Lo que entra a la cola al exportar otros proyectos y lo que se saltó, con el porqué.</summary>
-public sealed record ProjectBatchPlan(IReadOnlyList<ExportRequest> Requests, IReadOnlyList<(string ProjectPath, string Problem)> Skipped)
+public sealed record ProjectBatchPlan(IReadOnlyList<ExportRequest> Requests, IReadOnlyList<ProjectBatchSkip> Skipped)
 {
     /// <summary>Una línea por salida, para confirmar antes de encolar.</summary>
     public IEnumerable<string> OutputNames => Requests.Select(r => Path.GetFileName(r.OutputPath));
 }
+
+/// <summary>Motivos del propio lote; los errores del lector conservan su mensaje original.</summary>
+public enum ProjectBatchSkipReason
+{
+    InvalidPath,
+    OpenProject,
+    ReadFailed,
+    NoSequence,
+}
+
+public sealed record ProjectBatchSkip(string ProjectPath, string Problem, ProjectBatchSkipReason Reason);
 
 /// <summary>
 /// «Exportar otros proyectos…»: varios archivos <c>.rodaje</c> entran a la cola con los ajustes de ahora, cada uno con su
@@ -37,7 +48,7 @@ public static class ProjectBatch
         }
 
         var requests = new List<ExportRequest>();
-        var skipped = new List<(string, string)>();
+        var skipped = new List<ProjectBatchSkip>();
         var used = new HashSet<string>(pendingOutputs ?? [], StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string? open = openProjectPath is null ? null : FullPath(openProjectPath);
@@ -45,7 +56,7 @@ public static class ProjectBatch
         {
             if (FullPath(projectPath) is not { } full)
             {
-                skipped.Add((projectPath, "la ruta no es válida"));
+                skipped.Add(new(projectPath, "la ruta no es válida", ProjectBatchSkipReason.InvalidPath));
                 continue;
             }
 
@@ -56,7 +67,7 @@ public static class ProjectBatch
 
             if (open is not null && string.Equals(open, full, StringComparison.OrdinalIgnoreCase))
             {
-                skipped.Add((full, "es el proyecto abierto: expórtalo con el botón Exportar"));
+                skipped.Add(new(full, "es el proyecto abierto: expórtalo con el botón Exportar", ProjectBatchSkipReason.OpenProject));
                 continue;
             }
 
@@ -67,13 +78,13 @@ public static class ProjectBatch
             }
             catch (Exception ex) when (ex is ProjectFormatException or IOException or UnauthorizedAccessException)
             {
-                skipped.Add((full, ex.Message));
+                skipped.Add(new(full, ex.Message, ProjectBatchSkipReason.ReadFailed));
                 continue;
             }
 
             if (project.Sequences.Count == 0)
             {
-                skipped.Add((full, "no tiene ninguna secuencia"));
+                skipped.Add(new(full, "no tiene ninguna secuencia", ProjectBatchSkipReason.NoSequence));
                 continue;
             }
 
