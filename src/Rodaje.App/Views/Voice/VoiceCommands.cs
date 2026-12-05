@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
@@ -9,7 +10,7 @@ namespace Rodaje.App.Views.Voice;
 internal static partial class VoiceCommands
 {
     public const string TextToSpeech = "voice.textToSpeech";
-    public const string Label = "Texto a voz…";
+    public static string Label => UiText.Current.Get("Voice.Action");
 
     /// <summary>«Grabar voz en off…»: en la barra de herramientas y, con su pista, en la cabecera de cada pista de audio.</summary>
     public const string VoiceOver = "audio.voiceOver";
@@ -54,5 +55,5 @@ internal static partial class VoiceCommands
     }
 
     private static void Run(EditorServices services) =>
-        UiTask.Run(services.LongActions.RunAsync(TextToSpeech, "Texto a voz", scope => VoiceDialog.ShowAsync(services, scope)));
+        UiTask.Run(services.LongActions.RunAsync(TextToSpeech, UiText.Current.Get("Voice.Title"), scope => VoiceDialog.ShowAsync(services, scope)));
 }

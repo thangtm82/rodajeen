@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+
 namespace Rodaje.App.Services;
 
 /// <summary>
@@ -32,6 +34,16 @@ public static class GeneratedMedia
             : projectFile is { Length: > 0 }
                 ? $"Junto al proyecto ({Path.GetFileNameWithoutExtension(projectFile)}{FolderSuffix})"
                 : "En los datos de Rodaje hasta que guardes el proyecto";
+
+    internal static string LocationLabel(UiText text, string? projectFile, string? chosen)
+    {
+        string folder = IsChosen(chosen)
+            ? Path.GetFullPath(chosen!)
+            : projectFile is { Length: > 0 }
+                ? text.Format("GeneratedFolder.Project", Path.GetFileNameWithoutExtension(projectFile) + FolderSuffix)
+                : text.Get("GeneratedFolder.Unsaved");
+        return text.Format("GeneratedFolder.SaveIn", folder);
+    }
 
     public static bool IsChosen(string? chosen) => chosen is { Length: > 0 } && Path.IsPathFullyQualified(chosen);
 }

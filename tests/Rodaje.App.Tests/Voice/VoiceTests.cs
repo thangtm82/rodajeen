@@ -1,12 +1,15 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Voice;
 using Rodaje.App.Tests.Support;
 using Rodaje.Core.Model;
+using Rodaje.Core.Serialization;
 using Rodaje.Core.Timing;
 using Rodaje.Engine.Timeline;
+using Rodaje.Media.Ai;
 using Rodaje.Modules.Protocol;
 
 namespace Rodaje.App.Tests.Voice;
@@ -176,7 +179,10 @@ public class VoiceTests
     public async Task SinTextoNoLlamaAlModulo()
     {
         using var call = new FakeVoiceCall();
-        await Assert.ThrowsAsync<VoiceException>(() => VoiceSynthesis.SynthesizeAsync(call, new VoiceSettings("   ")));
+        VoiceException error = await Assert.ThrowsAsync<VoiceException>(() => VoiceSynthesis.SynthesizeAsync(call, new VoiceSettings("   ")));
+        Assert.Equal(VoiceFailure.NoText, error.Failure);
+        Assert.Equal("Enter the script you want read aloud.", new VoiceText(new UiText("en")).Failure(error, readingVoices: false));
+        Assert.Equal(error.Message, new VoiceText(new UiText("es")).Failure(error, readingVoices: false));
         Assert.Empty(call.Calls);
     }
 
@@ -264,6 +270,7 @@ public class VoiceTests
         Assert.True(session.InsertGeneratedVoice(first, Hola, 24_000, 24_000));
         string id = session.SelectedClipIds[0];
         string oldMedia = session.Sequence.FindClip(id)!.Value.Clip.MediaId;
+        string before = ProjectSerializer.Serialize(session.Project);
         int steps = session.History.Count;
 
         VoiceSettings changed = Hola with { Voice = "ef_dora" };
@@ -275,10 +282,14 @@ public class VoiceTests
         Assert.Equal((S(1), S(2.5)), (clip.Start, clip.End));
         Assert.Null(session.Project.FindMedia(oldMedia));
         Assert.Equal("ef_dora", session.SelectedGeneratedVoice()!.Value.Settings.Voice);
+        HistoryEntry entry = Assert.Single(session.HistoryEntries, e => e.IsCurrent);
+        Assert.Equal("Regenerar voz", entry.Description);
+        Assert.Equal("Regenerate voice", entry.Display(new UiText("en")));
 
         Assert.True(session.Undo());
         Assert.Equal(oldMedia, session.Sequence.FindClip(id)!.Value.Clip.MediaId);
         Assert.NotNull(session.Project.FindMedia(oldMedia));
+        Assert.Equal(before, ProjectSerializer.Serialize(session.Project));
     });
 
     [Fact]
@@ -299,6 +310,119 @@ public class VoiceTests
 
         Assert.Equal(steps, session.History.Count);
         Assert.Equal(S(13), session.Sequence.FindClip(first)!.Value.Clip.End);
+    });
+
+    [Theory]
+    [InlineData("en", "Spanish (Latin America)", "Tấm bia bạc (female)", "1.20×", "+1.5 semitones", "1.5 s", "about 20 s", "2 threads", "Technical details:", "Insert generated voice")]
+    [InlineData("es", "Español (Latinoamérica)", "Tấm bia bạc (mujer)", "1,20×", "+1,5 semitonos", "1,5 s", "unos 20 s", "2 hilos", "Detalles técnicos:", "Insertar voz")]
+    public void LocalizedLabelsDoNotRewriteModuleNamesOrNumbers(
+        string locale, string spoken, string speaker, string speed, string pitch, string pause,
+        string estimate, string device, string details, string history) => UiThread.Run(async () =>
+    {
+        var text = new UiText(locale);
+        var ui = new VoiceText(text);
+        Assert.Equal(spoken, ui.Language(new VoiceLanguage("es-419", "Native module label")));
+        Assert.Equal("Tên tự đặt {0}", ui.Language(new VoiceLanguage("xyz", "Tên tự đặt {0}")));
+        Assert.Equal(speaker, ui.Speaker(new VoiceInfo("test", "Tấm bia bạc", ["es-419"], "f", "engine", "lic")));
+        Assert.Equal(speed, ui.Speed(1.2));
+        Assert.Equal(pitch, ui.Pitch(1.5));
+        Assert.Equal(pause, ui.Seconds(1.5));
+        var advice = new AiEstimate(21, "voice|kokoro|cpu", "legacy label", Measured: true);
+        string adviceLabel = ui.Advice(advice, threads: 2);
+        Assert.Contains(estimate, adviceLabel, StringComparison.Ordinal);
+        Assert.Contains(device, adviceLabel, StringComparison.Ordinal);
+        Assert.DoesNotContain(advice.Where, adviceLabel, StringComparison.Ordinal);
+        const string provider = "provider {0} - dữ liệu";
+        Assert.Contains(details + " " + provider, ui.Failure(new ModuleException(provider), readingVoices: false), StringComparison.Ordinal);
+        Assert.Contains(details + " " + provider, ui.Failure(new ModuleException(provider), readingVoices: true), StringComparison.Ordinal);
+
+        using var dir = new TempDirectory();
+        string projectFile = dir.File("Tấm bia bạc.rodaje");
+        Assert.Contains("Tấm bia bạc.medios", GeneratedMedia.LocationLabel(text, projectFile, null), StringComparison.Ordinal);
+        Assert.Contains(dir.Path, GeneratedMedia.LocationLabel(text, projectFile, dir.Path), StringComparison.Ordinal);
+        EditorSession session = await OneClip();
+        string before = ProjectSerializer.Serialize(session.Project);
+        string wav = VoiceFiles.Save(GeneratedMedia.Folder(projectFile, null), Hola, new SynthesizedVoice(new float[24_000], 24_000, [], []));
+        Assert.True(session.InsertGeneratedVoice(wav, Hola, 24_000, 24_000));
+        HistoryEntry action = Assert.Single(session.HistoryEntries, e => e.IsCurrent);
+        Assert.Equal("Insertar voz", action.Description);
+        Assert.Equal(history, action.Display(text));
+        Assert.True(session.Undo());
+        Assert.Equal(before, ProjectSerializer.Serialize(session.Project));
+    });
+
+    [Fact]
+    public async Task PauseMarkupAndFullSamplesSurviveTheDeliveryFallback()
+    {
+        using var dir = new TempDirectory();
+        VoiceSettings script = new("Made of stone. [pause 1] Made of silver.", "en-GB", "bf_emma", 1.25, 0.5, 0.4, 0.2);
+        using var call = new FakeVoiceCall();
+        const int frames = 180_000;
+        call.Handler = (function, parameters, buffers) =>
+        {
+            SharedBufferRef buffer = Assert.Single(buffers!);
+            JsonElement args = parameters!.Value;
+            if (function == VoiceSynthesis.SpeakFunction)
+            {
+                Assert.Equal(script.Text, args.GetProperty("text").GetString());
+                Assert.Equal("en-GB", args.GetProperty("language").GetString());
+                Assert.Equal("bf_emma", args.GetProperty("voice").GetString());
+                Assert.Equal(1.25, args.GetProperty("speed").GetDouble());
+                Assert.True(buffer.Audio!.Frames < frames);
+                return Result("""{"sampleRate":24000,"frames":180000,"written":false,"audio":"long-take"}""");
+            }
+
+            Assert.Equal(VoiceSynthesis.DeliverFunction, function);
+            Assert.Equal("long-take", args.GetProperty("audio").GetString());
+            Assert.Equal(frames, buffer.Audio!.Frames);
+            Span<float> samples = MemoryMarshal.Cast<byte, float>(call.Map(buffer));
+            samples[0] = 0.25f;
+            samples[^1] = -0.5f;
+            return Result("{}", buffer);
+        };
+
+        SynthesizedVoice output = await VoiceSynthesis.SynthesizeAsync(call, script);
+        Assert.Equal(frames, output.Samples.Length);
+        Assert.Equal(7.5, output.Seconds);
+        string wav = VoiceFiles.Save(dir.Path, script, output);
+        byte[] bytes = File.ReadAllBytes(wav);
+        Assert.Equal(frames * sizeof(float), BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(40)));
+        Assert.Equal(-0.5f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(bytes.Length - sizeof(float))));
+        Assert.Equal(script, VoiceFiles.ReadSettings(wav));
+        Assert.Equal([VoiceSynthesis.SpeakFunction, VoiceSynthesis.DeliverFunction], call.Calls);
+    }
+
+    [Fact]
+    public void FailedLongerRegenerationRetainsTheOriginalAndTheNewWav() => UiThread.Run(async () =>
+    {
+        using var dir = new TempDirectory();
+        EditorSession session = await OneClip(new NewProjectTracks(1, 1));
+        var path = GeneratedMedia.DefaultFolder(dir.File("Tấm bia bạc.rodaje"));
+        VoiceSettings beforeSettings = new("Made of stone.", "en-GB", "bf_emma");
+        string original = VoiceFiles.Save(path, beforeSettings, new SynthesizedVoice(new float[48_000], 24_000, [], []));
+        session.UpdateTransport(PlaybackSnapshot.Empty with { Position = S(12) });
+        Assert.True(session.InsertGeneratedVoice(original, beforeSettings, 48_000, 24_000));
+        string first = Assert.Single(session.SelectedClipIds);
+        session.UpdateTransport(PlaybackSnapshot.Empty with { Position = S(14.5) });
+        VoiceSettings next = beforeSettings with { Text = "Đoạn sau" };
+        string adjacent = VoiceFiles.Save(path, next, new SynthesizedVoice(new float[24_000], 24_000, [], []));
+        Assert.True(session.InsertGeneratedVoice(adjacent, next, 24_000, 24_000));
+        string before = ProjectSerializer.Serialize(session.Project);
+        int steps = session.History.Count;
+        List<EditorNotification> notices = [];
+        session.Notified += (_, notice) => notices.Add(notice);
+
+        VoiceSettings trySettings = beforeSettings with { Text = "Made of silver." };
+        string longer = VoiceFiles.Save(path, trySettings, new SynthesizedVoice(new float[72_000], 24_000, [], []));
+        Assert.False(session.ReplaceGeneratedVoice(first, longer, trySettings, 72_000, 24_000));
+        Assert.Equal(before, ProjectSerializer.Serialize(session.Project));
+        Assert.Equal(steps, session.History.Count);
+        Assert.True(File.Exists(longer));
+        Assert.Equal(trySettings, VoiceFiles.ReadSettings(longer));
+        Assert.Equal(beforeSettings, VoiceFiles.ReadSettings(original));
+        EditorNotification warning = Assert.Single(notices);
+        Assert.Contains(longer, warning.Message, StringComparison.Ordinal);
+        Assert.Contains("Đoạn sau", warning.Message, StringComparison.Ordinal);
     });
 
     [Fact]

@@ -1,6 +1,7 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Relink;
@@ -15,12 +16,12 @@ internal sealed class GeneratedFolderRow
 {
     private readonly EditorServices _services;
     private readonly TextBlock _path = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8, IsTextSelectionEnabled = true };
-    private readonly HyperlinkButton _reset = new() { Content = "Junto al proyecto", Padding = new Thickness(0) };
+    private readonly HyperlinkButton _reset = new() { Content = UiText.Current.Get("GeneratedFolder.Beside"), Padding = new Thickness(0) };
 
     public GeneratedFolderRow(EditorServices services)
     {
         _services = services;
-        var change = new HyperlinkButton { Content = "Cambiar…", Padding = new Thickness(0) };
+        var change = new HyperlinkButton { Content = UiText.Current.Get("GeneratedFolder.Change"), Padding = new Thickness(0) };
         change.Click += (_, _) => Pick();
         _reset.Click += (_, _) => Set(null);
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
@@ -43,7 +44,7 @@ internal sealed class GeneratedFolderRow
         XamlRoot? root = Element.XamlRoot;
         nint owner = root?.ContentIslandEnvironment is { } environment ? Win32Interop.GetWindowFromWindowId(environment.AppWindowId) : 0;
         string current = GeneratedMedia.Folder(_services.Session.FilePath, _services.Settings.Current.GeneratedMediaFolder);
-        if (FolderDialog.Pick(owner, "Carpeta para los medios que genera Rodaje", Directory.Exists(current) ? current : null) is { } picked)
+        if (FolderDialog.Pick(owner, UiText.Current.Get("GeneratedFolder.Pick"), Directory.Exists(current) ? current : null) is { } picked)
         {
             Set(picked);
         }
@@ -58,7 +59,7 @@ internal sealed class GeneratedFolderRow
     private void Refresh()
     {
         string? chosen = _services.Settings.Current.GeneratedMediaFolder;
-        _path.Text = "Se guarda en: " + GeneratedMedia.Describe(_services.Session.FilePath, chosen);
+        _path.Text = GeneratedMedia.LocationLabel(UiText.Current, _services.Session.FilePath, chosen);
         _reset.Visibility = GeneratedMedia.IsChosen(chosen) ? Visibility.Visible : Visibility.Collapsed;
     }
 }

@@ -69,6 +69,15 @@ public sealed class TextTests
     }
 
     [Fact]
+    public void English_pause_markup_adds_one_second_after_the_sentence_pause()
+    {
+        List<Sentence> sentences = Script.Parse("Made of stone. [pause 1] Made of silver.", Language.EnglishUk, 0.4, 0);
+        Assert.Equal(2, sentences.Count);
+        Assert.Equal(1.4, sentences[0].PauseAfter, 6);
+        Assert.Equal("Made of silver.", sentences[1].Source);
+    }
+
+    [Fact]
     public void A_long_sentence_is_split_into_chunks_that_fit_the_model()
     {
         string text = string.Join(", ", Enumerable.Repeat("el murciélago comía kiwi con cardillo en la universidad", 20)) + ".";
