@@ -28,7 +28,7 @@ internal sealed partial class ExportView
 
         EditorSession session = _services.Session;
         string? projectFolder = session.FilePath is { } file ? Path.GetDirectoryName(file) : null;
-        IReadOnlyList<string> picked = FileDialogs.Open(_hwnd, "Exportar otros proyectos", multiple: true, projectFolder, FileDialogs.ProjectFilter);
+        IReadOnlyList<string> picked = FileDialogs.Open(_hwnd, BatchText("Title"), multiple: true, projectFolder, FileDialogs.ProjectFilter);
         if (picked.Count == 0)
         {
             return;
@@ -42,36 +42,36 @@ internal sealed partial class ExportView
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudieron preparar los proyectos", ex.Message);
+            session.Notify(NotificationSeverity.Warning, BatchText("CannotPrepare"), ex.Message);
             return;
         }
 
-        string skipped = string.Join("\n", plan.Skipped.Select(s => $"• {Path.GetFileName(s.ProjectPath)}: {s.Problem}"));
+        string skipped = string.Join("\n", plan.Skipped.Select(s => ProjectBatchText.SkipLine(_text, s)));
         if (plan.Requests.Count == 0)
         {
-            session.Notify(NotificationSeverity.Warning, "Ningún proyecto para exportar", skipped);
+            session.Notify(NotificationSeverity.Warning, BatchText("NoProjects"), skipped);
             return;
         }
 
-        string presetName = model.Presets.FirstOrDefault(p => p.Id == model.PresetId)?.Name ?? "Personalizado";
+        string presetName = ProjectBatchText.Preset(_text, model.Presets.FirstOrDefault(p => p.Id == model.PresetId));
         var text = new StackPanel { Spacing = 8 };
         text.Children.Add(new TextBlock
         {
-            Text = $"{plan.Requests.Count} {(plan.Requests.Count == 1 ? "proyecto" : "proyectos")} con «{presetName}», la secuencia entera de cada uno, "
-                + "junto a su archivo .rodaje (con un número si ya existe); rango y recorte, los de cada proyecto. Rendimiento y subtítulos, los de ahora.",
+            Text = ProjectBatchText.Summary(_text, plan.Requests.Count, presetName),
             TextWrapping = TextWrapping.Wrap,
         });
         text.Children.Add(new TextBlock { Text = string.Join("\n", plan.OutputNames.Select(n => "• " + n)), TextWrapping = TextWrapping.Wrap });
         if (plan.Skipped.Count > 0)
         {
-            text.Children.Add(new TextBlock { Text = "Se saltan:\n" + skipped, TextWrapping = TextWrapping.Wrap, Opacity = 0.7 });
+            text.Children.Add(new TextBlock { Text = BatchText("SkippedList") + "\n" + skipped, TextWrapping = TextWrapping.Wrap, Opacity = 0.7 });
         }
 
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Exportar otros proyectos",
+            XamlRoot = XamlRoot, Title = BatchText("Title"),
             Content = new ScrollViewer { Content = text, MaxHeight = 420 },
-            PrimaryButtonText = "Exportar", CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Primary,
+            PrimaryButtonText = ExportDialogText.Get(_text, "ExportButton"),
+            CloseButtonText = ExportDialogText.Get(_text, "CancelAction"), DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary)
         {
@@ -80,8 +80,10 @@ internal sealed partial class ExportView
 
         IReadOnlyList<ExportEntry> entries = _jobs.EnqueueRange(plan.Requests);
         Started?.Invoke(this, entries[0]);
-        session.Notify(NotificationSeverity.Informational, "Exportando otros proyectos",
-            $"{entries.Count} en la cola; el avance y el orden están en Trabajos." + (plan.Skipped.Count > 0 ? $" Se saltaron {plan.Skipped.Count}." : ""));
+        session.Notify(NotificationSeverity.Informational, BatchText("QueuedTitle"),
+            ProjectBatchText.Queued(_text, entries.Count, plan.Skipped.Count));
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    private string BatchText(string key) => ProjectBatchText.Format(_text, key);
 }
