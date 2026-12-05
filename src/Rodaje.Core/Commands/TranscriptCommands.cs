@@ -23,6 +23,9 @@ public sealed class EditTranscriptCommand : ICommand
 
     public string Description { get; }
 
+    /// <summary>Identificador opcional para mostrar la acción localizada en el historial.</summary>
+    public string? HistoryLabelId { get; init; }
+
     public void Apply(Project project)
     {
         ArgumentNullException.ThrowIfNull(project);
