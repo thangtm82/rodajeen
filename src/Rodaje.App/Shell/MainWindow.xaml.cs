@@ -194,11 +194,11 @@ internal sealed partial class MainWindow : Window, IShellHost
             {
                 Confirm = (title, message, confirm) => dialogs.ConfirmAsync(title, message, confirm),
                 ExportQueue = _exports,
-                ApproveExport = ask => dialogs.ConfirmAsync(
-                    "Exportar en el anfitrión",
-                    $"{ask.Alias} pide exportar el proyecto de la sala en este equipo:\n\n{ask.Detail}\n\n"
-                        + "El archivo se guarda en la carpeta de exportaciones de la sala, en este equipo.",
-                    "Exportar aquí"),
+                ApproveExport = ask =>
+                {
+                    var exportText = Services.Collab.CollabExportText.Current;
+                    return dialogs.ConfirmAsync(exportText.Get("Title"), exportText.Approval(ask), exportText.Get("Approval.Confirm"));
+                },
                 ApproveOriginal = (ask, cancellationToken) => Views.Collab.OriginalApproval.AskAsync(Root.XamlRoot, ask, cancellationToken),
                 OriginalCap = () => settings.Current.CollabOriginalCapBytes,
             },

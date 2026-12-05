@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Dathinel.Sala;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Collab;
 using Rodaje.App.Services.Operations;
 using Rodaje.App.Services.Settings;
@@ -174,7 +175,7 @@ public sealed class ExportShareTests
 
         Assert.Equal(1.0, progress.Snapshot().Fraction);
         // Aceptada la exportación, la fase ya no es «pidiendo permiso».
-        Assert.Equal("Exportando en el equipo de quien hospeda…", progress.Snapshot().PhaseText);
+        Assert.Equal(CollabExportText.Current.Get("OnHost"), progress.Snapshot().PhaseText);
     }
 
     [SalaFact]
@@ -194,7 +195,9 @@ public sealed class ExportShareTests
         CollabException error = await Assert.ThrowsAsync<CollabException>(() => AskAsync(guest));
 
         Assert.Single(approvals);
-        Assert.Contains("no aceptó", error.Message);
+        Assert.Contains("no aceptó", error.Message); // texto de la versión anterior, sin cambios en el cable
+        Assert.Equal("The room host declined the export.", new CollabExportText(new UiText("en")).Error(error));
+        Assert.Equal("Quien hospeda la sala no aceptó la exportación.", new CollabExportText(new UiText("es")).Error(error));
         Assert.Empty(runner.Started);
     }
 

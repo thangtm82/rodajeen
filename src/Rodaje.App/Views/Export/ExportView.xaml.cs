@@ -1198,23 +1198,24 @@ internal sealed partial class ExportView : UserControl
         ExportRange? range = model.Ranges[model.RangeIndex].Range;
         // Se cierra ya: la espera y el avance siguen en la barra de avisos, con Cancelar.
         CloseRequested?.Invoke(this, EventArgs.Empty);
+        var text = new CollabExportText(_text);
         using LongActionScope? scope = _services.LongActions.TryBegin(
-            "exportar.anfitrion", "Exportar en el anfitrión", "La exportación se hace en el equipo de quien hospeda la sala.",
+            "exportar.anfitrion", text.Get("Title"), text.Get("Explanation"),
             canCancel: true, showAfter: LongActionService.QuickOperationDelay);
         try
         {
             string fileName = await ExportShareGuest.RequestAsync(collab.Room, sequenceId, suggestedName, settings, range,
                 scope?.Operation, scope?.Token ?? CancellationToken.None);
-            session.Notify(NotificationSeverity.Success, "Exportado en el anfitrión",
-                $"«{fileName}» quedó en el equipo de quien hospeda la sala. El archivo está allí: pídeselo si lo necesitas.");
+            session.Notify(NotificationSeverity.Success, text.Get("Success.Title"),
+                fileName.Length > 0 ? text.Format("Success.Named", fileName) : text.Get("Success.Unnamed"));
         }
         catch (OperationCanceledException)
         {
-            session.Notify(NotificationSeverity.Informational, "Exportar en el anfitrión", "Cancelado: no quedó nada exportando allí.");
+            session.Notify(NotificationSeverity.Informational, text.Get("Title"), text.Get("Canceled"));
         }
         catch (CollabException ex)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudo exportar en el anfitrión", ex.Message);
+            session.Notify(NotificationSeverity.Warning, text.Get("Error.Title"), text.Error(ex));
         }
     }
 }

@@ -505,15 +505,16 @@ public sealed partial class ExportShareHost : IDisposable
     }
 
     /// <summary>««Boda.mp4» · MP4 · H.264 · 1920×1080 · 30 fps · 1:23», para el aviso de aprobación.</summary>
-    private static string Describe(string fileName, ExportSettings settings, Sequence sequence, ExportRange? range)
+    internal static string Describe(string fileName, ExportSettings settings, Sequence sequence, ExportRange? range, CollabExportText? text = null)
     {
+        text ??= CollabExportText.Current;
         List<string> parts = [$"«{fileName}»", ExportChoices.ContainerName(settings.Container)];
         if (settings.Video is { } video)
         {
             parts.Add(ExportChoices.CodecName(video.Codec));
             (int width, int height) = video.OutputSize(sequence.Width, sequence.Height);
             parts.Add($"{width}×{height}");
-            parts.Add($"{ExportText.Number((video.FrameRate ?? sequence.FrameRate).ToDouble(), 3)} fps");
+            parts.Add($"{text.FrameRate((video.FrameRate ?? sequence.FrameRate).ToDouble())} fps");
         }
         else if (settings.Audio is { } audio)
         {
@@ -715,10 +716,11 @@ public static class ExportShareGuest
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(suggestedName);
 
+        CollabExportText ui = CollabExportText.Current;
         string host = room.HostKey;
         if (host.Length == 0 || room.State.IsHost)
         {
-            throw new CollabException("Esto solo lo puede pedir quien se unió a la sala de otra persona.");
+            throw new CollabException("Esto solo lo puede pedir quien se unió a la sala de otra persona.") { Caption = new("Export.Error.GuestOnly") };
         }
 
         string id = Guid.NewGuid().ToString("N");
@@ -738,13 +740,10 @@ public static class ExportShareGuest
                 case ExportShareMessages.Progress:
                     Interlocked.Exchange(ref lastSign, Environment.TickCount64);
                     (double? fraction, string phase, bool waiting) = ExportShareMessages.ReadProgress(message);
-                    progress?.Pulse();
-                    progress?.SetWaiting(waiting);
-                    // El primer avance confirma que quien hospeda aceptó: la fase deja de ser «pidiendo permiso».
-                    progress?.SetPhase(2, 2, "Exportando en el equipo de quien hospeda…");
-                    if (phase.Length > 0 || fraction is not null)
+                    // El primer avance confirma que quien hospeda aceptó.
+                    if (progress is not null)
                     {
-                        progress?.Report(fraction, phase.Length > 0 ? phase : null);
+                        ui.Report(progress, fraction, phase, waiting);
                     }
 
                     break;
@@ -760,7 +759,10 @@ public static class ExportShareGuest
                     else
                     {
                         done.TrySetException(new CollabException(
-                            text.Length > 0 ? text : "La exportación no se pudo hacer en el equipo de quien hospeda."));
+                            text.Length > 0 ? text : "La exportación no se pudo hacer en el equipo de quien hospeda.")
+                        {
+                            Caption = ui.RemoteError(motivo, text),
+                        });
                     }
 
                     break;
@@ -772,7 +774,10 @@ public static class ExportShareGuest
             if (state.Phase is RoomPhase.Closed or RoomPhase.Ended)
             {
                 done.TrySetException(new CollabException(
-                    state.Problem is { Length: > 0 } problem ? problem : "La sala se cerró antes de terminar la exportación."));
+                    state.Problem is { Length: > 0 } problem ? problem : "La sala se cerró antes de terminar la exportación.")
+                {
+                    Caption = ui.Closed(state),
+                });
             }
         }
 
@@ -780,10 +785,11 @@ public static class ExportShareGuest
         room.StateChanged += OnState;
         try
         {
-            progress?.SetCancellable(true);
-            progress?.SetWaiting(true);
-            progress?.Report(null, "Pidiendo permiso a quien hospeda la sala…");
-            progress?.SetPhase(1, 2, "Pidiendo permiso a quien hospeda la sala…");
+            if (progress is not null)
+            {
+                ui.WaitingForApproval(progress);
+            }
+
             // El nombre sugerido viaja ya reducido a nombre de archivo: por el cable no pasa ninguna ruta.
             suggestedName = ExportShareMessages.SafeFileName(suggestedName);
             await room.SendDirectAsync(
@@ -797,7 +803,7 @@ public static class ExportShareGuest
                 TimeSpan left = SilenceTimeout - TimeSpan.FromMilliseconds(Environment.TickCount64 - lastSign);
                 if (left <= TimeSpan.Zero)
                 {
-                    throw new CollabException("Quien hospeda la sala no contestó a tiempo. Vuelve a pedir la exportación.");
+                    throw new CollabException("Quien hospeda la sala no contestó a tiempo. Vuelve a pedir la exportación.") { Caption = new("Export.Error.Timeout") };
                 }
 
                 await Task.WhenAny(done.Task, Task.Delay(left < TimeSpan.FromSeconds(1) ? left : TimeSpan.FromSeconds(1), cancellationToken))
