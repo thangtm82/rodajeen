@@ -35,6 +35,7 @@ public static partial class Edits
         ArgumentNullException.ThrowIfNull(template);
         List<SubtitleCue> copy = [.. cues];
         ClipGenerator style = template.Clone();
-        return new("Importar subtítulos", sequenceId, ctx => SubtitleEdits.ImportCues(ctx, copy, style, trackName), ids);
+        return new("Importar subtítulos", sequenceId, ctx => SubtitleEdits.ImportCues(ctx, copy, style, trackName), ids)
+            { HistoryLabelId = "ImportSubtitles" };
     }
 }

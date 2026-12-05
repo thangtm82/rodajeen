@@ -43,11 +43,15 @@ public static partial class SubtitleFiles
     }
 
     /// <summary>Lee el archivo: UTF-8 o UTF-16 con BOM, UTF-8 sin BOM y, si no es UTF-8 válido, Windows Latin 1.</summary>
-    public static SubtitleFileContent Read(string path)
+    public static SubtitleFileContent Read(string path) => ReadWithinLimit(path)
+        ?? throw new InvalidDataException($"«{Path.GetFileName(path)}» pesa más de {MaxFileBytes >> 20} MB, demasiado para ser un archivo de subtítulos.");
+
+    /// <summary>Lee como <see cref="Read"/>; devuelve nulo solo si supera el límite. Los fallos de E/S conservan su excepción.</summary>
+    public static SubtitleFileContent? ReadWithinLimit(string path)
     {
         if (new FileInfo(path).Length > MaxFileBytes)
         {
-            throw new InvalidDataException($"«{Path.GetFileName(path)}» pesa más de {MaxFileBytes >> 20} MB, demasiado para ser un archivo de subtítulos.");
+            return null;
         }
 
         byte[] bytes = File.ReadAllBytes(path);
