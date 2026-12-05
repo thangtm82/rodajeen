@@ -409,13 +409,17 @@ public sealed class TrackRequestsTests
 
         onGuest.WantTracks(["v1"]);
         await CollabHarness.Until(() => hostAsks.OwnerToAsk("v1") == "Luis", "la reserva de v1 de Luis en el anfitrión");
-        Assert.Contains("Le pediste la pista Video 1 a Luis", await hostAsks.AskAsync("v1"), StringComparison.Ordinal);
+        bool spanish = UiText.Current.Language == "es";
+        string requestText = spanish ? "Le pediste la pista Video 1 a Luis. Te avisaremos cuando la suelte."
+            : "You requested the track “Video 1” from Luis. We’ll let you know when they release it.";
+        Assert.Equal(requestText, await hostAsks.AskAsync("v1"));
         await CollabHarness.Until(() => !asked.IsEmpty, "el pedido llega a Luis");
         asked.TryDequeue(out TrackRequest? request);
         Assert.Equal("v1", request!.TrackId);
 
         await guestAsks.YieldAsync(request);
-        await CollabHarness.Until(() => told.Contains("Ya puedes editar la pista Video 1."), "el anfitrión ve que ya puede editar");
+        string availableText = spanish ? "Ya puedes editar la pista Video 1." : "You can now edit the track “Video 1”.";
+        await CollabHarness.Until(() => told.Contains(availableText), "el anfitrión ve que ya puede editar");
         await Task.Delay(500);
         Assert.False(host.Reservations.ContainsKey(Key("v1")), "con v1 aún seleccionada, Luis no vuelve a reservarla");
     }
