@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
+using Rodaje.App.Localization;
 using Rodaje.App.Views.Analysis;
 using Rodaje.App.Services;
 using Rodaje.Core.Model;
@@ -37,7 +38,7 @@ internal sealed partial class TimelineView
         foreach (string id in actionIds)
         {
             (string _, string label, string glyph) = actions[id];
-            QuickToolState state = QuickTools.State(id, session.Project, session.Sequence, selection, noiseModule, visionModule);
+            QuickToolState state = QuickTools.State(id, session.Project, session.Sequence, selection, noiseModule, visionModule, subtitleModule: false, visionText: UiText.Current);
             // Atenuado pero pulsable, como en la barra de Herramientas: un elemento desactivado no muestra su porqué.
             var item = new MenuFlyoutItem { Text = label, Icon = new FontIcon { Glyph = glyph }, Opacity = state.Available ? 1 : 0.45 };
             if (!state.Available && state.Reason is { } reason)
@@ -53,7 +54,13 @@ internal sealed partial class TimelineView
                 }
                 else
                 {
-                    session.Notify(NotificationSeverity.Informational, label.TrimEnd('…'), state.Reason ?? "");
+                    string title = id switch
+                    {
+                        QuickTools.RemoveBackground => UiText.Current.Get("Vision.RemoveTitle"),
+                        QuickTools.Reframe => UiText.Current.Get("Vision.ReframeTitle"),
+                        _ => label.TrimEnd('…'),
+                    };
+                    session.Notify(NotificationSeverity.Informational, title, state.Reason ?? "");
                 }
             };
             menu.Items.Add(item);

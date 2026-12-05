@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Effects;
@@ -23,51 +24,51 @@ namespace Rodaje.App.Views.Vision;
 /// </summary>
 internal static class VisionDialogs
 {
-    public const string RemoveBackgroundTitle = "Quitar fondo";
-    public const string ReframeTitle = "Reencuadre automático";
-
-    /// <summary>Formas del reencuadre: nombre, ancho y alto.</summary>
-    public static IReadOnlyList<(string Label, int Width, int Height)> ReframeAspects { get; } =
-        [("9:16 · vertical", 9, 16), ("1:1 · cuadrado", 1, 1), ("4:5 · retrato", 4, 5)];
+    internal const string RemoveHistory = "Quitar fondo";
+    internal const string ReframeHistory = "Reencuadre automático";
+    public static string RemoveBackgroundTitle => VisionText.Current.Get("RemoveTitle");
+    public static string ReframeTitle => VisionText.Current.Get("ReframeTitle");
 
     /// <summary>El clip de video elegido que se puede analizar, o el motivo para no hacerlo.</summary>
     public static (Clip? Clip, MediaRef? Media, string? Reason) Target(EditorSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+        VisionText text = VisionText.Current;
         foreach (string id in session.SelectedClipIds)
         {
             if (session.Sequence.FindClip(id) is { } found && found.Clip.Generator is null
                 && session.Project.FindMedia(found.Clip.MediaId) is { HasVideo: true, FrameRate: not null, Width: > 0, Height: > 0 } media)
             {
                 return found.Clip.Speed is { Freeze: true }
-                    ? (null, null, "Un fotograma congelado no se puede analizar: hazlo sobre el clip original.")
-                    : QuickTools.Locked(session.Sequence, found.Clip.Id) is { } locked ? (null, null, locked) : (found.Clip, media, null);
+                    ? (null, null, text.Get("Frozen"))
+                    : QuickTools.Locked(session.Sequence, found.Clip.Id, text.Locale) is { } locked ? (null, null, locked) : (found.Clip, media, null);
             }
         }
 
-        return (null, null, "Selecciona un clip de video.");
+        return (null, null, text.Get("ChooseVideo"));
     }
 
     public static async Task RemoveBackgroundAsync(EditorServices services, LongActionScope scope)
     {
+        VisionText text = VisionText.Current;
         EditorSession session = services.Session;
-        (IReadOnlyList<Clip> clips, IReadOnlyList<string> unusable) = QuickTools.VideoTargets(session.Project, session.Sequence, session.SelectedClipIds, vision: true);
+        (IReadOnlyList<Clip> clips, IReadOnlyList<string> unusable) = QuickTools.VideoTargets(session.Project, session.Sequence, session.SelectedClipIds, vision: true, visionText: text.Locale);
         if (clips.Count == 0 || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, RemoveBackgroundTitle, unusable is [var reason, ..] ? reason : "Selecciona un clip de video.");
+            session.Notify(NotificationSeverity.Informational, RemoveBackgroundTitle, unusable is [var reason, ..] ? reason : text.Get("ChooseVideo"));
             return;
         }
 
         if (services.Modules is not { } modules || modules.FindByFunction(VisionTools.RemoveBackgroundFunction) is not { } module)
         {
-            session.Notify(NotificationSeverity.Informational, RemoveBackgroundTitle, "Hace falta el módulo «Visión con IA». Instálalo desde Complementos › Módulos de IA.");
+            session.Notify(NotificationSeverity.Informational, RemoveBackgroundTitle, text.Get("NeedsModule"));
             return;
         }
 
         (FfmpegExecutable? ffmpeg, string? why) = await Task.Run(() => (FfmpegExecutable.TryLocate(out string? w), w));
         if (ffmpeg is null)
         {
-            session.Notify(NotificationSeverity.Error, RemoveBackgroundTitle, why ?? "No se encontró el ffmpeg.exe LGPL.");
+            session.Notify(NotificationSeverity.Error, RemoveBackgroundTitle, text.Get("NoFfmpeg") + (why is null ? "" : " " + text.Format("Details", why)));
             return;
         }
 
@@ -79,13 +80,13 @@ internal static class VisionDialogs
         panel.Children.Add(new TextBlock
         {
             Text = works.Length == 1
-                ? string.Create(SpanishNumbers.Format, $"«{works[0].Media.Name}»: {frames} fotogramas. El sujeto queda y el fondo se vuelve transparente; debajo se ve la pista de abajo.")
-                : string.Create(SpanishNumbers.Format, $"{works.Length} clips: {frames} fotogramas en total. En cada uno el sujeto queda y el fondo se vuelve transparente; debajo se ve la pista de abajo."),
+                ? text.Format("RemoveOne", works[0].Media.Name, frames)
+                : text.Format("RemoveMany", works.Length, frames),
             TextWrapping = TextWrapping.Wrap,
         });
-        var quality = new ComboBox { Header = "Calidad", Width = AnalysisUi.PreviewWidth, SelectedIndex = 0 };
-        quality.Items.Add("Normal · personas, rápido (MODNet)");
-        quality.Items.Add("Alta · bordes finos y objetos, lento (BiRefNet)");
+        var quality = new ComboBox { Header = text.Get("Quality"), Width = AnalysisUi.PreviewWidth, SelectedIndex = 0 };
+        quality.Items.Add(text.Get("QualityNormal"));
+        quality.Items.Add(text.Get("QualityHigh"));
         panel.Children.Add(quality);
         var advice = new Shared.AiAdvicePanel();
         panel.Children.Add(advice.Panel);
@@ -97,7 +98,8 @@ internal static class VisionDialogs
         var progress = new Views.Shared.OperationProgressView { Width = AnalysisUi.PreviewWidth, ShowMessage = false, ShowCancel = false, Visibility = Visibility.Collapsed, Operation = scope.Operation };
         panel.Children.Add(progress);
         panel.Children.Add(status);
-        ContentDialog dialog = AnalysisUi.Dialog(root, RemoveBackgroundTitle, "Aplicar", panel, AnalysisApplyPhase.NeedsAnalysis);
+        ContentDialog dialog = AnalysisUi.Dialog(root, RemoveBackgroundTitle, text.Get("Apply"), panel, AnalysisApplyPhase.NeedsAnalysis);
+        dialog.CloseButtonText = text.Cancel;
 
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(scope.Token);
         ModuleJob? job = null;
@@ -108,8 +110,8 @@ internal static class VisionDialogs
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         void ShowActivity()
         {
-            ModuleActivityView view = ModuleActivity.Describe(job, cancel.IsCancellationRequested,
-                works.Length == 1 ? "Recortando el sujeto" : $"Recortando el sujeto (clip {current} de {works.Length})");
+            ModuleActivityView view = text.Describe(job, cancel.IsCancellationRequested,
+                works.Length == 1 ? text.Get("Cutting") : text.Format("CuttingBatch", current, works.Length));
             status.Text = view.Text;
             scope.Report(view.IsIndeterminate ? null : OperationProgress.PhaseFraction(current, works.Length, view.Progress), view.Text);
         }
@@ -139,15 +141,16 @@ internal static class VisionDialogs
         }
 
         string sequenceId = session.SequenceId;
-        var proposal = new ModuleProposal(RemoveBackgroundTitle, sequenceId,
+        var proposal = new ModuleProposal(RemoveHistory, sequenceId,
             [.. mattes.Select(m => new PreviewMark(PreviewMarkKind.Range, m.Clip.Start, m.Clip.End, RemoveBackgroundTitle))],
-            _ => [.. mattes.Select(m => (ICommand)Edits.SetImageMask(sequenceId, m.Clip.Id, LutReference.ForFile(m.Matte.Path), m.Matte.Start))]);
+            _ => [.. mattes.Select(m => (ICommand)Edits.SetImageMask(sequenceId, m.Clip.Id, LutReference.ForFile(m.Matte.Path), m.Matte.Start))])
+            { HistoryLabelId = "VisionRemoveBackground" };
         if (Apply(services, proposal))
         {
             mattes.ForEach(m => (services.Content as EffectContent)?.ForgetMatte(m.Matte.Path));
             session.Notify(NotificationSeverity.Success, RemoveBackgroundTitle, single
-                ? "Listo: la máscara está en la pestaña Máscaras (invertir, opacidad)."
-                : QuickTools.Summary(mattes.Count, [.. unusable, .. failed]) + " Cada máscara está en la pestaña Máscaras de su clip.");
+                ? text.Get("MaskDone")
+                : text.MatteSummary(mattes.Count, [.. unusable, .. failed]) + " " + text.Get("MasksDone"));
         }
         else
         {
@@ -171,20 +174,20 @@ internal static class VisionDialogs
                     try
                     {
                         mattes.Add((clip, await VisionTools.RemoveBackgroundAsync(modules, module, ffmpeg, media.Path, clip, media.FrameRate!.Value,
-                            quality.SelectedIndex == 1, AnalysisFolder(services), $"Quitar fondo de «{media.Name}»", cancel.Token, j => job = j)));
+                            quality.SelectedIndex == 1, AnalysisFolder(services), text.Format("RemoveJob", media.Name), cancel.Token, j => job = j)));
                     }
                     catch (Exception ex) when (ex is ModuleException or IOException or InvalidOperationException or UnauthorizedAccessException)
                     {
                         // Un clip que falla no detiene a los demás: se cuenta al final.
-                        string text = ex is ModuleException error ? ModuleManager.Friendly(module, error) : "No se pudo quitar el fondo: " + ex.Message;
-                        failure ??= ex is ModuleException ? text : text + " El proyecto no cambió.";
-                        failed.Add(text);
+                        string message = ex is ModuleException error ? ModuleManager.Friendly(module, error) : text.Format("RemoveFailed", ex.Message);
+                        failure ??= ex is ModuleException ? message : message + " " + text.Get("NoChange");
+                        failed.Add(message);
                     }
 
                     current = Math.Min(current + 1, works.Length);
                 }
 
-                status.Text = mattes.Count > 0 ? "Listo. Aplica para ver el resultado; un Ctrl+Z lo quita." : failure!;
+                status.Text = mattes.Count > 0 ? text.Get("ReadyToApply") : failure!;
                 dialog.IsPrimaryButtonEnabled = true;
             }
             catch (OperationCanceledException)
@@ -192,7 +195,7 @@ internal static class VisionDialogs
                 // Cancelar a medias no deja unos clips sí y otros no.
                 mattes.ForEach(m => Delete(m.Matte.Path));
                 mattes.Clear();
-                status.Text = "Cancelado. El proyecto no cambió.";
+                status.Text = text.Get("Cancelled");
             }
             finally
             {
@@ -207,17 +210,18 @@ internal static class VisionDialogs
 
     public static async Task ReframeAsync(EditorServices services, LongActionScope scope)
     {
+        VisionText text = VisionText.Current;
         EditorSession session = services.Session;
         (Clip? clip, MediaRef? media, string? reason) = Target(session);
         if (clip is null || media is null || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, ReframeTitle, reason ?? "Selecciona un clip de video.");
+            session.Notify(NotificationSeverity.Informational, ReframeTitle, reason ?? text.Get("ChooseVideo"));
             return;
         }
 
         if (services.Modules?.FindByFunction(VisionTools.ReframeFunction) is not { } module)
         {
-            session.Notify(NotificationSeverity.Informational, ReframeTitle, "Hace falta el módulo «Visión con IA». Instálalo desde Complementos › Módulos de IA.");
+            session.Notify(NotificationSeverity.Informational, ReframeTitle, text.Get("NeedsModule"));
             return;
         }
 
@@ -225,35 +229,38 @@ internal static class VisionDialogs
         var panel = new StackPanel { Spacing = 8, Width = AnalysisUi.PreviewWidth };
         panel.Children.Add(new TextBlock
         {
-            Text = "Sigue al sujeto con un recorte que se mueve suave: queda quieto mientras el sujeto cabe y se desliza cuando sale.",
+            Text = text.Get("ReframeHelp"),
             TextWrapping = TextWrapping.Wrap,
         });
-        var aspect = new ComboBox { Header = "Formato", Width = AnalysisUi.PreviewWidth };
-        foreach ((string label, _, _) in ReframeAspects)
+        var aspects = text.Aspects;
+        var aspect = new ComboBox { Header = text.Get("Aspect"), Width = AnalysisUi.PreviewWidth };
+        foreach ((string label, _, _) in aspects)
         {
             aspect.Items.Add(label);
         }
 
-        int current = ReframeAspects.ToList().FindIndex(a => a.Width * session.Sequence.Height == a.Height * session.Sequence.Width);
+        int current = aspects.ToList().FindIndex(a => a.Width * session.Sequence.Height == a.Height * session.Sequence.Width);
         aspect.SelectedIndex = Math.Max(0, current);
         panel.Children.Add(aspect);
-        var subject = new ComboBox { Header = "Seguir", Width = AnalysisUi.PreviewWidth, SelectedIndex = 0 };
-        subject.Items.Add("Rostros (YuNet)");
-        subject.Items.Add("Personas de cuerpo entero (RT-DETRv2)");
+        var subject = new ComboBox { Header = text.Get("Follow"), Width = AnalysisUi.PreviewWidth, SelectedIndex = 0 };
+        subject.Items.Add(text.Get("Faces"));
+        subject.Items.Add(text.Get("People"));
         panel.Children.Add(subject);
         var advice = new Shared.AiAdvicePanel();
         advice.Show(VisionTools.EstimateReframe(services.Modules!, clip));
         panel.Children.Add(advice.Panel);
         double smoothing = 0.5;
         Slider? smooth = null;
-        smooth = AnalysisUi.Slider(panel, "Suavidad", 0, 1, smoothing, 0.05, v => string.Create(SpanishNumbers.Format, $"{v * 100:0} %"),
+        smooth = AnalysisUi.Slider(panel, text.Get("Smoothing"), 0, 1, smoothing, 0.05, v => text.Percent(v * 100),
             () => smoothing = smooth!.Value);
+        AutomationProperties.SetName(smooth, text.Get("Smoothing"));
         var progress = new Views.Shared.OperationProgressView { Width = AnalysisUi.PreviewWidth, ShowMessage = false, ShowCancel = false, Visibility = Visibility.Collapsed };
         var activity = new ModuleDialogActivity();
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(progress);
         panel.Children.Add(status);
-        ContentDialog dialog = AnalysisUi.Dialog(root, ReframeTitle, "Aplicar", panel, AnalysisApplyPhase.NeedsAnalysis);
+        ContentDialog dialog = AnalysisUi.Dialog(root, ReframeTitle, text.Get("Apply"), panel, AnalysisApplyPhase.NeedsAnalysis);
+        dialog.CloseButtonText = text.Cancel;
 
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(scope.Token);
         ModuleJob? job = null;
@@ -262,7 +269,7 @@ internal static class VisionDialogs
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         void ShowActivity()
         {
-            ModuleActivityView view = ModuleActivity.Describe(job, cancel.IsCancellationRequested, "Buscando al sujeto");
+            ModuleActivityView view = text.Describe(job, cancel.IsCancellationRequested, text.Get("Searching"));
             progress.Operation = activity.Current(job, cancel.IsCancellationRequested);
             status.Text = view.Text;
             scope.Report(view.IsIndeterminate ? null : view.Progress, view.Text);
@@ -291,22 +298,21 @@ internal static class VisionDialogs
             return;
         }
 
-        (_, int w, int h) = ReframeAspects[Math.Max(0, aspect.SelectedIndex)];
+        (_, int w, int h) = aspects[Math.Max(0, aspect.SelectedIndex)];
         Sequence sequence = session.Sequence;
         bool reshape = w * sequence.Height != h * sequence.Width;
         (int width, int height) = reshape ? ProjectFormats.Reshape(new AspectChoice("", "", w, h), sequence.Width, sequence.Height) : (sequence.Width, sequence.Height);
         TransformKey[] keys = [.. plan.Keys.Select(k => VisionTools.ToTransform(k, media.Width, media.Height, width, height))];
         string sequenceId = session.SequenceId;
         Rational rate = sequence.FrameRate;
-        var proposal = new ModuleProposal(ReframeTitle, sequenceId,
+        var proposal = new ModuleProposal(ReframeHistory, sequenceId,
             [.. keys.Select(k => new PreviewMark(PreviewMarkKind.Keyframe, clip.Start + (k.Time - clip.SourceIn), clip.Start + (k.Time - clip.SourceIn)))],
             _ => reshape
                 ? [SequenceFormatEdit.Command(sequenceId, width, height, rate, ClipFit.Fit), Edits.SetTransformKeys(sequenceId, clip.Id, keys)]
-                : [Edits.SetTransformKeys(sequenceId, clip.Id, keys)]);
+                : [Edits.SetTransformKeys(sequenceId, clip.Id, keys)]) { HistoryLabelId = "VisionReframe" };
         if (Apply(services, proposal))
         {
-            session.Notify(NotificationSeverity.Success, ReframeTitle, string.Create(SpanishNumbers.Format,
-                $"{keys.Length} keyframes de posición y escala{(reshape ? $"; el proyecto pasó a {ProjectFormats.AspectName(width, height)}" : "")}."));
+            session.Notify(NotificationSeverity.Success, ReframeTitle, text.ReframeDone(keys.Length, width, height, reshape));
         }
 
         async Task Run()
@@ -317,23 +323,21 @@ internal static class VisionDialogs
             activity.Restart();
             ShowActivity();
             timer.Start();
-            (_, int aw, int ah) = ReframeAspects[Math.Max(0, aspect.SelectedIndex)];
+            (_, int aw, int ah) = aspects[Math.Max(0, aspect.SelectedIndex)];
             try
             {
                 plan = await VisionTools.ReframeAsync(services.Modules, module, media.Path, clip, (double)aw / ah, subject.SelectedIndex == 0, smoothing,
-                    $"Reencuadre de «{media.Name}»", cancel.Token, j => job = j);
-                status.Text = double.IsNaN(plan.Inside)
-                    ? string.Create(SpanishNumbers.Format, $"{plan.Keys.Count} keyframes. Aplica para verlo; un Ctrl+Z lo quita.")
-                    : string.Create(SpanishNumbers.Format, $"{plan.Keys.Count} keyframes; el sujeto queda dentro del recorte en el {plan.Inside * 100:0} % de los fotogramas. Aplica para verlo; un Ctrl+Z lo quita.");
+                    text.Format("ReframeJob", media.Name), cancel.Token, j => job = j);
+                status.Text = text.ReframePreview(plan);
                 dialog.IsPrimaryButtonEnabled = true;
             }
             catch (OperationCanceledException)
             {
-                status.Text = "Cancelado. El proyecto no cambió.";
+                status.Text = text.Get("Cancelled");
             }
             catch (Exception ex) when (ex is ModuleException or IOException or InvalidOperationException)
             {
-                status.Text = ex is ModuleException error ? ModuleManager.Friendly(module, error) : "No se pudo analizar: " + ex.Message + " El proyecto no cambió.";
+                status.Text = ex is ModuleException error ? ModuleManager.Friendly(module, error) : text.Format("ReframeFailed", ex.Message) + " " + text.Get("NoChange");
             }
             finally
             {

@@ -14,11 +14,11 @@ internal static partial class VisionCommands
     public const string Masks = "vision.masks";
     public const string Tracking = "vision.tracking";
 
-    public static IReadOnlyList<(string Id, string Label, string Glyph)> Menu { get; } =
+    public static IReadOnlyList<(string Id, string Label, string Glyph)> Menu =>
     [
-        (RemoveBackground, "Quitar fondo…", "\uE7A8"),
-        (Reframe, "Reencuadre automático…", "\uE7AD"),
-        (Masks, "Máscaras", "\uE71C"),
+        (RemoveBackground, VisionText.Current.Action(RemoveBackground), "\uE7A8"),
+        (Reframe, VisionText.Current.Action(Reframe), "\uE7AD"),
+        (Masks, VisionText.Current.Action("inspector:Masks"), "\uE71C"),
     ];
 
     public static IDisposable Bind(ShortcutRouter router, EditorServices services)
