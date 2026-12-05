@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
@@ -18,10 +19,6 @@ internal static partial class SubtitleFileCommands
 {
     public const string ImportId = SubtitleShortcuts.Import;
     public const string ExportId = SubtitleShortcuts.Export;
-    public const string ImportLabel = "Importar subtítulos…";
-    public const string ExportLabel = "Exportar subtítulos…";
-
-    private static readonly (string Name, string Spec) Both = ("Subtítulos (SRT, WebVTT)", "*.srt;*.vtt");
     private static readonly (string Name, string Spec) Srt = ("SubRip (*.srt)", "*.srt");
     private static readonly (string Name, string Spec) Vtt = ("WebVTT (*.vtt)", "*.vtt");
 
@@ -30,16 +27,20 @@ internal static partial class SubtitleFileCommands
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(services);
         services.ShortcutRegistry.RegisterRange(SubtitleShortcuts.Catalog);
-        IDisposable import = router.Bind(ImportId, () => UiTask.Run(Guard(services, "Importar subtítulos", () => ImportAsync(services))));
-        IDisposable export = router.Bind(ExportId, () => UiTask.Run(Guard(services, "Exportar subtítulos", () => ExportAsync(services, null))));
+        var ui = new SubtitleFileText(UiText.Current);
+        IDisposable import = router.Bind(ImportId, () => UiTask.Run(Guard(services, ui, importing: true, () => ImportAsync(services, ui))));
+        IDisposable export = router.Bind(ExportId, () => UiTask.Run(Guard(services, ui, importing: false, () => ExportAsync(services, ui, null))));
         return new Bindings(import, export);
     }
 
     /// <summary>Exportar una pista concreta (menú de su cabecera).</summary>
-    public static void ExportTrack(EditorServices services, string trackId) =>
-        UiTask.Run(Guard(services, "Exportar subtítulos", () => ExportAsync(services, trackId)));
+    public static void ExportTrack(EditorServices services, string trackId)
+    {
+        var ui = new SubtitleFileText(UiText.Current);
+        UiTask.Run(Guard(services, ui, importing: false, () => ExportAsync(services, ui, trackId)));
+    }
 
-    private static async Task Guard(EditorServices services, string title, Func<Task> run)
+    private static async Task Guard(EditorServices services, SubtitleFileText ui, bool importing, Func<Task> run)
     {
         try
         {
@@ -49,14 +50,15 @@ internal static partial class SubtitleFileCommands
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            services.Session.Notify(NotificationSeverity.Error, title, ex.Message);
+            services.Session.Notify(NotificationSeverity.Error, ui.Get(importing ? "ImportTitle" : "ExportTitle"), ui.Failure(importing, ex));
         }
     }
 
-    private static async Task ImportAsync(EditorServices services)
+    private static async Task ImportAsync(EditorServices services, SubtitleFileText ui)
     {
-        IReadOnlyList<string> picked = FileDialogs.Open(Owner(services), "Importar subtítulos", multiple: false,
-            FileDialogFolderPolicy.OpenFolder(services.Settings.Current), Both, FileDialogs.AllFilter);
+        string title = ui.Get("ImportTitle");
+        IReadOnlyList<string> picked = FileDialogs.Open(Owner(services), title, multiple: false,
+            FileDialogFolderPolicy.OpenFolder(services.Settings.Current), ui.Both, FileDialogs.AllFilter);
         FileDialogFolderPolicy.RememberOpen(services.Settings.Current, picked.Count > 0 ? picked[0] : null);
         if (picked.Count == 0)
         {
@@ -64,35 +66,41 @@ internal static partial class SubtitleFileCommands
         }
 
         string path = picked[0];
-        SubtitleFileContent content = await Task.Run(() => SubtitleFiles.Read(path));
+        SubtitleFileContent? content = await Task.Run(() => SubtitleFiles.ReadWithinLimit(path));
         EditorSession session = services.Session;
+        if (content is null)
+        {
+            session.Notify(NotificationSeverity.Error, title, ui.TooLarge(path));
+            return;
+        }
+
         if (content.Cues.Count == 0)
         {
-            session.Notify(NotificationSeverity.Warning, "Importar subtítulos", $"«{Path.GetFileName(path)}» no trae subtítulos que se puedan leer.");
+            session.Notify(NotificationSeverity.Warning, title, ui.NoReadableCues(path, content.Skipped));
             return;
         }
 
         int count = session.ImportSubtitles(content.Cues, Path.GetFileNameWithoutExtension(path));
         if (count > 0)
         {
-            string skipped = content.Skipped > 0 ? $" {content.Skipped} bloques no se entendieron y se saltaron." : "";
-            session.Notify(NotificationSeverity.Success, "Importar subtítulos",
-                $"{count} subtítulos en una pista nueva.{skipped}", new NotificationAction("Deshacer", () => session.Undo()));
+            session.Notify(NotificationSeverity.Success, title,
+                ui.Imported(count, content.Skipped), new NotificationAction(ui.Get("Undo"), () => session.Undo()));
         }
     }
 
-    private static Task ExportAsync(EditorServices services, string? trackId)
+    private static Task ExportAsync(EditorServices services, SubtitleFileText ui, string? trackId)
     {
+        string title = ui.Get("ExportTitle");
         EditorSession session = services.Session;
         if (session.SubtitleTrackToExport(trackId) is not { } track)
         {
-            session.Notify(NotificationSeverity.Informational, "Exportar subtítulos", "No hay subtítulos que exportar: crea o importa antes una pista de subtítulos.");
+            session.Notify(NotificationSeverity.Informational, title, ui.Get("NothingToExport"));
             return Task.CompletedTask;
         }
 
         IReadOnlyList<SubtitleCue> cues = SubtitleEdits.CuesOf(track);
         string suggested = SubtitleFiles.SuggestedFileName(session.ProjectName, track.Name);
-        string? path = FileDialogs.Save(Owner(services), "Exportar subtítulos", suggested, "srt",
+        string? path = FileDialogs.Save(Owner(services), title, suggested, "srt",
             services.Settings.Current.LastProjectFolder, Srt, Vtt);
         if (path is null)
         {
@@ -100,7 +108,7 @@ internal static partial class SubtitleFileCommands
         }
 
         SubtitleFiles.Write(path, cues);
-        session.Notify(NotificationSeverity.Success, "Exportar subtítulos", $"{cues.Count} subtítulos de «{track.Name}» en {Path.GetFileName(path)}.");
+        session.Notify(NotificationSeverity.Success, title, ui.Exported(cues.Count, track.Name, path));
         return Task.CompletedTask;
     }
 
