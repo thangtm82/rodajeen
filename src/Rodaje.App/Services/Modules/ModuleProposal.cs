@@ -34,11 +34,13 @@ public sealed record PreviewMark(PreviewMarkKind Kind, Time Start, Time End, str
 /// <param name="Build">Los comandos; puede lanzar <see cref="Rodaje.Core.Editing.EditException"/> si ya no se puede.</param>
 public sealed record ModuleProposal(string Description, string SequenceId, IReadOnlyList<PreviewMark> Preview, Func<Project, IReadOnlyList<ICommand>> Build)
 {
+    internal string? HistoryLabelId { get; init; }
+
     /// <summary>El comando único que va al historial.</summary>
     public ICommand CreateCommand(Project project)
     {
         IReadOnlyList<ICommand> commands = Build(project);
-        return commands.Count == 1 ? commands[0] : new CompositeCommand(Description, commands);
+        return commands.Count == 1 ? commands[0] : new CompositeCommand(Description, commands) { HistoryLabelId = HistoryLabelId };
     }
 }
 
