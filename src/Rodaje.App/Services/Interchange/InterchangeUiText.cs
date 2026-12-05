@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Rodaje.App.Localization;
 using Rodaje.Core.Interchange;
@@ -29,8 +30,8 @@ internal static class InterchangeUiText
             .OrderByDescending(group => group.Key.Severity)
             .ThenBy(group => group.Key.Kind)
             .Select(group => group.Count() == 1
-                ? Format(text, "SummaryOne", Severity(text, group.Key.Severity), group.Key.Message)
-                : Format(text, "SummaryMany", Severity(text, group.Key.Severity), group.Count(), group.Key.Message))];
+                ? Format(text, "SummaryOne", Severity(text, group.Key.Severity), Message(text, group.First()))
+                : Format(text, "SummaryMany", Severity(text, group.Key.Severity), group.Count(), Message(text, group.First())))];
 
     internal static string Report(UiText text, InterchangeReport report, Sequence sequence, InterchangeOptions options)
     {
@@ -44,11 +45,23 @@ internal static class InterchangeUiText
             }
 
             result.AppendLine(issue.Name.Length > 0
-                ? Format(text, "IssueNamed", Severity(text, issue.Severity), issue.Name, issue.Message)
-                : Format(text, "IssueUnnamed", Severity(text, issue.Severity), issue.Message));
+                ? Format(text, "IssueNamed", Severity(text, issue.Severity), issue.Name, Message(text, issue))
+                : Format(text, "IssueUnnamed", Severity(text, issue.Severity), Message(text, issue)));
         }
 
         return result.ToString();
+    }
+
+    private static string Message(UiText text, InterchangeIssue issue)
+    {
+        if (issue.Diagnostic is not { Code: not InterchangeDiagnosticCode.Unknown } diagnostic)
+        {
+            return issue.Message;
+        }
+
+        string template = text.GetOr(Prefix + "Diagnostic." + diagnostic.Code, "");
+        return template.Length == 0 ? issue.Message
+            : string.Format(CultureInfo.InvariantCulture, template, diagnostic.Value, diagnostic.SecondValue);
     }
 
     private static string Severity(UiText text, IssueSeverity severity) => Get(text, severity switch

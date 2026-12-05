@@ -14,19 +14,19 @@ internal static class OtioTime
 
         if (Math.Abs(rate - (24000.0 / 1001.0)) < 1e-3 || Math.Abs(rate - 23.976) < 1e-3)
         {
-            report?.Add(IssueSeverity.Info, IssueKind.Rounding, "Tasa de cuadros normalizada a 24000/1001.");
+            report?.Add(IssueSeverity.Info, IssueKind.Rounding, "Tasa de cuadros normalizada a 24000/1001.", diagnostic: new(InterchangeDiagnosticCode.OtioNormalizedFrameRate, "24000/1001"));
             return new Rational(24000, 1001);
         }
 
         if (Math.Abs(rate - (30000.0 / 1001.0)) < 1e-3 || Math.Abs(rate - 29.97) < 1e-3)
         {
-            report?.Add(IssueSeverity.Info, IssueKind.Rounding, "Tasa de cuadros normalizada a 30000/1001.");
+            report?.Add(IssueSeverity.Info, IssueKind.Rounding, "Tasa de cuadros normalizada a 30000/1001.", diagnostic: new(InterchangeDiagnosticCode.OtioNormalizedFrameRate, "30000/1001"));
             return new Rational(30000, 1001);
         }
 
         if (Math.Abs(rate - (60000.0 / 1001.0)) < 1e-3 || Math.Abs(rate - 59.94) < 1e-3)
         {
-            report?.Add(IssueSeverity.Info, IssueKind.Rounding, "Tasa de cuadros normalizada a 60000/1001.");
+            report?.Add(IssueSeverity.Info, IssueKind.Rounding, "Tasa de cuadros normalizada a 60000/1001.", diagnostic: new(InterchangeDiagnosticCode.OtioNormalizedFrameRate, "60000/1001"));
             return new Rational(60000, 1001);
         }
 
@@ -79,7 +79,7 @@ internal static class OtioTime
         double backValue = (double)ticks * r.Num / (Time.TicksPerSecond * r.Den);
         if (Math.Abs(value - backValue) >= 1.0)
         {
-            report?.Add(IssueSeverity.Approximate, IssueKind.Rounding, "El redondeo a tick movió un cuadro o más.");
+            report?.Add(IssueSeverity.Approximate, IssueKind.Rounding, "El redondeo a tick movió un cuadro o más.", diagnostic: new(InterchangeDiagnosticCode.OtioTickRounding));
         }
 
         return Time.FromTicks(ticks);

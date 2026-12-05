@@ -67,13 +67,13 @@ public sealed class InterchangeService(IMediaProber prober, IIdGenerator? ids = 
         {
             if (probes[i] is not { } probe)
             {
-                result.Report.Add(IssueSeverity.Info, IssueKind.Media, "El archivo está pero no se pudo leer: se reenlaza a mano.", local[i].Name);
+                result.Report.Add(IssueSeverity.Info, IssueKind.Media, "El archivo está pero no se pudo leer: se reenlaza a mano.", local[i].Name, diagnostic: new(InterchangeDiagnosticCode.UnreadableMediaProbe));
                 continue;
             }
 
             if (MediaRelinkEdits.CheckReplacement(project, local[i], probe) is { } problem)
             {
-                result.Report.Add(IssueSeverity.Approximate, IssueKind.Media, $"El archivo no sirve tal cual: {problem}", local[i].Name);
+                result.Report.Add(IssueSeverity.Approximate, IssueKind.Media, $"El archivo no sirve tal cual: {problem}", local[i].Name, diagnostic: new(InterchangeDiagnosticCode.IncompatibleMediaProbe, problem));
                 continue;
             }
 

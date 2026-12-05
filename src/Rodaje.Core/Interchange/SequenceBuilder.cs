@@ -233,13 +233,13 @@ public static class SequenceBuilder
                 {
                     track.Clips.Remove(clip);
                     track.Transitions.RemoveAll(t => t.From == clip.Id || t.To == clip.Id);
-                    report.Add(IssueSeverity.Lost, IssueKind.Media, "El clip empieza después del final de su medio y no se importa.", actual.Name, clip.Id, clip.Start);
+                    report.Add(IssueSeverity.Lost, IssueKind.Media, "El clip empieza después del final de su medio y no se importa.", actual.Name, clip.Id, clip.Start, diagnostic: new(InterchangeDiagnosticCode.ClipBeyondMedia));
                     continue;
                 }
 
                 clip.SourceOut = actual.Duration;
                 track.Transitions.RemoveAll(t => t.From == clip.Id);
-                report.Add(IssueSeverity.Approximate, IssueKind.Media, "El clip se salía del final de su medio y se recortó.", actual.Name, clip.Id, clip.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Media, "El clip se salía del final de su medio y se recortó.", actual.Name, clip.Id, clip.Start, diagnostic: new(InterchangeDiagnosticCode.ClipTrimmedToMedia));
             }
         }
     }
@@ -270,7 +270,7 @@ public static class SequenceBuilder
                     track.Clips.RemoveAt(i--);
                     track.Transitions.RemoveAll(t => t.From == clip.Id || t.To == clip.Id);
                     overflow.Clips.Add(clip);
-                    report.Add(IssueSeverity.Approximate, IssueKind.Track, "Un clip pisaba a otro y pasó a una pista nueva.", track.Name, clip.Id, clip.Start);
+                    report.Add(IssueSeverity.Approximate, IssueKind.Track, "Un clip pisaba a otro y pasó a una pista nueva.", track.Name, clip.Id, clip.Start, diagnostic: new(InterchangeDiagnosticCode.OverlappingClipMoved));
                 }
 
                 if (overflow is not null)
