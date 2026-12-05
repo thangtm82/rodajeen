@@ -243,13 +243,13 @@ public static class ProxyShareGuest
         ArgumentNullException.ThrowIfNull(room);
         if (!MediaManifest.IsHash(mediaHash))
         {
-            throw new CollabException("Ese medio no se puede pedir.");
+            throw new CollabException("Ese medio no se puede pedir.") { Caption = new("Media.Transfer.CannotRequest") };
         }
 
         string host = room.HostKey;
         if (host.Length == 0 || room.State.IsHost)
         {
-            throw new CollabException("Esto solo lo puede hacer quien se une a la sala de otra persona.");
+            throw new CollabException("Esto solo lo puede hacer quien se une a la sala de otra persona.") { Caption = new("Media.Transfer.GuestOnly") };
         }
 
         bool? Classify(JsonElement message)
@@ -268,14 +268,15 @@ public static class ProxyShareGuest
             if (type == ProxyMessages.Preparing && message.TryGetProperty("fraccion", out JsonElement f) && f.TryGetDouble(out double fraction) && double.IsFinite(fraction))
             {
                 double clamped = Math.Clamp(fraction, 0, 1);
-                progress?.Report(new ShareProgress(1, Steps, $"Quien hospeda la sala está preparando la copia ligera ({(int)(clamped * 100)} %)…", clamped));
+                progress?.Report(new ShareProgress(1, Steps, $"Quien hospeda la sala está preparando la copia ligera ({(int)(clamped * 100)} %)…", clamped)
+                    { Caption = new("Media.Proxy.Preparing", (int)(clamped * 100)) });
                 return false;
             }
 
             return null;
         }
 
-        progress?.Report(new ShareProgress(1, Steps, "Pidiendo la copia ligera a quien hospeda la sala…", null));
+        progress?.Report(new ShareProgress(1, Steps, "Pidiendo la copia ligera a quien hospeda la sala…", null) { Caption = new("Media.Proxy.Asking") });
         JsonElement reply = await DirectShare.AwaitReplyAsync(room, host, ShareMessages.Make(ProxyMessages.Ask, w => w.WriteString("sha256", mediaHash)), Classify,
             ProjectShareGuest.AnswerTimeout, "Quien hospeda la sala no mandó la copia ligera a tiempo. Comprueba que Rodaje sigue abierto allí y vuelve a pedirla.",
             cancellationToken).ConfigureAwait(false);
@@ -288,7 +289,7 @@ public static class ProxyShareGuest
         if (!reply.TryGetProperty("huella", out JsonElement hh) || hh.GetString() is not { } hash || !MediaManifest.IsHash(hash)
             || !reply.TryGetProperty("tam", out JsonElement s) || !s.TryGetInt64(out long size) || size is <= 0 or > ProxyMessages.MaxProxyBytes)
         {
-            throw new CollabException("Quien hospeda la sala mandó la copia ligera de una forma que Rodaje no entiende. Comprueba que las dos usáis la misma versión.");
+            throw new CollabException("Quien hospeda la sala mandó la copia ligera de una forma que Rodaje no entiende. Comprueba que las dos usáis la misma versión.") { Caption = new("Media.Proxy.BadResponse") };
         }
 
         void OnProgress(string blob, long bytes)
@@ -296,7 +297,7 @@ public static class ProxyShareGuest
             if (blob == hash)
             {
                 double fraction = Math.Clamp((double)bytes / size, 0, 1);
-                progress?.Report(new ShareProgress(2, Steps, $"Recibiendo la copia ligera ({(int)(fraction * 100)} %)…", fraction));
+                progress?.Report(new ShareProgress(2, Steps, $"Recibiendo la copia ligera ({(int)(fraction * 100)} %)…", fraction) { Caption = new("Media.Proxy.Progress", (int)(fraction * 100)) });
             }
         }
 
@@ -304,9 +305,9 @@ public static class ProxyShareGuest
         room.BlobProgress += OnProgress;
         try
         {
-            progress?.Report(new ShareProgress(2, Steps, "Recibiendo la copia ligera (0 %)…", 0));
+            progress?.Report(new ShareProgress(2, Steps, "Recibiendo la copia ligera (0 %)…", 0) { Caption = new("Media.Proxy.Progress", 0) });
             await room.RequestBlobAsync(host, hash, size, destination, ProxyMessages.MaxProxyBytes, cancellationToken).ConfigureAwait(false);
-            progress?.Report(new ShareProgress(2, Steps, "Recibiendo la copia ligera (100 %)…", 1));
+            progress?.Report(new ShareProgress(2, Steps, "Recibiendo la copia ligera (100 %)…", 1) { Caption = new("Media.Proxy.Progress", 100) });
         }
         finally
         {
@@ -316,13 +317,13 @@ public static class ProxyShareGuest
         FileInfo info = new(destination);
         if (!info.Exists || info.Length != size)
         {
-            throw new CollabException("La copia ligera llegó dañada. Vuelve a pedirla.");
+            throw new CollabException("La copia ligera llegó dañada. Vuelve a pedirla.") { Caption = new("Media.Proxy.Corrupt") };
         }
 
         using FileStream stream = File.OpenRead(destination);
         if (Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false)) != hash)
         {
-            throw new CollabException("La copia ligera llegó dañada. Vuelve a pedirla.");
+            throw new CollabException("La copia ligera llegó dañada. Vuelve a pedirla.") { Caption = new("Media.Proxy.Corrupt") };
         }
 
         return destination;

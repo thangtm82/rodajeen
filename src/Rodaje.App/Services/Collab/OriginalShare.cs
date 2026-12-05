@@ -596,13 +596,13 @@ public static class OriginalShareGuest
         options ??= new OriginalGuestOptions();
         if (!MediaManifest.IsHash(entry.Hash) || entry.Size is <= 0 or > OriginalMessages.MaxOriginalBytes)
         {
-            throw new CollabException("Ese medio no se puede pedir.");
+            throw new CollabException("Ese medio no se puede pedir.") { Caption = new("Media.Transfer.CannotRequest") };
         }
 
         string host = room.HostKey;
         if (host.Length == 0 || room.State.IsHost)
         {
-            throw new CollabException("Esto solo lo puede hacer quien se une a la sala de otra persona.");
+            throw new CollabException("Esto solo lo puede hacer quien se une a la sala de otra persona.") { Caption = new("Media.Transfer.GuestOnly") };
         }
 
         string folder = Path.GetFullPath(mediaFolder);
@@ -619,7 +619,7 @@ public static class OriginalShareGuest
 
         CheckSpace(options, folder, entry.Size, have);
 
-        progress?.Report(new ShareProgress(1, Steps, "Esperando a que quien hospeda la sala apruebe el envío…", null));
+        progress?.Report(new ShareProgress(1, Steps, "Esperando a que quien hospeda la sala apruebe el envío…", null) { Caption = new("Media.Original.AwaitingApproval") });
         JsonElement reply = await DirectShare.AwaitReplyAsync(room, host, ShareMessages.Make(OriginalMessages.Ask, w => w.WriteString("sha256", entry.Hash)),
             m => !DirectShare.IsAbout(m, entry.Hash) ? null : ShareMessages.Type(m) switch
             {
@@ -637,7 +637,7 @@ public static class OriginalShareGuest
             || !reply.TryGetProperty("trozo", out JsonElement c) || !c.TryGetInt64(out long chunk) || chunk is < OriginalMessages.MinChunkBytes or > OriginalMessages.MaxChunkBytes
             || !reply.TryGetProperty("trozos", out JsonElement n) || !n.TryGetInt32(out int count) || count != OriginalMessages.ChunkCount(size, chunk))
         {
-            throw new CollabException("Quien hospeda la sala mandó el original de una forma que Rodaje no entiende. Comprueba que las dos usáis la misma versión.");
+            throw new CollabException("Quien hospeda la sala mandó el original de una forma que Rodaje no entiende. Comprueba que las dos usáis la misma versión.") { Caption = new("Media.Original.BadResponse") };
         }
 
         string ext = reply.TryGetProperty("ext", out JsonElement e) && e.ValueKind == JsonValueKind.String && OriginalNames.IsSafeExtension(e.GetString()) ? e.GetString()! : "";
@@ -655,17 +655,17 @@ public static class OriginalShareGuest
                 partial, chunkFile, progress, options, cancellationToken).ConfigureAwait(false);
         }
 
-        progress?.Report(new ShareProgress(3, Steps, "Comprobando que el original es idéntico al de quien hospeda…", 0));
+        progress?.Report(new ShareProgress(3, Steps, "Comprobando que el original es idéntico al de quien hospeda…", 0) { Caption = new("Media.Original.Verifying") });
         if (!await MatchesAsync(partial, size, entry.Hash, progress, cancellationToken).ConfigureAwait(false))
         {
             TryDelete(partial);
-            throw new CollabException("El original que llegó no es idéntico al de quien hospeda, así que se borró y no se enlazó. Vuelve a pedirlo; si se repite, puede que el archivo cambiara en su equipo.");
+            throw new CollabException("El original que llegó no es idéntico al de quien hospeda, así que se borró y no se enlazó. Vuelve a pedirlo; si se repite, puede que el archivo cambiara en su equipo.") { Caption = new("Media.Original.Different") };
         }
 
         string final = OriginalNames.UniquePath(folder, OriginalNames.SafeFileName(entry.Name, ext));
         File.Move(partial, final);
         await DirectShare.TrySendAsync(room, ShareMessages.Make(OriginalMessages.Done, w => w.WriteString("sha256", entry.Hash)), host, CancellationToken.None).ConfigureAwait(false);
-        progress?.Report(new ShareProgress(3, Steps, "Original comprobado.", 1));
+        progress?.Report(new ShareProgress(3, Steps, "Original comprobado.", 1) { Caption = new("Media.Original.Verified") });
         return final;
     }
 
@@ -703,7 +703,7 @@ public static class OriginalShareGuest
             bool refused = false;
             try
             {
-                progress?.Report(new ShareProgress(2, Steps, Receiving((double)offset / size), (double)offset / size));
+                progress?.Report(new ShareProgress(2, Steps, Receiving((double)offset / size), (double)offset / size) { Caption = new("Media.Original.Progress", (int)((double)offset / size * 100)) });
                 JsonElement reply = await DirectShare.AwaitReplyAsync(room, host, ShareMessages.Make(OriginalMessages.ChunkAsk, w =>
                     {
                         w.WriteString("sha256", hash);
@@ -726,7 +726,7 @@ public static class OriginalShareGuest
                     || !reply.TryGetProperty("tam", out JsonElement s) || !s.TryGetInt64(out long got) || got != length)
                 {
                     refused = true;
-                    throw new CollabException("Quien hospeda la sala mandó una parte del original que no encaja. Comprueba que las dos usáis la misma versión.");
+                    throw new CollabException("Quien hospeda la sala mandó una parte del original que no encaja. Comprueba que las dos usáis la misma versión.") { Caption = new("Media.Original.BadChunk") };
                 }
 
                 void OnProgress(string blob, long bytes)
@@ -734,7 +734,7 @@ public static class OriginalShareGuest
                     if (blob == sha)
                     {
                         double fraction = Math.Clamp((double)(offset + Math.Min(bytes, length)) / size, 0, 1);
-                        progress?.Report(new ShareProgress(2, Steps, Receiving(fraction), fraction));
+                        progress?.Report(new ShareProgress(2, Steps, Receiving(fraction), fraction) { Caption = new("Media.Original.Progress", (int)(fraction * 100)) });
                     }
                 }
 
@@ -755,7 +755,8 @@ public static class OriginalShareGuest
             catch (CollabException) when (!refused && attempt < options.Retries && !cancellationToken.IsCancellationRequested)
             {
                 TimeSpan wait = TimeSpan.FromTicks(Math.Min(TimeSpan.FromSeconds(30).Ticks, options.RetryDelay.Ticks << Math.Min(attempt, 10)));
-                progress?.Report(new ShareProgress(2, Steps, $"Se cortó la conexión; Rodaje lo reintenta solo ({attempt + 1} de {options.Retries})…", (double)offset / size));
+                progress?.Report(new ShareProgress(2, Steps, $"Se cortó la conexión; Rodaje lo reintenta solo ({attempt + 1} de {options.Retries})…", (double)offset / size)
+                    { Caption = new("Media.Original.Retrying", attempt + 1, options.Retries) });
                 await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -766,7 +767,7 @@ public static class OriginalShareGuest
     {
         if (!File.Exists(chunkFile) || new FileInfo(chunkFile).Length != length)
         {
-            throw new CollabException("Una parte del original llegó incompleta.");
+            throw new CollabException("Una parte del original llegó incompleta.") { Caption = new("Media.Original.Incomplete") };
         }
 
         await using (FileStream output = new(partial, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 20, FileOptions.Asynchronous))
@@ -800,7 +801,7 @@ public static class OriginalShareGuest
             if (Environment.TickCount64 - lastReport > 250)
             {
                 lastReport = Environment.TickCount64;
-                progress?.Report(new ShareProgress(3, Steps, "Comprobando que el original es idéntico al de quien hospeda…", (double)done / size));
+                progress?.Report(new ShareProgress(3, Steps, "Comprobando que el original es idéntico al de quien hospeda…", (double)done / size) { Caption = new("Media.Original.Verifying") });
             }
         }
 
@@ -880,7 +881,7 @@ public static class OriginalNames
 
         if (!DirectShare.IsInside(full, candidate))
         {
-            throw new CollabException("El nombre del original no es válido.");
+            throw new CollabException("El nombre del original no es válido.") { Caption = new("Media.Original.BadName") };
         }
 
         return candidate;

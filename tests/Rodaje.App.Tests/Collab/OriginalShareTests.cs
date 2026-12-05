@@ -376,6 +376,53 @@ public sealed class OriginalShareTests
     }
 
     [SalaFact]
+    public async Task ApprovingAllOriginalsForOneGuestDoesNotApproveAnotherGuest()
+    {
+        // The harness uses Red.SinRele; no public or private relay is contacted.
+        (RoomService host, RoomService first, _, _) = await CollabHarness.RoomAsync();
+        await using RoomService h = host;
+        await using RoomService a = first;
+        await using RoomService b = new(CollabHarness.Env(), new RecordingHandler());
+        const string secondAlias = "Khách B";
+        CollabInvitation invite = await host.CreateInviteAsync(TimeSpan.FromMinutes(10));
+        Task joining = b.JoinAsync(invite.Link, secondAlias, CollabHarness.TempFolder());
+        await CollabHarness.Until(() => host.State.Requests.Count == 1, "guest B admission request");
+        await host.ApproveAsync(host.State.Requests[0].Key, Rol.Editar);
+        await joining.WaitAsync(TimeSpan.FromSeconds(20));
+        await CollabHarness.Until(() => b.HostKey.Length > 0 && host.State.Members.Count == 3, "both admitted guests");
+
+        const string name1 = "Tấm bia bạc.mp4";
+        const string name2 = "Tấm bia đá.mp4";
+        (string path1, string hash1) = Write(host.RoomFolder, 100_000, name1);
+        (string path2, string hash2) = Write(host.RoomFolder, 101_000, name2);
+        const string id = "m1";
+        var one = new MediaManifestEntry(id, name1, 100_000, hash1);
+        var two = new MediaManifestEntry("m2", name2, 101_000, hash2);
+        var source = new FakeSource((hash, _) => Task.FromResult<OriginalFile?>(hash == hash1 ? Original(path1) : hash == hash2 ? Original(path2) : null));
+        var approvals = new System.Collections.Concurrent.ConcurrentQueue<OriginalAsk>();
+        using var share = new OriginalShareHost(host, source, host.RoomFolder,
+            (ask, _) =>
+            {
+                approvals.Enqueue(ask);
+                return Task.FromResult(ask.Alias == secondAlias ? OriginalDecision.Refuse : OriginalDecision.SendAll);
+            },
+            diagnostic: _ => Task.FromResult<Diagnostico?>(Diag("ninguno", false, GuestKey(first), Camino.Directo)))
+        { ChunkBytes = Chunk };
+
+        string destinationA = Path.Combine(first.RoomFolder, RoomOriginals.FolderName);
+        string destinationB = Path.Combine(b.RoomFolder, RoomOriginals.FolderName);
+        string received1 = await OriginalShareGuest.RequestAsync(first, one, destinationA, options: Quick).WaitAsync(TimeSpan.FromSeconds(30));
+        string received2 = await OriginalShareGuest.RequestAsync(first, two, destinationA, options: Quick).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(File.ReadAllBytes(path1), File.ReadAllBytes(received1));
+        Assert.Equal(File.ReadAllBytes(path2), File.ReadAllBytes(received2));
+        CollabException denied = await Assert.ThrowsAsync<CollabException>(() =>
+            OriginalShareGuest.RequestAsync(b, one, destinationB, options: Quick).WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Contains("decidió no enviarte", denied.Message, StringComparison.Ordinal);
+        Assert.Equal(new[] { GuestKey(first), GuestKey(b) }, approvals.Select(ask => ask.MemberKey));
+        Assert.False(File.Exists(Path.Combine(destinationB, name1)));
+    }
+
+    [SalaFact]
     public async Task Huella_o_tamano_que_no_valen_en_el_manifiesto_se_rechazan_sin_salir_a_la_red()
     {
         await using RoomService guest = new(CollabHarness.Env(), new RecordingHandler());

@@ -28,6 +28,7 @@ internal static class MediaSearchDialog
             return new Dictionary<string, string>();
         }
 
+        CollabMediaText ui = CollabMediaText.Current;
         List<MediaRef> projectMedia = received.Project.Media;
         Dictionary<string, MediaManifestEntry> known = received.Media.Where(e => projectMedia.Any(m => m.Id == e.MediaId)).ToDictionary(e => e.MediaId, StringComparer.Ordinal);
         Dictionary<string, string> found = new(StringComparer.Ordinal);
@@ -42,12 +43,12 @@ internal static class MediaSearchDialog
 
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var progress = new Views.Shared.OperationProgressView();
-        var choose = new Button { Content = "Elegir carpetas donde buscar…" };
-        var askMissing = new Button { Content = "Pedir copia ligera de los que faltan", Visibility = Visibility.Collapsed };
+        var choose = new Button { Content = ui.Get("Search.Choose") };
+        var askMissing = new Button { Content = ui.Get("Proxy.AskAll"), Visibility = Visibility.Collapsed };
         var top = new StackPanel { Spacing = 12, MinWidth = 480 };
-        top.Children.Add(InviteDialog.Hint("Para editar sin esperas, Rodaje usa los archivos de video y audio que tengas en tu equipo. Los cambios del proyecto se comparten, pero los archivos no viajan por internet."));
+        top.Children.Add(InviteDialog.Hint(ui.Get("Intro")));
         top.Children.Add(new ScrollViewer { Content = list, MaxHeight = 280 });
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        var actions = new StackPanel { Spacing = 8 };
         actions.Children.Add(choose);
         actions.Children.Add(askMissing);
         top.Children.Add(actions);
@@ -57,10 +58,10 @@ internal static class MediaSearchDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Busca tus archivos",
+            Title = ui.Get("Search.Title"),
             Content = top,
-            PrimaryButtonText = "Entrar al proyecto",
-            CloseButtonText = "Salir de la sala",
+            PrimaryButtonText = ui.Get("Search.Enter"),
+            CloseButtonText = CollabText.Current.Get("Room.Leave"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -78,19 +79,19 @@ internal static class MediaSearchDialog
         var matcher = new MediaMatch(hasher: HashAsync);
         progress.OnCancel = () =>
         {
-            searching?.MarkCancelling();
+            searching?.MarkCancelling(CollabText.Current.Get("Join.Cancelling"));
             current?.Cancel();
         };
 
         void Summarize()
         {
             int total = projectMedia.Count;
-            int missing = total - found.Count;
             int requestable = projectMedia.Count(m => askButtons.ContainsKey(m.Id) && !found.ContainsKey(m.Id));
-            summary.Text = total == 0
-                ? "Este proyecto no tiene medios."
-                : $"Encontré {found.Count} de {total} medios."
-                    + (missing > 0 ? $" Los {(missing == 1 ? "que falta queda" : "que faltan quedan")} sin conexión: se ven en la línea de tiempo pero no se pueden reproducir hasta tener el archivo. Pídele a {hostName} el original" + (requestable > 0 ? " o pide su copia ligera." : ".") : "");
+            summary.Text = ui.Availability(total, found.Count - proxied.Count, proxied.Count);
+            if (originalButtons.Keys.Any(id => !found.ContainsKey(id) || proxied.Contains(id)))
+            {
+                summary.Text += " " + (string.IsNullOrWhiteSpace(hostName) ? ui.Get("AskHostHint") : ui.Format("AskNamedHostHint", hostName));
+            }
             foreach ((string id, Button ask) in askButtons)
             {
                 ask.Visibility = found.ContainsKey(id) ? Visibility.Collapsed : Visibility.Visible;
@@ -124,22 +125,22 @@ internal static class MediaSearchDialog
                 ? entry.Name
                 : media.Name.Length > 0 ? media.Name : media.Id;
             var name = new TextBlock { Text = MediaManifest.DisplayName(title), TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold };
-            var state = new TextBlock { Text = known.ContainsKey(media.Id) ? "Buscando…" : "No está en tu equipo", FontSize = ThemeResources.Size("BodyFontSize"), Foreground = ThemeResources.Brush("TextMutedBrush") };
+            var state = new TextBlock { Text = known.ContainsKey(media.Id) ? ui.Get("Search.Looking") : ui.Get("Search.NotLocal"), FontSize = ThemeResources.Size("BodyFontSize"), Foreground = ThemeResources.Brush("TextMutedBrush") };
             rows[media.Id] = state;
             var item = new StackPanel();
             item.Children.Add(name);
             item.Children.Add(state);
             if (proxies.CanRequest(media.Id))
             {
-                var ask = new Button { Content = "Pedir la copia ligera" };
+                var ask = new Button { Content = ui.Get("Proxy.Ask") };
                 ask.Click += (_, _) => UiTask.Run(RequestProxyAsync(media.Id));
                 askButtons[media.Id] = ask;
                 item.Children.Add(ask);
             }
 
-            if (originals?.MenuText(media.Id) is { } originalText)
+            if (originals?.SizeOf(media.Id) is { } originalSize)
             {
-                var askOriginal = new Button { Content = originalText.Replace(" a quien hospeda", "", StringComparison.Ordinal) };
+                var askOriginal = new Button { Content = ui.OriginalAction(originalSize, mentionHost: false) };
                 askOriginal.Click += (_, _) => UiTask.Run(RequestOriginalAsync(media.Id));
                 originalButtons[media.Id] = askOriginal;
                 item.Children.Add(askOriginal);
@@ -163,7 +164,7 @@ internal static class MediaSearchDialog
             var operation = new OperationProgress();
             searching = operation;
             progress.Operation = operation;
-            rows[mediaId].Text = "Pidiendo la copia ligera…";
+            rows[mediaId].Text = ui.Get("Proxy.Asking");
             string? problem = null;
             try
             {
@@ -172,7 +173,7 @@ internal static class MediaSearchDialog
                 {
                     found[mediaId] = file;
                     proxied.Add(mediaId);
-                    rows[mediaId].Text = "Copia ligera recibida (el original sigue faltando)";
+                    rows[mediaId].Text = ui.Get("Proxy.Only");
                 }
             }
             catch (OperationCanceledException)
@@ -180,15 +181,15 @@ internal static class MediaSearchDialog
                 stopAsking = true;
                 if (!found.ContainsKey(mediaId))
                 {
-                    rows[mediaId].Text = "No está en tu equipo";
+                    rows[mediaId].Text = ui.Get("Search.NotLocal");
                 }
             }
             catch (Exception ex) when (ex is CollabException or InvalidOperationException or IOException)
             {
                 if (!found.ContainsKey(mediaId))
                 {
-                    rows[mediaId].Text = "No llegó la copia ligera";
-                    problem = ex.Message;
+                    rows[mediaId].Text = ui.Get("Proxy.DidNotArrive");
+                    problem = ui.Error(ex);
                 }
             }
             finally
@@ -225,13 +226,13 @@ internal static class MediaSearchDialog
             searching = operation;
             progress.Operation = operation;
             string before = rows[mediaId].Text;
-            rows[mediaId].Text = "Pidiendo el original…";
+            rows[mediaId].Text = ui.Get("Original.Asking");
             string? problem = null;
             try
             {
                 found[mediaId] = await originals.RequestOriginalAsync(mediaId, operation, mine.Token);
                 proxied.Remove(mediaId);
-                rows[mediaId].Text = "Original recibido";
+                rows[mediaId].Text = ui.Get("Original.Received");
             }
             catch (OperationCanceledException)
             {
@@ -240,7 +241,7 @@ internal static class MediaSearchDialog
             catch (Exception ex) when (ex is CollabException or InvalidOperationException or IOException)
             {
                 rows[mediaId].Text = before;
-                problem = ex.Message;
+                problem = ui.Error(ex);
             }
             finally
             {
@@ -289,37 +290,37 @@ internal static class MediaSearchDialog
             Busy(true);
             var operation = new OperationProgress();
             operation.SetCancellable(true);
-            JoinFlowProgress.Searching(operation);
+            JoinFlowProgress.Searching(operation, ui.Get("Search.Files"));
             searching = operation;
             progress.Operation = operation;
             foreach (MediaManifestEntry e in wanted)
             {
-                rows[e.MediaId].Text = "Buscando…";
+                rows[e.MediaId].Text = ui.Get("Search.Looking");
             }
 
             try
             {
                 // El avance se crea aquí, en el hilo de la interfaz: dentro de Task.Run avisaría desde un hilo de trabajo.
-                var scanned = new Progress<int>(n => operation.Report(null, $"{n} archivos revisados"));
+                var scanned = new Progress<int>(n => operation.Report(null, ui.Format(n == 1 ? "Search.ScannedOne" : "Search.ScannedMany", n)));
                 MediaMatchReport report = await Task.Run(() => matcher.SearchAsync(wanted, where, scanned, mine.Token));
                 foreach ((string id, string path) in report.Found)
                 {
                     found[id] = path;
                     proxied.Remove(id);
-                    rows[id].Text = "Encontrado";
+                    rows[id].Text = ui.Get("Search.Found");
                 }
 
                 foreach (MediaManifestEntry e in report.Missing)
                 {
                     rows[e.MediaId].Text = proxied.Contains(e.MediaId)
-                        ? "Copia ligera recibida (el original sigue faltando)"
-                        : "No está en tu equipo";
+                        ? ui.Get("Proxy.Only")
+                        : ui.Get("Search.NotLocal");
                 }
 
                 Summarize();
                 if (report.CloudOnly > 0)
                 {
-                    summary.Text += $" {report.CloudOnly} archivos parecidos solo están en la nube (OneDrive): descárgalos y vuelve a buscar.";
+                    summary.Text += " " + ui.Format(report.CloudOnly == 1 ? "Search.CloudOne" : "Search.CloudMany", report.CloudOnly);
                 }
 
                 operation.Complete();
@@ -341,7 +342,7 @@ internal static class MediaSearchDialog
 
         choose.Click += (_, _) =>
         {
-            if (FolderDialog.Pick(hwnd, "Carpeta donde buscar tus videos y audios", folders.Count > 0 ? folders[^1] : null) is { } picked)
+            if (FolderDialog.Pick(hwnd, ui.Get("Search.Pick"), folders.Count > 0 ? folders[^1] : null) is { } picked)
             {
                 if (!folders.Contains(picked))
                 {
@@ -364,7 +365,7 @@ internal static class MediaSearchDialog
             {
                 foreach (MediaManifestEntry e in known.Values)
                 {
-                    rows[e.MediaId].Text = "No está en tu equipo";
+                    rows[e.MediaId].Text = ui.Get("Search.NotLocal");
                 }
             }
         };

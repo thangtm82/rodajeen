@@ -27,27 +27,28 @@ internal static class OriginalApproval
             await Task.Delay(400, cancellationToken);
         }
 
+        CollabMediaText ui = CollabMediaText.Current;
         var sendAll = new CheckBox
         {
-            Content = "Enviar todos los que pida en esta sala",
+            Content = new TextBlock { Text = ui.Format("Approval.SendAll", ask.Alias), TextWrapping = TextWrapping.Wrap },
             IsEnabled = true,
         };
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Pedido de un original",
+            Title = ui.Get("Approval.Title"),
             Content = new StackPanel
             {
                 Spacing = 10,
                 Children =
                 {
-                    new TextBlock { Text = ask.Text, TextWrapping = TextWrapping.Wrap },
-                    InviteDialog.Hint("El archivo sale entero de tu equipo y viaja cifrado por la conexión de la sala."),
+                    new TextBlock { Text = ui.OriginalRequest(ask), TextWrapping = TextWrapping.Wrap },
+                    InviteDialog.Hint(ui.Get("Approval.Explanation")),
                     sendAll,
                 },
             },
-            PrimaryButtonText = "Enviar",
-            CloseButtonText = "No enviar",
+            PrimaryButtonText = ui.Get("Approval.Send"),
+            CloseButtonText = ui.Get("Approval.Refuse"),
             DefaultButton = ContentDialogButton.Close,
         };
         // Si se agota el plazo o se cierra la sala, el diálogo se retira solo.

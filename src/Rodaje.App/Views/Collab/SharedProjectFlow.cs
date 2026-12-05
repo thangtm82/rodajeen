@@ -24,8 +24,9 @@ internal static class SharedProjectFlow
             return;
         }
 
+        CollabMediaText ui = CollabMediaText.Current;
         RoomService room = collab.Room;
-        string host = room.State.Members.FirstOrDefault(m => m.IsHost)?.Alias ?? "quien hospeda la sala";
+        string host = room.State.Members.FirstOrDefault(m => m.IsHost)?.Alias ?? "";
         for (int attempt = 1; ; attempt++)
         {
             ReceivedProject? received = null;
@@ -35,7 +36,7 @@ internal static class SharedProjectFlow
                 if (received is null && !retry)
                 {
                     await room.LeaveAsync();
-                    services.Session.Notify(NotificationSeverity.Informational, "Saliste de la sala", "No se recibió el proyecto. Puedes volver a entrar con la invitación o pedir otra.");
+                    services.Session.Notify(NotificationSeverity.Informational, ui.Get("Receive.Left"), ui.Get("Receive.NoProject"));
                     return;
                 }
             }
@@ -51,7 +52,7 @@ internal static class SharedProjectFlow
             {
                 // Cerrar «Busca tus archivos» o pulsar «Salir de la sala» es salir: no se abre un proyecto que la persona no quiso abrir.
                 await room.LeaveAsync();
-                services.Session.Notify(NotificationSeverity.Informational, "Saliste de la sala", "Todavía no se abrió ningún proyecto. Puedes volver a entrar con la invitación.");
+                services.Session.Notify(NotificationSeverity.Informational, ui.Get("Receive.Left"), ui.Get("Receive.NotOpened"));
                 return;
             }
 
@@ -71,7 +72,7 @@ internal static class SharedProjectFlow
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ProjectFormatException)
             {
-                services.Session.Notify(NotificationSeverity.Error, "No se pudo guardar tu copia del proyecto", ex.Message);
+                services.Session.Notify(NotificationSeverity.Error, ui.Get("Receive.SaveFailed"), ex.Message);
                 await room.LeaveAsync();
                 return;
             }
@@ -84,7 +85,7 @@ internal static class SharedProjectFlow
                     if (!await AskOpenAgainAsync(services, file))
                     {
                         await room.LeaveAsync();
-                        services.Session.Notify(NotificationSeverity.Informational, "Saliste de la sala", $"Tu copia del proyecto está en «{file}»; puedes abrirla cuando quieras.");
+                        services.Session.Notify(NotificationSeverity.Informational, ui.Get("Receive.Left"), ui.Format("Receive.CopySaved", file));
                         return;
                     }
                 }
@@ -92,13 +93,13 @@ internal static class SharedProjectFlow
 
             if (collab.StartEditing(received))
             {
-                int lost = received.Project.Media.Count - found.Count;
+                int total = received.Project.Media.Count;
+                int proxiesOnly = found.Values.Count(RoomProxies.IsRoomProxyPath);
+                int originalsAvailable = found.Count - proxiesOnly;
                 services.Session.Notify(
-                    lost > 0 ? NotificationSeverity.Warning : NotificationSeverity.Success,
-                    "Estás en la sala",
-                    lost > 0
-                        ? $"{lost} {(lost == 1 ? "medio no está" : "medios no están")} en tu equipo: se ven en la línea de tiempo, pero no se pueden reproducir hasta tener el archivo."
-                        : "Ya tienes el proyecto y todos sus medios.");
+                    originalsAvailable < total ? NotificationSeverity.Warning : NotificationSeverity.Success,
+                    ui.Get("Receive.InRoom"),
+                    ui.Availability(total, originalsAvailable, proxiesOnly));
                 return;
             }
 
@@ -106,7 +107,7 @@ internal static class SharedProjectFlow
             if (attempt >= 3)
             {
                 await room.LeaveAsync();
-                services.Session.Notify(NotificationSeverity.Warning, "Saliste de la sala", "La sala no paraba de cambiar y tu copia no llegó entera varias veces seguidas. Vuelve a entrar con la invitación cuando veas que está más tranquila.");
+                services.Session.Notify(NotificationSeverity.Warning, ui.Get("Receive.Left"), ui.Get("Receive.TooMuchChange"));
                 return;
             }
         }
@@ -120,17 +121,18 @@ internal static class SharedProjectFlow
         }
 
         // Los pasos del reparto llegan como fases 2 a 4 del camino («Paso 3 de 5: …»); el diálogo ya ofrece Cancelar abajo.
+        CollabMediaText ui = CollabMediaText.Current;
         var operation = new OperationProgress();
         var view = new Views.Shared.OperationProgressView { Operation = operation, MinWidth = 440 };
-        var dialog = new ContentDialog { XamlRoot = root, Title = "Entrando en la sala", Content = view, CloseButtonText = "Cancelar y salir de la sala" };
+        var dialog = new ContentDialog { XamlRoot = root, Title = ui.Get("Receive.Joining"), Content = view, CloseButtonText = ui.Get("Receive.CancelLeave") };
 
         using var cancel = new CancellationTokenSource();
-        Task<ReceivedProject> work = ProjectShareGuest.ReceiveAsync(room, roomFolder, JoinFlowProgress.Receive(operation), cancel.Token);
+        Task<ReceivedProject> work = ProjectShareGuest.ReceiveAsync(room, roomFolder, JoinFlowProgress.Receive(operation, CollabText.Current), cancel.Token);
         string? problem = null;
         _ = work.ContinueWith(
             t =>
             {
-                problem = t.Exception?.GetBaseException() is CollabException c ? c.Message : t.IsFaulted ? CollabMessages.ForUnexpected() : null;
+                problem = t.Exception?.GetBaseException() is CollabException c ? ui.Error(c) : t.IsFaulted ? ui.Get("Receive.FailedHelp") : null;
                 dialog.Hide();
             },
             CancellationToken.None,
@@ -160,10 +162,10 @@ internal static class SharedProjectFlow
         var retry = new ContentDialog
         {
             XamlRoot = root,
-            Title = "No se pudo recibir el proyecto",
-            Content = new TextBlock { Text = problem ?? CollabMessages.ForUnexpected(), TextWrapping = TextWrapping.Wrap },
-            PrimaryButtonText = "Reintentar",
-            CloseButtonText = "Salir de la sala",
+            Title = ui.Get("Receive.Failed"),
+            Content = new TextBlock { Text = problem ?? ui.Get("Receive.FailedHelp"), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = ui.Get("Receive.Retry"),
+            CloseButtonText = CollabText.Current.Get("Room.Leave"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return (null, await DialogGate.ShowAsync(retry) == ContentDialogResult.Primary);
@@ -171,6 +173,7 @@ internal static class SharedProjectFlow
 
     private static async Task<bool> AskOpenAgainAsync(EditorServices services, string file)
     {
+        CollabMediaText ui = CollabMediaText.Current;
         if (services.Shell.XamlRoot is not { } root)
         {
             return false;
@@ -179,14 +182,14 @@ internal static class SharedProjectFlow
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "El proyecto de la sala no se abrió",
+            Title = ui.Get("Receive.Reopen"),
             Content = new TextBlock
             {
-                Text = $"Para trabajar en la sala hay que abrir su proyecto. Tu copia está guardada en «{file}». Si sales de la sala, la copia se queda ahí.",
+                Text = ui.Format("Receive.ReopenHelp", file),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Abrir ahora",
-            CloseButtonText = "Salir de la sala",
+            PrimaryButtonText = ui.Get("Receive.OpenNow"),
+            CloseButtonText = CollabText.Current.Get("Room.Leave"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary;
