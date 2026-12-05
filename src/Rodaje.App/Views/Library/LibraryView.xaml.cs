@@ -227,7 +227,8 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             Analysis.QuickToolState state = Analysis.QuickTools.State(Analysis.QuickTools.RemoveFillers, session.Project, session.Sequence, session.SelectedClipIds, false);
             if (!state.Available)
             {
-                session.Notify(NotificationSeverity.Informational, "Quitar muletillas", state.Reason!);
+                var text = new Transcript.TranscriptPanelText(_text);
+                session.Notify(NotificationSeverity.Informational, text.Get("FillersTitle"), text.QuickReason(state) ?? "");
                 return;
             }
 

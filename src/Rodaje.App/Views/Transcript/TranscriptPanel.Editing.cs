@@ -38,9 +38,15 @@ internal sealed partial class TranscriptPanel
         Run run = text.Inlines.OfType<Run>().First(r => _wordIndices.GetValueOrDefault(r, -1) == index);
         Rect rect = run.ContentStart!.GetCharacterRect(LogicalDirection.Forward);
         TranscriptDocument document = Model.Document;
-        var box = new TextBox { Text = document.Words[index].Text, Width = 220, PlaceholderText = "Corregir palabra · Intro para guardar" };
-        AutomationProperties.SetName(box, "Corregir palabra");
-        var flyout = new Flyout { Content = box };
+        var box = new TextBox { Text = document.Words[index].Text, Width = 220, PlaceholderText = _text.Get("CorrectHint") };
+        AutomationProperties.SetName(box, _text.Get("CorrectWord"));
+        string scope = _text.Get("CorrectScope");
+        AutomationProperties.SetHelpText(box, scope);
+        var help = new TextBlock { Text = scope, Width = 220, TextWrapping = TextWrapping.Wrap };
+        var content = new StackPanel { Spacing = 6 };
+        content.Children.Add(box);
+        content.Children.Add(help);
+        var flyout = new Flyout { Content = content };
         box.KeyDown += (_, args) =>
         {
             if (args.Key == VirtualKey.Enter)
@@ -74,7 +80,7 @@ internal sealed partial class TranscriptPanel
         var menu = new MenuFlyout();
         if (_removedRuns.TryGetValue(run, out RemovedTranscriptSpan span))
         {
-            var recover = new MenuFlyoutItem { Text = "Recuperar" };
+            var recover = new MenuFlyoutItem { Text = _text.Get("Restore") };
             // Recuperar o partir rehace los párrafos y quita el texto que ancla el menú: después del clic (tarea 91).
             recover.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => _services?.Session.ExecuteTranscript(Model.Recover(span)));
             menu.Items.Add(recover);
@@ -83,9 +89,9 @@ internal sealed partial class TranscriptPanel
         {
             if (!Model.IsSelected(word)) Model.SelectWord(word);
             SelectionChanged();
-            var correct = new MenuFlyoutItem { Text = "Corregir palabra · F2", IsEnabled = Model.SelectionCount == 1 };
+            var correct = new MenuFlyoutItem { Text = _text.Get("CorrectAction"), IsEnabled = Model.SelectionCount == 1 };
             correct.Click += (_, _) => ShowWordEditor();
-            var paragraph = new MenuFlyoutItem { Text = "Empezar párrafo aquí" };
+            var paragraph = new MenuFlyoutItem { Text = _text.Get("StartParagraph") };
             paragraph.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => _services?.Session.ExecuteTranscript(Model.SplitParagraph()));
             menu.Items.Add(correct);
             menu.Items.Add(paragraph);
@@ -104,17 +110,17 @@ internal sealed partial class TranscriptPanel
             TranscriptSpeaker speaker = Model.Speakers[i];
             int number = i + 1;
             var submenu = new MenuFlyoutSubItem { Text = speaker.Name, Foreground = SpeakerBrush(speaker.Color) };
-            var assign = new MenuFlyoutItem { Text = number <= 9 ? $"Asignar · Alt+{number}" : "Asignar", IsEnabled = Model.SelectionCount > 0 };
+            var assign = new MenuFlyoutItem { Text = number <= 9 ? _text.Format("AssignSpeakerShortcut", number) : _text.Get("AssignSpeaker"), IsEnabled = Model.SelectionCount > 0 };
             assign.Click += (_, _) => _services?.Session.ExecuteTranscript(Model.AssignSpeaker(number));
             submenu.Items.Add(assign);
-            var edit = new MenuFlyoutItem { Text = "Renombrar y dar color…" };
+            var edit = new MenuFlyoutItem { Text = _text.Get("RenameAndColor") };
             edit.Click += (_, _) => UiTask.Run(EditSpeakerAsync(speaker));
             submenu.Items.Add(edit);
             menu.Items.Add(submenu);
         }
-        var remove = new MenuFlyoutItem { Text = "Quitar hablante · Alt+0", IsEnabled = Model.SelectionCount > 0 };
+        var remove = new MenuFlyoutItem { Text = _text.Get("RemoveSpeakerShortcut"), IsEnabled = Model.SelectionCount > 0 };
         remove.Click += (_, _) => _services?.Session.ExecuteTranscript(Model.AssignSpeaker(0));
-        var add = new MenuFlyoutItem { Text = "Añadir hablante…" };
+        var add = new MenuFlyoutItem { Text = _text.Get("AddSpeakerAction") };
         add.Click += (_, _) => UiTask.Run(EditSpeakerAsync(null));
         menu.Items.Add(remove);
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -127,8 +133,8 @@ internal sealed partial class TranscriptPanel
         if (_services is null || XamlRoot is null || DialogGate.IsOpen) return;
         EditorSession session = _services.Session;
         TranscriptDocument document = Model.Document;
-        var name = new TextBox { Header = "Nombre", Text = speaker?.Name ?? $"Hablante {Model.Speakers.Count + 1}" };
-        var defaultColor = new CheckBox { Content = "Color por omisión", IsChecked = speaker?.Color is null };
+        var name = new TextBox { Header = _text.Get("Name"), Text = speaker?.Name ?? _text.SpeakerName(Model.Speakers.Count + 1) };
+        var defaultColor = new CheckBox { Content = _text.Get("DefaultColor"), IsChecked = speaker?.Color is null };
         var picker = new ColorPicker
         {
             IsAlphaEnabled = false, IsMoreButtonVisible = false, IsColorPreviewVisible = false,
@@ -141,8 +147,8 @@ internal sealed partial class TranscriptPanel
         content.Children.Add(picker);
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = speaker is null ? "Añadir hablante" : "Editar hablante",
-            Content = content, PrimaryButtonText = "Guardar", CloseButtonText = "Cancelar",
+            XamlRoot = XamlRoot, Title = _text.Get(speaker is null ? "AddSpeaker" : "EditSpeaker"),
+            Content = content, PrimaryButtonText = _text.Get("Save"), CloseButtonText = _text.Get("Cancel"),
         };
         dialog.PrimaryButtonClick += (_, args) => args.Cancel = string.IsNullOrWhiteSpace(name.Text);
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary || !ReferenceEquals(document, Model.Document)) return;

@@ -12,6 +12,7 @@ public sealed record QuickTool(string ActionId, string Label, string Glyph, stri
 public readonly record struct QuickToolState(bool Available, string? Reason)
 {
     internal string? ReasonKey { get; init; }
+    internal string? ReasonDetail { get; init; }
 }
 
 /// <summary>
@@ -83,9 +84,11 @@ public static class QuickTools
         string videoMissing = stillSelected ? "No aplica a imágenes fijas." : "Selecciona un clip de video.";
         return actionId switch
         {
-            RemoveFillers when audio is null => No("Selecciona un clip con voz."),
-            RemoveFillers when project.FindTranscript(audio.MediaId) is null => No("Transcribe el medio desde «Subtítulos automáticos» del menú del clip."),
-            RemoveFillers when Locked(sequence, audio.Id) is { } locked => No(locked),
+            RemoveFillers when audio is null => No("Selecciona un clip con voz.") with { ReasonKey = "TranscriptVoiceClip" },
+            RemoveFillers when project.FindTranscript(audio.MediaId) is null =>
+                No("Transcribe el medio desde «Subtítulos automáticos» del menú del clip.") with { ReasonKey = "TranscriptRequired" },
+            RemoveFillers when sequence.FindClip(audio.Id) is { Track.Locked: true } found =>
+                No(LockedTrackMessage(found.Track.Name)) with { ReasonKey = "TranscriptTrackLocked", ReasonDetail = found.Track.Name },
             RemoveFillers => Yes,
             "analysis.silences" => audio is null ? No("Selecciona un clip con sonido.") : Yes,
             "analysis.beats" => audio is null ? No("Selecciona el clip de música.") : Yes,
@@ -208,9 +211,12 @@ public static class QuickTools
     {
         ArgumentNullException.ThrowIfNull(sequence);
         return sequence.FindClip(clipId) is { Track.Locked: true } found
-            ? $"La pista «{found.Track.Name}» está bloqueada: desbloquéala para usar esta herramienta."
+            ? LockedTrackMessage(found.Track.Name)
             : null;
     }
+
+    private static string LockedTrackMessage(string trackName) =>
+        $"La pista «{trackName}» está bloqueada: desbloquéala para usar esta herramienta.";
 
     private static QuickToolState Yes => new(true, null);
 
