@@ -67,15 +67,29 @@ public static class QuickTools
         new(VoiceOver, "Grabar voz", "", "Graba tu voz desde el cursor mientras suena el resto.", "Texto y voz"),
     ];
 
+    internal static string AnalysisLabel(UiText text, string actionId, bool opensDialog = false)
+    {
+        string label = text.Get("Shell.Menu.Action." + actionId).TrimEnd('…', '.');
+        return opensDialog ? label + "…" : label;
+    }
+
+    internal static string GroupLabel(UiText text, string group) => group switch
+    {
+        "Audio" => text.Get("Shell.Menu.Node.ShellMenuAudioTools"),
+        "Imagen" => text.Get("Shell.Menu.Node.ShellMenuImageTools"),
+        "Texto y voz" => text.Get("Shell.Menu.Node.ShellMenuTextVoice"),
+        _ => group,
+    };
+
     /// <param name="noiseModule">Si está instalado el módulo que limpia el ruido.</param>
     /// <param name="visionModule">Si está instalado el módulo de visión (quitar fondo y reencuadre).</param>
     /// <param name="subtitleModule">Si está instalado el módulo de subtítulos.</param>
     public static QuickToolState State(string actionId, Project project, Sequence sequence, IReadOnlyList<string> selection, bool noiseModule,
         bool visionModule = false, bool subtitleModule = false) =>
-        State(actionId, project, sequence, selection, noiseModule, visionModule, subtitleModule, visionText: null);
+        State(actionId, project, sequence, selection, noiseModule, visionModule, subtitleModule, text: null);
 
     internal static QuickToolState State(string actionId, Project project, Sequence sequence, IReadOnlyList<string> selection, bool noiseModule,
-        bool visionModule, bool subtitleModule, UiText? visionText)
+        bool visionModule, bool subtitleModule, UiText? text)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -87,6 +101,11 @@ public static class QuickTools
         bool stillSelected = selection.Any(id => sequence.FindClip(id) is { } f
             && project.FindMedia(f.Clip.MediaId)?.IsStillImage == true);
         string videoMissing = stillSelected ? "No aplica a imágenes fijas." : "Selecciona un clip de video.";
+        QuickToolState Missing(string key, string legacy) => No(text?.Get("Analysis.Quick." + key) ?? legacy);
+        string? AnalysisLock(string clipId) =>
+            sequence.FindClip(clipId) is { Track.Locked: true } found
+                ? text?.Format("Analysis.Quick.TrackLocked", found.Track.Name) ?? LockedTrackMessage(found.Track.Name)
+                : null;
         return actionId switch
         {
             RemoveFillers when audio is null => No("Selecciona un clip con voz.") with { ReasonKey = "TranscriptVoiceClip" },
@@ -95,29 +114,29 @@ public static class QuickTools
             RemoveFillers when sequence.FindClip(audio.Id) is { Track.Locked: true } found =>
                 No(LockedTrackMessage(found.Track.Name)) with { ReasonKey = "TranscriptTrackLocked", ReasonDetail = found.Track.Name },
             RemoveFillers => Yes,
-            "analysis.silences" => audio is null ? No("Selecciona un clip con sonido.") : Yes,
-            "analysis.beats" => audio is null ? No("Selecciona el clip de música.") : Yes,
-            "analysis.ducking" when audio is null => No("Selecciona el clip de música."),
+            "analysis.silences" => audio is null ? Missing("ChooseAudio", "Selecciona un clip con sonido.") : Yes,
+            "analysis.beats" => audio is null ? Missing("ChooseMusic", "Selecciona el clip de música.") : Yes,
+            "analysis.ducking" when audio is null => Missing("ChooseMusic", "Selecciona el clip de música."),
             "analysis.ducking" => sequence.AllTracks.Any(t => t != sequence.FindClip(audio.Id)!.Value.Track
                 && t.Clips.Any(c => c.Id != audio.Id && c.Start < audio.End && c.End > audio.Start && HasAudio(c)))
-                ? Yes : No("Hace falta una voz en otra pista mientras suena la música."),
+                ? Yes : Missing("NeedsOverlappingVoice", "Hace falta una voz en otra pista mientras suena la música."),
             SyncAudio when SyncCandidates(sequence, selection, HasAudio).Count < 2 =>
-                No("Selecciona dos clips con sonido o más (la cámara y la grabadora)."),
-            SyncAudio when SyncCandidates(sequence, selection, HasAudio).Skip(1).Select(id => Locked(sequence, id)).FirstOrDefault(l => l is not null) is { } locked => No(locked),
+                Missing("ChooseSyncClips", "Selecciona dos clips con sonido o más (la cámara y la grabadora)."),
+            SyncAudio when SyncCandidates(sequence, selection, HasAudio).Skip(1).Select(AnalysisLock).FirstOrDefault(l => l is not null) is { } locked => No(locked),
             SyncAudio => Yes,
             "analysis.noise" when NoiseReduction.TargetClip(sequence, selection, HasAudio) is null =>
-                No("Selecciona un clip con voz en una pista de audio (o un video con su audio enlazado)."),
-            "analysis.noise" when !noiseModule => No("Hace falta el módulo «Audio con IA». Instálalo desde Complementos › Módulos de IA."),
-            "analysis.noise" when NoiseReduction.TargetClips(sequence, selection, HasAudio).Select(c => Locked(sequence, c.Id)).ToList() is var locks
+                Missing("ChooseNoiseVoice", "Selecciona un clip con voz en una pista de audio (o un video con su audio enlazado)."),
+            "analysis.noise" when !noiseModule => Missing("NeedsAudioModule", "Hace falta el módulo «Audio con IA». Instálalo desde Complementos › Módulos de IA."),
+            "analysis.noise" when NoiseReduction.TargetClips(sequence, selection, HasAudio).Select(c => AnalysisLock(c.Id)).ToList() is var locks
                 && locks.TrueForAll(l => l is not null) => No(locks[0]!),
             "analysis.noise" => Yes,
-            "analysis.stabilize" or "analysis.autocolor" or "analysis.whitebalance" => video is not null ? Yes : No(videoMissing),
-            RemoveBackground or Reframe when video is null => No(visionText?.Get(stillSelected ? "Vision.NotStill" : "Vision.ChooseVideo") ?? videoMissing),
-            RemoveBackground or Reframe when !visionModule => No(visionText?.Get("Vision.NeedsModule")
+            "analysis.stabilize" or "analysis.autocolor" or "analysis.whitebalance" => video is not null ? Yes : Missing(stillSelected ? "NotStill" : "ChooseVideo", videoMissing),
+            RemoveBackground or Reframe when video is null => No(text?.Get(stillSelected ? "Vision.NotStill" : "Vision.ChooseVideo") ?? videoMissing),
+            RemoveBackground or Reframe when !visionModule => No(text?.Get("Vision.NeedsModule")
                 ?? "Hace falta el módulo «Visión con IA». Instálalo desde Complementos › Módulos de IA."),
-            RemoveBackground when VideoTargets(project, sequence, selection, vision: true, visionText: visionText)
+            RemoveBackground when VideoTargets(project, sequence, selection, vision: true, visionText: text)
                 is { Clips.Count: 0, Skipped: [var why, ..] } => No(why),
-            Reframe when Locked(sequence, video!, visionText) is { } locked => No(locked),
+            Reframe when Locked(sequence, video!, text) is { } locked => No(locked),
             AutoSubtitles when Subtitles.AutoSubtitles.TargetClip(sequence, selection, HasAudio) is null =>
                 No("Selecciona un clip con voz (un video con sonido o un clip de audio).") with { ReasonKey = "ChooseVoiceClip" },
             AutoSubtitles when !subtitleModule => No("Hace falta el módulo «Subtítulos automáticos». Instálalo desde Complementos › Módulos de IA.") with { ReasonKey = "NeedsModule" },

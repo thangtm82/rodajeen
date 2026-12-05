@@ -35,10 +35,12 @@ internal sealed partial class TimelineView
             .ToDictionary(action => action.Id, StringComparer.Ordinal);
         bool noiseModule = services.Modules?.FindByFunction(NoiseReduction.Function) is not null;
         bool visionModule = services.Modules?.FindByFunction(Vision.VisionTools.RemoveBackgroundFunction) is not null;
+        UiText text = UiText.Current;
         foreach (string id in actionIds)
         {
-            (string _, string label, string glyph) = actions[id];
-            QuickToolState state = QuickTools.State(id, session.Project, session.Sequence, selection, noiseModule, visionModule, subtitleModule: false, visionText: UiText.Current);
+            (string _, string legacyLabel, string glyph) = actions[id];
+            string label = QuickTools.AnalysisLabel(text, id, opensDialog: legacyLabel.EndsWith('…'));
+            QuickToolState state = QuickTools.State(id, session.Project, session.Sequence, selection, noiseModule, visionModule, subtitleModule: false, text: text);
             // Atenuado pero pulsable, como en la barra de Herramientas: un elemento desactivado no muestra su porqué.
             var item = new MenuFlyoutItem { Text = label, Icon = new FontIcon { Glyph = glyph }, Opacity = state.Available ? 1 : 0.45 };
             if (!state.Available && state.Reason is { } reason)
@@ -66,14 +68,14 @@ internal sealed partial class TimelineView
             menu.Items.Add(item);
         }
 
-        var voice = new MenuFlyoutItem { Text = Voice.VoiceCommands.Label, Icon = new FontIcon { Glyph = Voice.VoiceCommands.Glyph } };
+        var voice = new MenuFlyoutItem { Text = text.Get("Shell.Menu.Action.voice.textToSpeech"), Icon = new FontIcon { Glyph = Voice.VoiceCommands.Glyph } };
         voice.Click += (_, _) => services.Shortcuts.Invoke(Voice.VoiceCommands.TextToSpeech);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(voice);
-        var subtitles = new MenuFlyoutItem { Text = Subtitles.AutoSubtitlesDialog.Label, Icon = new FontIcon { Glyph = Subtitles.AutoSubtitlesDialog.Glyph } };
+        var subtitles = new MenuFlyoutItem { Text = text.Get("Shell.Menu.Action.tools.autoSubtitles"), Icon = new FontIcon { Glyph = Subtitles.AutoSubtitlesDialog.Glyph } };
         subtitles.Click += (_, _) => services.Shortcuts.Invoke(Subtitles.SubtitleCommands.AutoSubtitles);
         menu.Items.Add(subtitles);
-        var translate = new MenuFlyoutItem { Text = Translate.TranslateCommands.Label, Icon = new FontIcon { Glyph = Translate.TranslateCommands.Glyph } };
+        var translate = new MenuFlyoutItem { Text = text.Get("Shell.Menu.Action.tools.translateTrack"), Icon = new FontIcon { Glyph = Translate.TranslateCommands.Glyph } };
         translate.Click += (_, _) => services.Shortcuts.Invoke(Translate.TranslateCommands.TranslateTrack);
         menu.Items.Add(translate);
     }

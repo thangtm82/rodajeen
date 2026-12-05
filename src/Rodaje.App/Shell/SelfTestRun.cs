@@ -611,7 +611,7 @@ internal static partial class SelfTestRun
         var labels = new Views.Subtitles.AutoSubtitlesText(UiText.Current);
         // El exe se puede autoprobar sin el medio opcional de TestResults\media-cache. En ese caso la barra debe
         // explicar por qué no aplica, pero no se pueden probar sus acciones sobre un clip inexistente.
-        if (!stabilize && stabilizeTip.Contains("Selecciona un clip de video", StringComparison.Ordinal))
+        if (!stabilize && stabilizeTip.Contains(UiText.Current.Get("Analysis.Quick.ChooseVideo"), StringComparison.Ordinal))
         {
             if (subtitles || !tip.Contains(labels.Get("ChooseVoiceClip"), StringComparison.Ordinal))
             {

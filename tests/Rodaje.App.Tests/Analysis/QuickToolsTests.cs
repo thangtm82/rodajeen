@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Views.Analysis;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -6,6 +7,50 @@ namespace Rodaje.App.Tests.Analysis;
 
 public class QuickToolsTests
 {
+    [Theory]
+    [InlineData("en", "Text and voice", "Auto color", "Stabilize…")]
+    [InlineData("es", "Texto y voz", "Color automático", "Estabilizar…")]
+    public void QuickLabelsUseTheSameCatalogAsTheMenu(string locale, string group, string color, string stabilize)
+    {
+        UiText text = new(locale);
+        Assert.Equal(group, QuickTools.GroupLabel(text, "Texto y voz"));
+        Assert.Equal(color, QuickTools.AnalysisLabel(text, "analysis.autocolor"));
+        Assert.Equal(stabilize, QuickTools.AnalysisLabel(text, "analysis.stabilize", opensDialog: true));
+        foreach (QuickTool tool in QuickTools.All.Where(t => t.ActionId.StartsWith("analysis.", StringComparison.Ordinal)))
+        {
+            Assert.NotEqual("Analysis.Quick.Help." + tool.ActionId, text.Get("Analysis.Quick.Help." + tool.ActionId));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Select a video clip.", "Track “Giọng đọc” is locked. Unlock it to use this tool.")]
+    [InlineData("es", "Selecciona un clip de video.", "La pista «Giọng đọc» está bloqueada: desbloquéala para usar esta herramienta.")]
+    public void LocalizedQuickReasonsDoNotChangeLinkedAudioOrTrackLockRules(string locale, string video, string locked)
+    {
+        Project project = Project();
+        Sequence sequence = project.Sequences[0];
+        sequence.AudioTracks[0].Name = "Giọng đọc";
+        UiText text = new(locale);
+        QuickToolState Check(string id, string[] selected, bool module = true)
+        {
+            QuickToolState legacy = QuickTools.State(id, project, sequence, selected, module);
+            QuickToolState localized = QuickTools.State(id, project, sequence, selected, module,
+                visionModule: false, subtitleModule: false, text: text);
+            Assert.Equal(legacy.Available, localized.Available);
+            return localized;
+        }
+
+        Assert.Equal(video, Check("analysis.stabilize", ["txt"]).Reason);
+        Assert.Equal(text.Get("Analysis.Quick.ChooseSyncClips"), Check(QuickTools.SyncAudio, ["cam", "voz"]).Reason);
+        Assert.Equal(text.Get("Analysis.Quick.NeedsAudioModule"), Check("analysis.noise", ["cam"], module: false).Reason);
+        Assert.True(Check("analysis.noise", ["cam"]).Available);
+        sequence.AudioTracks[0].Locked = true;
+        Assert.Equal(locked, Check("analysis.noise", ["cam"]).Reason);
+        Assert.Equal(locked, Check(QuickTools.SyncAudio, ["musica", "voz"]).Reason);
+        Assert.True(Check(QuickTools.SyncAudio, ["voz", "musica"]).Available);
+        Assert.True(Check("analysis.ducking", ["musica"]).Available);
+    }
+
     [Fact]
     public void RemoveFillersRequiresTranscribedAudioAndUnlockedTrackWithoutAModule()
     {
