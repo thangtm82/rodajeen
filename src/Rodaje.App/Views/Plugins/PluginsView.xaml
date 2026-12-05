@@ -21,27 +21,25 @@
                 </Grid.ColumnDefinitions>
                 <FontIcon Glyph="{x:Bind Glyph}" FontSize="{StaticResource IconLargeFontSize}" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{StaticResource TextMutedBrush}" />
                 <StackPanel Grid.Column="1" Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource PanelTitleTextStyle}" />
-                        <TextBlock Text="{x:Bind State}" Style="{StaticResource CaptionTextStyle}" Opacity="{x:Bind StateOpacity}" />
-                        <TextBlock Text="{x:Bind Contents}" Style="{StaticResource CaptionTextStyle}" />
-                    </StackPanel>
+                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource PanelTitleTextStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind State}" Style="{StaticResource CaptionTextStyle}" Opacity="{x:Bind StateOpacity}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Contents}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind Description}" Style="{StaticResource LabelTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
-                    <TextBlock Text="{x:Bind WorksIn}" Style="{StaticResource CaptionTextStyle}" />
+                    <TextBlock Text="{x:Bind WorksIn}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                     <HyperlinkButton Content="{x:Bind RepositoryText}" Visibility="{x:Bind RepositoryVisibility}" Click="OnRepositoryClick"
-                                     Padding="0" FontSize="{StaticResource CaptionFontSize}" Foreground="{StaticResource AccentBrush}" ToolTipService.ToolTip="Abrir el repositorio en el navegador" />
+                                     Padding="0" FontSize="{StaticResource CaptionFontSize}" Foreground="{StaticResource AccentBrush}" ToolTipService.ToolTip="{x:Bind RepositoryTooltip}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                             Visibility="{x:Bind DownloadIdleVisibility, Mode=OneWay}">
                     <Button Content="{x:Bind InstallText}" Visibility="{x:Bind InstallVisibility}" IsEnabled="{x:Bind CanDownload, Mode=OneWay}" Click="OnInstallClick"
                             ToolTipService.ToolTip="{x:Bind InstallTooltip}" />
-                    <Button Content="Desinstalar" Visibility="{x:Bind UninstallVisibility}" IsEnabled="{x:Bind CanUninstallNow, Mode=OneWay}" Click="OnUninstallClick" />
+                    <Button Content="{x:Bind UninstallText}" Visibility="{x:Bind UninstallVisibility}" IsEnabled="{x:Bind CanUninstallNow, Mode=OneWay}" Click="OnUninstallClick" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" Visibility="{x:Bind DownloadActiveVisibility, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <ProgressBar Width="140" Minimum="0" Maximum="100" Value="{x:Bind DownloadPercent, Mode=OneWay}" VerticalAlignment="Center" />
                         <TextBlock Text="{x:Bind DownloadText, Mode=OneWay}" Style="{StaticResource CaptionTextStyle}" MinWidth="64" VerticalAlignment="Center" />
-                        <Button Content="Cancelar" Click="OnCancelDownloadClick" ToolTipService.ToolTip="Lo descargado se guarda y se sigue desde ahí la próxima vez" />
+                        <Button Content="{x:Bind CancelText}" Click="OnCancelDownloadClick" ToolTipService.ToolTip="{x:Bind CancelTooltip}" />
                     </StackPanel>
                     <TextBlock Text="{x:Bind DownloadDetail, Mode=OneWay}" Style="{StaticResource CaptionTextStyle}" MaxWidth="320" TextWrapping="Wrap" />
                 </StackPanel>
@@ -65,11 +63,11 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Style="{StaticResource LabelTextStyle}" TextWrapping="Wrap" TextTrimming="None"
-                       Text="Paquetes de contenido (transiciones, títulos, filtros, sonidos) y módulos de IA. Cada uno vive en su propio repositorio y algunos sirven también en los demás programas." />
-            <Button Grid.Column="1" Content="Abrir carpeta" Click="OnOpenFolderClick" ToolTipService.ToolTip="Carpeta donde se instalan los complementos" />
-            <Button Grid.Column="2" Content="Recargar archivos locales" Click="OnRefreshClick"
-                    ToolTipService.ToolTip="Vuelve a leer los complementos instalados en las carpetas locales." />
-            <Button x:Name="InstallFileButton" Grid.Column="3" Style="{StaticResource AccentButtonStyle}" Content="Instalar desde archivo…" Click="OnInstallFileClick" />
+                       Text="{x:Bind CatalogIntro}" />
+            <Button Grid.Column="1" Content="{x:Bind OpenFolderLabel}" Click="OnOpenFolderClick" ToolTipService.ToolTip="{x:Bind OpenFolderHelp}" />
+            <Button Grid.Column="2" Content="{x:Bind RefreshLabel}" Click="OnRefreshClick"
+                    ToolTipService.ToolTip="{x:Bind RefreshHelp}" />
+            <Button x:Name="InstallFileButton" Grid.Column="3" Style="{StaticResource AccentButtonStyle}" Content="{x:Bind InstallFromFileLabel}" Click="OnInstallFileClick" />
         </Grid>
 
         <Border Grid.Row="1" Background="{StaticResource AccentSubtleBrush}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,8">
@@ -86,36 +84,36 @@
 
         <ScrollViewer Grid.Row="3" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Enabled">
             <StackPanel Spacing="8" Padding="0,4,12,8">
-                <TextBlock Text="Contenido" Style="{StaticResource HeaderTextStyle}" Margin="0,4,0,2" />
+                <TextBlock Text="{x:Bind ContentLabel}" Style="{StaticResource HeaderTextStyle}" Margin="0,4,0,2" />
                 <ItemsControl ItemsSource="{x:Bind ContentPackages}" ItemTemplate="{StaticResource PluginTemplate}" />
                 <Border x:Name="ContentEmptyState" Visibility="Collapsed" Background="{StaticResource ControlBrush}"
                         BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}" Padding="16">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="No hay paquetes de contenido disponibles." Style="{StaticResource BodyTextStyle}" />
-                        <TextBlock Text="Comprueba la conexión o instala un complemento desde un archivo." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind ContentEmptyLabel}" Style="{StaticResource BodyTextStyle}" />
+                        <TextBlock Text="{x:Bind EmptyHint}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Instalar desde archivo…" Click="OnInstallFileClick" />
-                            <Button Content="Abrir carpeta" Click="OnOpenFolderClick" />
+                            <Button Content="{x:Bind InstallFromFileLabel}" Click="OnInstallFileClick" />
+                            <Button Content="{x:Bind OpenFolderLabel}" Click="OnOpenFolderClick" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                <TextBlock Text="Módulos de IA" Style="{StaticResource HeaderTextStyle}" Margin="0,8,0,2" />
+                <TextBlock Text="{x:Bind ModulesLabel}" Style="{StaticResource HeaderTextStyle}" Margin="0,8,0,2" />
                 <TextBlock Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,4"
-                           Text="Cada módulo es un programa aparte con sus modelos, que corre en tu equipo. Lo que propone se revisa antes de aplicarse y se deshace con Ctrl+Z." />
+                           Text="{x:Bind ModulesHelp}" />
                 <ItemsControl ItemsSource="{x:Bind Modules}" ItemTemplate="{StaticResource PluginTemplate}" />
                 <Border x:Name="ModulesEmptyState" Visibility="Collapsed" Background="{StaticResource ControlBrush}"
                         BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" CornerRadius="{StaticResource ControlCornerRadius}" Padding="16">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="No hay módulos disponibles." Style="{StaticResource BodyTextStyle}" />
-                        <TextBlock Text="Comprueba la conexión o instala un complemento desde un archivo." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind ModulesEmptyLabel}" Style="{StaticResource BodyTextStyle}" />
+                        <TextBlock Text="{x:Bind EmptyHint}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Instalar desde archivo…" Click="OnInstallFileClick" />
-                            <Button Content="Abrir carpeta" Click="OnOpenFolderClick" />
+                            <Button Content="{x:Bind InstallFromFileLabel}" Click="OnInstallFileClick" />
+                            <Button Content="{x:Bind OpenFolderLabel}" Click="OnOpenFolderClick" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
                 <StackPanel x:Name="ProblemsPanel" Spacing="4" Visibility="Collapsed" Margin="0,8,0,0">
-                    <TextBlock Text="No se pudieron cargar" Style="{StaticResource HeaderTextStyle}" />
+                    <TextBlock Text="{x:Bind ProblemsLabel}" Style="{StaticResource HeaderTextStyle}" />
                     <ItemsControl ItemsSource="{x:Bind Problems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:ProblemRow">

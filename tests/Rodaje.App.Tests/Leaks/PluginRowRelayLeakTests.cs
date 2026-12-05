@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Rodaje.App.Localization;
 using Rodaje.App.Views.Plugins;
+using Rodaje.App.Views.Plugins.Logic;
 
 namespace Rodaje.App.Tests.Leaks;
 
@@ -147,17 +150,46 @@ public sealed class PluginRowRelayLeakTests
         Assert.Contains("IsEnabled=\"{x:Bind CanDownload, Mode=OneWay}\"", xaml, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Plugin_lists_offer_guidance_when_empty_and_refresh_is_local()
+    [Theory]
+    [InlineData("en", "Rescan local files", "Install from file…", "Check your connection")]
+    [InlineData("es", "Recargar archivos locales", "Instalar desde archivo…", "Comprueba la conexión")]
+    public void Plugin_lists_offer_guidance_when_empty_and_refresh_is_local(string locale, string refreshLabel, string installLabel, string guidance)
     {
-        string xaml = File.ReadAllText(Path.Combine(RepositoryRoot(), "src/Rodaje.App/Views/Plugins/PluginsView.xaml"));
-        Assert.Contains("x:Name=\"ContentEmptyState\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"ModulesEmptyState\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Content=\"Recargar archivos locales\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Content=\"Instalar desde archivo…\"", xaml, StringComparison.Ordinal);
+        XDocument xaml = XDocument.Load(Path.Combine(RepositoryRoot(), "src/Rodaje.App/Views/Plugins/PluginsView.xaml"));
+        XNamespace elements = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XName xName = XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml");
+        var refresh = Assert.Single(xaml.Descendants(elements + "Button"), button => (string?)button.Attribute("Click") == "OnRefreshClick");
+        Assert.Equal("{x:Bind RefreshLabel}", (string?)refresh.Attribute("Content"));
+
+        foreach (string name in new[] { "ContentEmptyState", "ModulesEmptyState" })
+        {
+            var panel = Assert.Single(xaml.Descendants(elements + "Border"), node => (string?)node.Attribute(xName) == name);
+            Assert.Contains(panel.Descendants(elements + "TextBlock"), label => (string?)label.Attribute("Text") == "{x:Bind EmptyHint}");
+            Assert.Contains(panel.Descendants(elements + "Button"), button =>
+                (string?)button.Attribute("Content") == "{x:Bind InstallFromFileLabel}" && (string?)button.Attribute("Click") == "OnInstallFileClick");
+            Assert.Contains(panel.Descendants(elements + "Button"), button =>
+                (string?)button.Attribute("Content") == "{x:Bind OpenFolderLabel}" && (string?)button.Attribute("Click") == "OnOpenFolderClick");
+        }
+
         string view = File.ReadAllText(Path.Combine(RepositoryRoot(), "src/Rodaje.App/Views/Plugins/PluginsView.xaml.cs"));
         Assert.Contains("ContentEmptyState.Visibility = ContentPackages.Count == 0", view, StringComparison.Ordinal);
         Assert.Contains("ModulesEmptyState.Visibility = Modules.Count == 0", view, StringComparison.Ordinal);
+        Assert.Contains("""RefreshLabel => _text.Get("RefreshLocal")""", view, StringComparison.Ordinal);
+        Assert.Contains("""InstallFromFileLabel => _text.Get("InstallFromFile")""", view, StringComparison.Ordinal);
+        Assert.Contains("""EmptyHint => _text.Get("EmptyHint")""", view, StringComparison.Ordinal);
+        int start = view.IndexOf("private async Task OnRefreshClickAsync(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        int end = view.IndexOf("private void OnOpenFolderClick(", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        string handler = view[start..end];
+        Assert.Contains("_services.Packages.RefreshAsync()", handler, StringComparison.Ordinal);
+        Assert.DoesNotContain("CheckUpdatesAsync", handler, StringComparison.Ordinal);
+        Assert.DoesNotContain("AvailableVersionsAsync", handler, StringComparison.Ordinal);
+
+        var ui = new PluginCatalogText(new UiText(locale));
+        Assert.Equal(refreshLabel, ui.Get("RefreshLocal"));
+        Assert.Equal(installLabel, ui.Get("InstallFromFile"));
+        Assert.StartsWith(guidance, ui.Get("EmptyHint"), StringComparison.Ordinal);
     }
 
     private static string MethodBody(string source, string method)

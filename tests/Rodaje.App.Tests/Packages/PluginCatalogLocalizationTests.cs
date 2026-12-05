@@ -1,0 +1,69 @@
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Packages;
+using Rodaje.App.Views.Plugins.Logic;
+using Rodaje.Packages;
+
+namespace Rodaje.App.Tests.Packages;
+
+public sealed class PluginCatalogLocalizationTests
+{
+    [Theory]
+    [InlineData("en", "Not installed", "Works in:", "Installed", "Included", "AI module", "1.5 GB")]
+    [InlineData("es", "No instalado", "Funciona en:", "Instalado", "Incluido", "módulo de IA", "1,5 GB")]
+    public void RowsLocalizeStatusButPreserveAuthoredMetadataAndIdentifiers(
+        string locale, string absent, string worksIn, string installed, string bundled, string moduleLabel, string size)
+    {
+        var ui = new PluginCatalogText(new UiText(locale));
+        PackageCatalog catalog = PackageService.LoadBundledCatalog();
+        var item = Assert.IsType<CatalogEntry>(catalog.Find("modulo-vision"));
+        string[] apps = [.. item.Apps.Select(catalog.AppName)];
+        var entry = new PluginEntry(item.Id, item.Kind, item.Name, item.Description, item.Repository, apps, null, item);
+        Assert.Equal(absent, ui.State(entry, 0));
+        Assert.Equal(worksIn + " " + string.Join(", ", apps), ui.WorksIn(entry));
+        Assert.Equal("modulo-vision", entry.Id);
+        Assert.Equal("https://github.com/Dathinel/modulo-vision", entry.Repository!.AbsoluteUri);
+        Assert.Equal(item.Name, entry.Name);
+        Assert.Equal(item.Description, entry.Description);
+
+        const string metadata = """
+            {
+              "formatVersion": 1, "id": "modulo-vision", "version": "2.3.4", "kind": "module",
+              "name": "Hình ảnh {0}", "author": "Autor", "license": "MIT", "apps": ["rodaje"],
+              "module": { "entry": "vision.exe", "protocol": 1, "functions": ["matte"] }
+            }
+            """;
+        ManifestResult read = ManifestReader.Read(metadata);
+        var manifest = Assert.IsType<PackageManifest>(read.Manifest);
+        var local = new InstalledPackage(manifest, "Dự án {1}", PackageOrigin.Installed);
+        entry = entry with { Installed = local, Name = manifest.Name };
+        Assert.Equal(installed + " · 2.3.4", ui.State(entry, 0));
+        Assert.Contains(size, ui.State(entry, 3L << 29));
+        Assert.Equal(moduleLabel, ui.Contents(manifest));
+        var effect = new PackageItem("golpe", ItemKind.Sound, "Tiếng {0}", "golpe.wav");
+        var content = manifest with { Kind = PackageKind.Content, Module = null, Items = [effect] };
+        Assert.Equal(locale == "es" ? "1 elemento" : "1 item", ui.Contents(content));
+        Assert.Equal(locale == "es" ? "2 elementos" : "2 items", ui.Contents(content with { Items = [effect, effect with { Id = "otro" }] }));
+        Assert.Equal("Hình ảnh {0}", entry.Name);
+        Assert.Equal("Dự án {1}", entry.Installed!.Directory);
+        Assert.Equal(bundled + " · 2.3.4", ui.State(entry with { Installed = local with { Origin = PackageOrigin.Bundled } }, 3L << 29));
+    }
+
+    [Theory]
+    [InlineData("en", "Download models", "Update", "Install", "Technical details:")]
+    [InlineData("es", "Bajar modelos", "Actualizar", "Instalar", "Detalles técnicos:")]
+    public void DownloadLabelsKeepVerificationAndRawDiagnosticsSeparate(
+        string locale, string models, string update, string install, string details)
+    {
+        var ui = new PluginCatalogText(new UiText(locale));
+        const string remoteText = "Dự án {0}: σ";
+        Assert.Equal(models, ui.InstallLabel(hasUpdate: false, missingModelBytes: 1));
+        Assert.Equal(update, ui.InstallLabel(hasUpdate: true, missingModelBytes: 1));
+        Assert.Equal(install, ui.InstallLabel(hasUpdate: false, missingModelBytes: 0));
+        Assert.Contains("SHA-256", ui.DownloadNotice(downloadsAvailable: true, diagnostic: null));
+        Assert.Contains(details + " " + remoteText, ui.DownloadNotice(downloadsAvailable: true, diagnostic: remoteText));
+        Assert.Contains(details + " " + remoteText, ui.InstallTooltip(false, 0, false, remoteText));
+        Assert.Contains(".paquete", ui.DownloadNotice(downloadsAvailable: false, diagnostic: null));
+        Assert.Contains("GitHub", ui.InstallTooltip(true, 0, true, null));
+        Assert.Contains("Hugging Face", ui.InstallTooltip(false, 1, false, remoteText));
+    }
+}

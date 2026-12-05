@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
+using Rodaje.App.Views.Plugins.Logic;
 using Rodaje.App.Services.Packages;
 using Rodaje.Packages;
 
@@ -50,17 +51,19 @@ internal sealed partial class PluginRow(PluginEntry entry, IPackageDownloader do
 
     public string Glyph { get; } = entry.Kind == PackageKind.Module ? "\uE945" : "\uE7B8";
 
-    public string State { get; } = entry.Installed switch
-    {
-        null => "No instalado",
-        { Origin: PackageOrigin.Bundled } installed => $"Incluido · {installed.Manifest.Version}",
-        { } installed when missingModelBytes > 0 => $"Instalado · {installed.Manifest.Version} · faltan modelos ({PackageService.FormatSize(missingModelBytes)})",
-        { } installed => $"Instalado · {installed.Manifest.Version}",
-    };
+    public string State { get; } = PluginCatalogText.Current.State(entry, missingModelBytes);
 
-    public string WorksIn { get; } = "Funciona en: " + string.Join(", ", entry.WorksIn);
+    public string WorksIn { get; } = PluginCatalogText.Current.WorksIn(entry);
 
-    public string Contents { get; } = entry.Installed is { } p ? PluginActions.Describe(p.Manifest) : "";
+    public string Contents { get; } = entry.Installed is { } p ? PluginCatalogText.Current.Contents(p.Manifest) : "";
+
+    public string RepositoryTooltip { get; } = PluginCatalogText.Current.Get("RepositoryHelp");
+
+    public string UninstallText { get; } = PluginCatalogText.Current.Get("Uninstall");
+
+    public string CancelText { get; } = PluginCatalogText.Current.Get("Cancel");
+
+    public string CancelTooltip { get; } = PluginCatalogText.Current.Get("CancelHelp");
 
     public Uri? Repository { get; } = entry.Repository;
 
@@ -71,7 +74,7 @@ internal sealed partial class PluginRow(PluginEntry entry, IPackageDownloader do
     public Visibility InstallVisibility { get; } =
         (entry.Catalog is not null && (!entry.IsInstalled || hasUpdate)) || missingModelBytes > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-    public string InstallText { get; } = hasUpdate ? "Actualizar" : missingModelBytes > 0 ? "Bajar modelos" : "Instalar";
+    public string InstallText { get; } = PluginCatalogText.Current.InstallLabel(hasUpdate, missingModelBytes);
 
     private readonly bool _canDownloadAlone = missingModelBytes > 0 && !hasUpdate || downloader.IsAvailable;
 
@@ -80,10 +83,8 @@ internal sealed partial class PluginRow(PluginEntry entry, IPackageDownloader do
     /// <summary>Actualizar reemplaza archivos que otra instancia puede tener abiertos: espera a que se cierre.</summary>
     public bool CanDownload => CanUninstallNow ? _canDownloadAlone : _canDownloadWithOthers;
 
-    public string InstallTooltip { get; } = missingModelBytes > 0 && !hasUpdate ? "Descargar sus modelos (Hugging Face o las releases del proyecto), comprobar su hash y dejarlos en la carpeta del módulo"
-        : !downloader.IsAvailable ? downloader.UnavailableReason ?? ""
-        : hasUpdate ? "Descargar la versión nueva desde GitHub, comprobar su firma y su hash, y reemplazar la instalada"
-        : "Descargar desde GitHub, comprobar su firma y su hash, e instalar";
+    public string InstallTooltip { get; } =
+        PluginCatalogText.Current.InstallTooltip(hasUpdate, missingModelBytes, downloader.IsAvailable, downloader.UnavailableReason);
 
     public Visibility UninstallVisibility { get; } = entry.CanUninstall ? Visibility.Visible : Visibility.Collapsed;
 
