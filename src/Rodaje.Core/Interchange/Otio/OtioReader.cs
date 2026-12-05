@@ -91,7 +91,7 @@ public static class OtioReader
                             string childSchema = GetSchema(trackElem);
                             if (childSchema != "Track.1")
                             {
-                                report.Add(IssueSeverity.Approximate, IssueKind.Unknown, $"Elemento «{childSchema}» no es una pista y se ignora.");
+                                report.Add(IssueSeverity.Approximate, IssueKind.Unknown, $"Elemento «{childSchema}» no es una pista y se ignora.", diagnostic: new(InterchangeDiagnosticCode.OtioNotATrack, childSchema));
                                 continue;
                             }
 
@@ -151,7 +151,7 @@ public static class OtioReader
                             }
                             catch (Exception ex) when (ex is ProjectFormatException or KeyNotFoundException or InvalidOperationException or ArgumentException or IndexOutOfRangeException)
                             {
-                                report.Add(IssueSeverity.Lost, IssueKind.Unknown, "El bloque de Rodaje del archivo está dañado: se importa solo lo estándar de OTIO.");
+                                report.Add(IssueSeverity.Lost, IssueKind.Unknown, "El bloque de Rodaje del archivo está dañado: se importa solo lo estándar de OTIO.", diagnostic: new(InterchangeDiagnosticCode.OtioProjectMetadataDamaged));
                                 return standardDraft;
                             }
                         }
@@ -164,7 +164,7 @@ public static class OtioReader
                 {
                     if (prop.Name != "rodaje")
                     {
-                        report.Add(IssueSeverity.Info, IssueKind.Unknown, "Se descarta la metadata de otros programas.");
+                        report.Add(IssueSeverity.Info, IssueKind.Unknown, "Se descarta la metadata de otros programas.", diagnostic: new(InterchangeDiagnosticCode.OtioThirdPartyMetadataIgnored));
                         break;
                     }
                 }
@@ -345,7 +345,7 @@ public static class OtioReader
             }
             else
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Unknown, $"Elemento desconocido «{itemSchema}» convertido en hueco.");
+                report.Add(IssueSeverity.Approximate, IssueKind.Unknown, $"Elemento desconocido «{itemSchema}» convertido en hueco.", diagnostic: new(InterchangeDiagnosticCode.OtioUnknownItemGap, itemSchema));
                 GetStartTime(itemElem, rate, report);
                 Time unkDur = GetDuration(itemElem, rate, report);
                 cursor += unkDur;
@@ -408,7 +408,7 @@ public static class OtioReader
 
             clip.Generator = new ClipGenerator { Text = text, Style = new TextStyle() };
             clip.MediaId = "";
-            report.Add(IssueSeverity.Approximate, IssueKind.Title, $"Generador «{genKind}» importado como título.");
+            report.Add(IssueSeverity.Approximate, IssueKind.Title, $"Generador «{genKind}» importado como título.", diagnostic: new(InterchangeDiagnosticCode.OtioGeneratorTitle, genKind));
         }
         else if (refSchema == "MissingReference.1")
         {
@@ -420,7 +420,7 @@ public static class OtioReader
             string? normPath = SequenceBuilder.NormalizePath(targetUrl, baseDirectory);
             if (normPath is null || normPath.StartsWith(@"\\", StringComparison.Ordinal))
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Media, $"Ruta de red o no admitida convertida en medio sin archivo: «{targetUrl}».");
+                report.Add(IssueSeverity.Lost, IssueKind.Media, $"Ruta de red o no admitida convertida en medio sin archivo: «{targetUrl}».", diagnostic: new(InterchangeDiagnosticCode.OtioNetworkOrUnsupportedMedia, targetUrl));
                 normPath = "";
             }
 
@@ -435,7 +435,7 @@ public static class OtioReader
         }
         else
         {
-            report.Add(IssueSeverity.Approximate, IssueKind.Unknown, $"Referencia de medio desconocida «{refSchema}».");
+            report.Add(IssueSeverity.Approximate, IssueKind.Unknown, $"Referencia de medio desconocida «{refSchema}».", diagnostic: new(InterchangeDiagnosticCode.OtioUnknownMediaReference, refSchema));
             clip.MediaId = GetOrCreateMedia(project, mediaByPath, "", "Desconocido", null, kind, rate);
         }
     }
@@ -694,7 +694,7 @@ public static class OtioReader
                             }
                             catch (Exception ex) when (ex is ProjectFormatException or InvalidOperationException or ArgumentException or IndexOutOfRangeException)
                             {
-                                report.Add(IssueSeverity.Lost, IssueKind.Effect, "Los ajustes de Rodaje de este clip están dañados: se descartan.", mRef?.Name ?? c.Id, c.Id, c.Start);
+                                report.Add(IssueSeverity.Lost, IssueKind.Effect, "Los ajustes de Rodaje de este clip están dañados: se descartan.", mRef?.Name ?? c.Id, c.Id, c.Start, diagnostic: new(InterchangeDiagnosticCode.OtioClipMetadataDamaged));
                                 continue;
                             }
 
@@ -709,7 +709,7 @@ public static class OtioReader
                         else
                         {
                             string clipDisplayName = mRef?.Name ?? c.Id;
-                            report.Add(IssueSeverity.Info, IssueKind.Effect, "Rodaje descartó sus ajustes porque el clip cambió fuera.", clipDisplayName, c.Id, c.Start);
+                            report.Add(IssueSeverity.Info, IssueKind.Effect, "Rodaje descartó sus ajustes porque el clip cambió fuera.", clipDisplayName, c.Id, c.Start, diagnostic: new(InterchangeDiagnosticCode.OtioClipEditedOutside));
                         }
                     }
                 }
@@ -801,7 +801,7 @@ public static class OtioReader
                     return validTc.Format();
                 }
 
-                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"Código de tiempo no válido: «{rawTc}».");
+                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"Código de tiempo no válido: «{rawTc}».", diagnostic: new(InterchangeDiagnosticCode.OtioInvalidTimecode, rawTc));
             }
         }
 

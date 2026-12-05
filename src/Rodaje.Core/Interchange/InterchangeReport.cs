@@ -34,7 +34,11 @@ public enum IssueKind
 }
 
 /// <summary>Una cosa que no viajó igual; <see cref="Time"/> está en tiempo de la secuencia.</summary>
-public sealed record InterchangeIssue(IssueSeverity Severity, IssueKind Kind, string? ClipId, string Name, Time? Time, string Message);
+public sealed record InterchangeIssue(IssueSeverity Severity, IssueKind Kind, string? ClipId, string Name, Time? Time, string Message)
+{
+    /// <summary>Optional structured display information; <see cref="Message"/> remains the original diagnostic.</summary>
+    public InterchangeDiagnostic? Diagnostic { get; init; }
+}
 
 /// <summary>Lo que se perdió o se aproximó al exportar o importar una línea de tiempo.</summary>
 public sealed class InterchangeReport
@@ -47,8 +51,9 @@ public sealed class InterchangeReport
 
     public void Add(InterchangeIssue issue) => _issues.Add(issue);
 
-    public void Add(IssueSeverity severity, IssueKind kind, string message, string name = "", string? clipId = null, Time? time = null) =>
-        _issues.Add(new InterchangeIssue(severity, kind, clipId, name, time, message));
+    public void Add(IssueSeverity severity, IssueKind kind, string message, string name = "", string? clipId = null, Time? time = null,
+        InterchangeDiagnostic? diagnostic = null) =>
+        _issues.Add(new InterchangeIssue(severity, kind, clipId, name, time, message) { Diagnostic = diagnostic });
 
     public void AddRange(InterchangeReport other) => _issues.AddRange(other._issues);
 

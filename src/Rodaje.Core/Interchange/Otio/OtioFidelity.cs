@@ -129,7 +129,7 @@ internal static class OtioFidelity
                     {
                         double avg = (double)(clip.SourceOut.Ticks - clip.SourceIn.Ticks) / clip.Duration.Ticks;
                         clip.Speed = new ClipSpeed { Rate = OtioTime.RationalFromDouble(avg) };
-                        report.Add(IssueSeverity.Approximate, IssueKind.Speed, "Curva de velocidad convertida en velocidad media.");
+                        report.Add(IssueSeverity.Approximate, IssueKind.Speed, "Curva de velocidad convertida en velocidad media.", diagnostic: new(InterchangeDiagnosticCode.OtioAverageSpeed));
                     }
                 }
             }

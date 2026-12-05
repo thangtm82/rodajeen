@@ -128,12 +128,12 @@ public static class TimelineWalk
         List<Track> tracks = kind == TrackKind.Video ? [.. inner.VideoTracks.AsEnumerable().Reverse()] : [.. inner.AudioTracks.Take(1)];
         if (kind == TrackKind.Audio && inner.AudioTracks.Count > 1)
         {
-            report.Add(IssueSeverity.Approximate, IssueKind.Compound, "Del audio de un clip compuesto solo se lleva su primera pista.", inner.Name, outer.Clip.Id, outer.Start);
+            report.Add(IssueSeverity.Approximate, IssueKind.Compound, "Del audio de un clip compuesto solo se lleva su primera pista.", inner.Name, outer.Clip.Id, outer.Start, diagnostic: new(InterchangeDiagnosticCode.CompoundFirstAudioTrack));
         }
 
         if (inner.AllTracks.Any(t => t.Transitions.Count > 0))
         {
-            report.Add(IssueSeverity.Approximate, IssueKind.Compound, "Las transiciones de dentro de un clip compuesto se pierden al aplanarlo.", inner.Name, outer.Clip.Id, outer.Start);
+            report.Add(IssueSeverity.Approximate, IssueKind.Compound, "Las transiciones de dentro de un clip compuesto se pierden al aplanarlo.", inner.Name, outer.Clip.Id, outer.Start, diagnostic: new(InterchangeDiagnosticCode.CompoundTransitionsLost));
         }
 
         var covered = new List<(Time Start, Time End)>();
@@ -153,7 +153,7 @@ public static class TimelineWalk
                 List<(Time Start, Time End)> free = Subtract(start, end, covered);
                 if (clip.Speed is not null && (free.Count != 1 || free[0] != (clip.Start, clip.End)))
                 {
-                    report.Add(IssueSeverity.Lost, IssueKind.Compound, "Un clip con velocidad tapado en parte dentro de un compuesto no se lleva.", inner.Name, clip.Id, offset + start);
+                    report.Add(IssueSeverity.Lost, IssueKind.Compound, "Un clip con velocidad tapado en parte dentro de un compuesto no se lleva.", inner.Name, clip.Id, offset + start, diagnostic: new(InterchangeDiagnosticCode.CompoundPartlyCoveredRetimeLost));
                     covered.Add((start, end));
                     continue;
                 }
