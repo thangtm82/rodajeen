@@ -12,6 +12,16 @@ public sealed record TranslationLanguage(string Code, string Name);
 /// <summary>Un clip de texto de la pista que se traduce.</summary>
 public sealed record SubtitleText(string ClipId, string Text);
 
+internal enum TranslationFailure
+{
+    NotInstalled,
+    ModelMissing,
+    NoSegments,
+    InvalidSegment,
+    UnexpectedSegment,
+    MissingSegments,
+}
+
 /// <summary>El módulo devolvió algo que no se puede usar como traducción.</summary>
 public sealed partial class TranslationException : Exception
 {
@@ -20,6 +30,15 @@ public sealed partial class TranslationException : Exception
     public TranslationException(string message) : base(message) { }
 
     public TranslationException(string message, Exception innerException) : base(message, innerException) { }
+
+    internal TranslationException(TranslationFailure failure, string message, int count = 0) : base(message)
+    {
+        Failure = failure;
+        Count = count;
+    }
+
+    internal TranslationFailure? Failure { get; }
+    internal int Count { get; }
 }
 
 /// <summary>
@@ -230,7 +249,7 @@ public static class SubtitleTrackTranslation
         if (value is not { ValueKind: JsonValueKind.Object } root
             || !root.TryGetProperty("segments", out JsonElement segments) || segments.ValueKind != JsonValueKind.Array)
         {
-            throw new TranslationException("El módulo de traducción no devolvió los subtítulos.");
+            throw new TranslationException(TranslationFailure.NoSegments, "El módulo de traducción no devolvió los subtítulos.");
         }
 
         var expected = new HashSet<string>(expectedIds, StringComparer.Ordinal);
@@ -241,19 +260,20 @@ public static class SubtitleTrackTranslation
                 || !e.TryGetProperty("id", out JsonElement idElement) || idElement.ValueKind != JsonValueKind.String
                 || !e.TryGetProperty("text", out JsonElement textElement) || textElement.ValueKind != JsonValueKind.String)
             {
-                throw new TranslationException("El módulo de traducción devolvió un subtítulo sin id o sin texto.");
+                throw new TranslationException(TranslationFailure.InvalidSegment, "El módulo de traducción devolvió un subtítulo sin id o sin texto.");
             }
 
             string id = idElement.GetString()!;
             if (!expected.Contains(id) || !texts.TryAdd(id, Clean(textElement.GetString()!)))
             {
-                throw new TranslationException("El módulo de traducción devolvió subtítulos que no se le pidieron.");
+                throw new TranslationException(TranslationFailure.UnexpectedSegment, "El módulo de traducción devolvió subtítulos que no se le pidieron.");
             }
         }
 
         if (texts.Count != expected.Count)
         {
-            throw new TranslationException($"Faltan {expected.Count - texts.Count} subtítulos en la traducción.");
+            int count = expected.Count - texts.Count;
+            throw new TranslationException(TranslationFailure.MissingSegments, $"Faltan {count} subtítulos en la traducción.", count);
         }
 
         List<string> missing = [];
@@ -328,7 +348,7 @@ public static class SubtitleTrackTranslation
             track.SortClips();
             ctx.EnsureValid();
             return [.. copies.Select(c => c.Id), trackId];
-        }, ids);
+        }, ids) { HistoryLabelId = "TranslateSubtitles" };
     }
 
     private static bool IsText(Clip clip) => clip.Generator is { Kind: GeneratorKinds.Text };

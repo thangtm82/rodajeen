@@ -25,12 +25,12 @@ public sealed class ModuleSubtitleTranslator(ModuleManager modules)
         ArgumentNullException.ThrowIfNull(texts);
         if (modules.Find(SubtitleTrackTranslation.ModuleId) is not { } module)
         {
-            throw new TranslationException(NotInstalled);
+            throw new TranslationException(TranslationFailure.NotInstalled, NotInstalled);
         }
 
         if (TranslatorModel.IsMissing(module))
         {
-            throw new TranslationException(TranslatorModel.Missing);
+            throw new TranslationException(TranslationFailure.ModelMissing, TranslatorModel.Missing);
         }
 
         AiPlan? plan = modules.Ai?.Plan();
@@ -67,8 +67,14 @@ public sealed class ModuleSubtitleTranslator(ModuleManager modules)
     }
 
     /// <summary>Cuánto tardará en este equipo, o <c>null</c> sin perfil de IA.</summary>
-    public AiEstimate? Estimate(IReadOnlyList<SubtitleText> texts) =>
-        modules.Ai is { } ai ? AiEstimator.ForTranslate(ai.Plan(), Characters(texts), ai.Rates) : null;
+    public AiEstimate? Estimate(IReadOnlyList<SubtitleText> texts) => EstimateWithPlan(texts)?.Estimate;
+
+    internal (AiPlan Plan, AiEstimate Estimate)? EstimateWithPlan(IReadOnlyList<SubtitleText> texts)
+    {
+        if (modules.Ai is not { } ai) return null;
+        AiPlan plan = ai.Plan();
+        return (plan, AiEstimator.ForTranslate(plan, Characters(texts), ai.Rates));
+    }
 
     private static int Characters(IReadOnlyList<SubtitleText> texts) => texts.Sum(t => t.Text.Length);
 }

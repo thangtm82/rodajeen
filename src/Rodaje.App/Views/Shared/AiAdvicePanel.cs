@@ -46,4 +46,15 @@ internal sealed class AiAdvicePanel
         _alternative.Content = estimate.Alternative ?? "";
         _alternative.Visibility = estimate.Warning is not null && estimate.Alternative is not null && onAlternative is not null ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    // A caller with locale-aware estimate fields can use the same view without changing the legacy estimate model.
+    public void ShowText(string? summary, string? warning = null)
+    {
+        Panel.Visibility = summary is null ? Visibility.Collapsed : Visibility.Visible;
+        _summary.Text = summary ?? "";
+        _warning.Text = warning ?? "";
+        _warning.Visibility = warning is null ? Visibility.Collapsed : Visibility.Visible;
+        _onAlternative = null;
+        _alternative.Visibility = Visibility.Collapsed;
+    }
 }
