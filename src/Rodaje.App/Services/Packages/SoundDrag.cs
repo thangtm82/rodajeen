@@ -12,6 +12,18 @@ public sealed record PackageSound(string Name, string FilePath, SoundInfo Info, 
     public Time Duration => Time.FromSamples(Info.Frames, Info.SampleRate);
 }
 
+internal enum SoundIssueKind { InvalidReference, MissingPackage, MissingSound, Unreadable }
+
+internal sealed record SoundIssue(SoundIssueKind Kind, string? Name = null, string? Detail = null)
+{
+    internal string LegacyText => Kind switch
+    {
+        SoundIssueKind.InvalidReference => "La referencia del sonido no es válida.",
+        SoundIssueKind.MissingPackage or SoundIssueKind.MissingSound => $"Falta el paquete {Name}.",
+        _ => $"{Name}: {Detail}",
+    };
+}
+
 /// <summary>
 /// Arrastrar un sonido (<c>sound</c>) de la biblioteca a la línea de tiempo: el WAV se copia a la carpeta de medios del
 /// proyecto (así el proyecto no depende del paquete instalado) y entra como clip de audio donde cae.
@@ -27,21 +39,33 @@ public static class SoundDrag
     /// <summary>El sonido de esa referencia en lo instalado, con su cabecera ya leída; <c>null</c> si falta o no es un WAV válido.</summary>
     public static PackageSound? Resolve(PackageScan installed, string reference, out string? problem)
     {
+        PackageSound? sound = ResolveDetailed(installed, reference, out SoundIssue? issue);
+        problem = issue?.LegacyText;
+        return sound;
+    }
+
+    internal static PackageSound? ResolveDetailed(PackageScan installed, string reference, out SoundIssue? problem)
+    {
         ArgumentNullException.ThrowIfNull(installed);
         problem = null;
         if (!PackageReference.TryParse(reference, out PackageReference? parsed) || parsed is null)
         {
-            problem = "La referencia del sonido no es válida.";
+            problem = new(SoundIssueKind.InvalidReference);
             return null;
         }
 
-        PackageItemEntry? entry = installed.Find(parsed.PackageId) is { Manifest.Kind: PackageKind.Content } package
-            && package.Manifest.FindItem(parsed.ItemId, ItemKind.Sound) is { } item
+        if (installed.Find(parsed.PackageId) is not { Manifest.Kind: PackageKind.Content } package)
+        {
+            problem = new(SoundIssueKind.MissingPackage, parsed.PackageId);
+            return null;
+        }
+
+        PackageItemEntry? entry = package.Manifest.FindItem(parsed.ItemId, ItemKind.Sound) is { } item
             ? new PackageItemEntry(package, item)
             : null;
         if (entry?.FilePath is not { } path)
         {
-            problem = $"Falta el paquete {parsed.PackageId}.";
+            problem = new(SoundIssueKind.MissingSound, parsed.PackageId);
             return null;
         }
 
@@ -53,7 +77,7 @@ public static class SoundDrag
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PackageContentException)
         {
-            problem = $"{entry.Item.Name}: {ex.Message}";
+            problem = new(SoundIssueKind.Unreadable, entry.Item.Name, ex.Message);
             return null;
         }
     }

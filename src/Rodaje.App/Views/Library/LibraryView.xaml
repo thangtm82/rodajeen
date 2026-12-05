@@ -168,8 +168,7 @@
                     <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyTextStyle}" FontSize="{StaticResource CaptionFontSize}" />
                     <TextBlock Text="{x:Bind Source}" Style="{StaticResource CaptionTextStyle}" FontSize="{StaticResource MicroFontSize}" />
                 </StackPanel>
-                <Button Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Content="&#xE768;" Click="OnSoundPreviewClick" DoubleTapped="OnSoundPreviewDoubleTapped"
-                        AutomationProperties.Name="Escuchar" ToolTipService.ToolTip="Escuchar o detener la preescucha" />
+                <Button Grid.Column="1" Style="{StaticResource ToolButtonStyle}" Content="&#xE768;" Loaded="OnSoundPreviewLoaded" Click="OnSoundPreviewClick" DoubleTapped="OnSoundPreviewDoubleTapped" />
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
@@ -292,7 +291,6 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="EmptyAudioText" Grid.Row="0" Style="{StaticResource PlaceholderTextStyle}" Margin="16,12"
-                           Text="Importa música o efectos de sonido, o instala un paquete desde Complementos."
                            TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed" />
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto">
                     <StackPanel>
@@ -302,7 +300,7 @@
                                   ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                   ItemsSource="{x:Bind AudioMedia}" ItemTemplate="{StaticResource MediaTileTemplate}" />
                         <StackPanel x:Name="SoundsPanel" Padding="8,0,8,8" Spacing="4">
-                            <TextBlock Text="Sonidos de paquetes" Style="{StaticResource CaptionTextStyle}" />
+                            <TextBlock x:Name="PackageSoundsHeading" Style="{StaticResource CaptionTextStyle}" />
                             <GridView x:Name="SoundsGrid" SelectionMode="None" IsDoubleTapEnabled="True" CanDragItems="True"
                                       DragItemsStarting="OnElementDragStarting" DoubleTapped="OnElementDoubleTapped" ContextRequested="OnElementContextRequested"
                                       ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"

@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using Rodaje.App.Localization;
+using Rodaje.App.Views.Library.Logic;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Packages;
 using Rodaje.Core.Model;
@@ -26,7 +28,7 @@ internal sealed partial class TimelineView
             _dropSound = (await e.DataView.GetDataAsync(SoundDrag.DragFormat))?.ToString();
             if (_dropSound is { } reference && _services is { } services)
             {
-                _dropSoundInfo = SoundDrag.Resolve(services.Packages.Installed, reference, out _);
+                _dropSoundInfo = SoundDrag.ResolveDetailed(services.Packages.Installed, reference, out _);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
@@ -56,7 +58,7 @@ internal sealed partial class TimelineView
     {
         e.Handled = true;
         e.AcceptedOperation = DataPackageOperation.Copy;
-        e.DragUIOverride.Caption = "Sonido";
+        e.DragUIOverride.Caption = LibrarySoundCommands.Get(UiText.Current, "DragCaption");
         if (PlanSoundDrop(e) is { Track: { } track, At: var at } && _dropSoundInfo is { } sound)
         {
             _overlay.Ghost = (track.Id, at, at + sound.Duration);
@@ -83,9 +85,12 @@ internal sealed partial class TimelineView
                 return;
             }
 
-            if ((_dropSoundInfo ?? SoundDrag.Resolve(services.Packages.Installed, reference, out _)) is not { } sound)
+            UiText text = UiText.Current;
+            SoundIssue? problem = null;
+            if ((_dropSoundInfo ?? SoundDrag.ResolveDetailed(services.Packages.Installed, reference, out problem)) is not { } sound)
             {
-                session.Notify(NotificationSeverity.Warning, "No se pudo soltar", "El sonido ya no está instalado o su archivo está dañado.");
+                session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(text, "DropFailed"),
+                    LibrarySoundCommands.Issue(text, problem, LibrarySoundCommands.Get(text, "Unavailable")));
                 return;
             }
 
@@ -96,7 +101,9 @@ internal sealed partial class TimelineView
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudo soltar", ex.Message);
+            UiText text = UiText.Current;
+            session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(text, "DropFailed"),
+                LibrarySoundCommands.Technical(text, ex.Message));
         }
         finally
         {

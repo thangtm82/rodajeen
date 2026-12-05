@@ -24,9 +24,19 @@ internal sealed partial class LibraryView
     private void AddSoundItems(MenuFlyout menu, LibraryElement element)
     {
         bool playing = _soundPlaying == element.Reference && _soundPreview is { IsPlaying: true };
-        (string text, string glyph) = LibrarySoundCommands.Preview(playing);
+        (string text, string glyph) = LibrarySoundCommands.Preview(_text, playing);
         menu.Items.Add(MenuItem(text, glyph, (_, _) => ToggleSoundPreview(element)));
-        menu.Items.Add(MenuItem("Añadir en el cursor", "", (_, _) => AddSoundAtCursor(element)));
+        menu.Items.Add(MenuItem(LibrarySoundCommands.Get(_text, "AddAtCursor"), "", (_, _) => AddSoundAtCursor(element)));
+    }
+
+    private void OnSoundPreviewLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button)
+        {
+            bool playing = button.DataContext is ElementItem item
+                && _soundPlaying == item.Element.Reference && _soundPreview is { IsPlaying: true };
+            SetSoundPreviewButton(button, playing);
+        }
     }
 
     private void OnSoundPreviewClick(object sender, RoutedEventArgs e)
@@ -73,9 +83,9 @@ internal sealed partial class LibraryView
         }
         StopSoundPreviewTimer();
 
-        if (SoundDrag.Resolve(services.Packages.Installed, element.Reference, out string? problem) is not { } sound)
+        if (SoundDrag.ResolveDetailed(services.Packages.Installed, element.Reference, out SoundIssue? problem) is not { } sound)
         {
-            services.Session.Notify(NotificationSeverity.Warning, "No se puede escuchar", problem ?? element.Name);
+            services.Session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(_text, "PreviewFailed"), LibrarySoundCommands.Issue(_text, problem, element.Name));
             return;
         }
 
@@ -87,14 +97,14 @@ internal sealed partial class LibraryView
             _soundPlaying = element.Reference;
             if (_soundPreview.Problem is { } device)
             {
-                services.Session.Notify(NotificationSeverity.Warning, "Escuchar", device);
+                services.Session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(_text, "PreviewFailed"), _text.Format("Voice.NoPreview", device));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PackageContentException)
         {
             _soundPreview.Stop();
             _soundPlaying = null;
-            services.Session.Notify(NotificationSeverity.Warning, "No se puede escuchar", ex.Message);
+            services.Session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(_text, "PreviewFailed"), LibrarySoundCommands.Technical(_text, ex.Message));
         }
     }
 
@@ -125,9 +135,9 @@ internal sealed partial class LibraryView
         }
     }
 
-    private static void SetSoundPreviewButton(Button button, bool playing)
+    private void SetSoundPreviewButton(Button button, bool playing)
     {
-        (string text, string glyph) = LibrarySoundCommands.Preview(playing);
+        (string text, string glyph) = LibrarySoundCommands.Preview(_text, playing);
         button.Content = glyph;
         AutomationProperties.SetName(button, text);
         ToolTipService.SetToolTip(button, text);
@@ -142,9 +152,9 @@ internal sealed partial class LibraryView
         }
 
         EditorSession session = services.Session;
-        if (SoundDrag.Resolve(services.Packages.Installed, element.Reference, out string? problem) is not { } sound)
+        if (SoundDrag.ResolveDetailed(services.Packages.Installed, element.Reference, out SoundIssue? problem) is not { } sound)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudo añadir el sonido", problem ?? element.Name);
+            session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(_text, "InsertFailed"), LibrarySoundCommands.Issue(_text, problem, element.Name));
             return;
         }
 
@@ -157,7 +167,7 @@ internal sealed partial class LibraryView
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            session.Notify(NotificationSeverity.Warning, "No se pudo añadir el sonido", ex.Message);
+            session.Notify(NotificationSeverity.Warning, LibrarySoundCommands.Get(_text, "InsertFailed"), LibrarySoundCommands.Technical(_text, ex.Message));
         }
     }
 }
