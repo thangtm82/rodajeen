@@ -24,6 +24,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
 
     private readonly PluginCatalogText _text = PluginCatalogText.Current;
     private readonly PluginLocalOperationText _localText = PluginLocalOperationText.Current;
+    private readonly PluginDownloadText _downloadText = PluginDownloadText.Current;
     private EditorServices? _services;
     private DispatcherQueueTimer? _instancesTimer;
     private int _instances = 1;
@@ -221,21 +222,28 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         try
         {
             InstallResult result = await _services.Packages.InstallFromCatalogAsync(entry, state.Progress, cancellation);
-            PackageManifest manifest = result.Package.Manifest;
-            string what = result.Outcome == InstallOutcome.Updated ? $"Se actualizó de la {result.PreviousVersion} a la {manifest.Version}." : $"Versión {manifest.Version}.";
-            _services.Session.Notify(NotificationSeverity.Success, $"«{manifest.Name}» instalado", what);
+            _services.Session.Notify(NotificationSeverity.Success, _localText.Format("Installed", result.Package.Manifest.Name),
+                _downloadText.InstalledVersion(result));
         }
         catch (OperationCanceledException)
         {
-            _services.Session.Notify(NotificationSeverity.Informational, $"Descarga de «{entry.Name}» en pausa", "Lo descargado se guardó; «Instalar» sigue desde ahí.");
+            _services.Session.Notify(NotificationSeverity.Informational, _downloadText.Format("PackagePaused", entry.Name),
+                _downloadText.Resume(row.InstallText));
+        }
+        catch (ModelsPendingException ex)
+        {
+            (string title, string detail) = _downloadText.ModelsPending(ex);
+            NotificationSeverity severity = ex.InnerException is OperationCanceledException
+                ? NotificationSeverity.Informational : NotificationSeverity.Warning;
+            _services.Session.Notify(severity, title, detail);
         }
         catch (NotSupportedException ex)
         {
-            _services.Session.Notify(NotificationSeverity.Informational, "Todavía no", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Informational, _text.Get("DownloadUnavailable"), ex.Message);
         }
         catch (Exception ex)
         {
-            _services.Session.Notify(NotificationSeverity.Error, $"No se instaló «{entry.Name}»", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, _localText.Format("FileInstallFailed", entry.Name), ex.Message);
         }
         finally
         {
@@ -251,15 +259,16 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         try
         {
             await _services!.Packages.EnsureModelsAsync(row.Entry.Id, state.Progress, cancellation);
-            _services.Session.Notify(NotificationSeverity.Success, $"Modelos de «{row.Name}» listos", "");
+            _services.Session.Notify(NotificationSeverity.Success, _downloadText.Format("ModelsReady", row.Name), "");
         }
         catch (OperationCanceledException)
         {
-            _services!.Session.Notify(NotificationSeverity.Informational, $"Descarga de los modelos de «{row.Name}» en pausa", "Lo descargado se guardó; «Bajar modelos» sigue desde ahí.");
+            _services!.Session.Notify(NotificationSeverity.Informational, _downloadText.Format("ModelsPaused", row.Name),
+                _downloadText.Resume(_text.Get("DownloadModels")));
         }
         catch (Exception ex)
         {
-            _services!.Session.Notify(NotificationSeverity.Error, $"No se bajaron los modelos de «{row.Name}»", ex.Message);
+            _services!.Session.Notify(NotificationSeverity.Error, _downloadText.Format("ModelsFailed", row.Name), ex.Message);
         }
         finally
         {

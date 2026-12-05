@@ -24,7 +24,23 @@ public sealed record PluginEntry(
 }
 
 /// <summary>Avance de una instalación: qué se está haciendo («Paquete», «Modelo 2 de 4: …») y cuánto va de eso, de 0 a 1.</summary>
-public readonly record struct InstallProgress(double Fraction, string Stage);
+public readonly record struct InstallProgress(double Fraction, string Stage)
+{
+    // Keep the original stage for existing consumers; the UI gets the arguments separately.
+    internal InstallProgressKind Kind { get; init; }
+    internal int ModelIndex { get; init; }
+    internal int ModelCount { get; init; }
+    internal string? ModelId { get; init; }
+    internal long ModelSize { get; init; }
+}
+
+internal enum InstallProgressKind
+{
+    Unspecified,
+    Package,
+    Module,
+    Model,
+}
 
 /// <summary>
 /// Los complementos de Rodaje: el catálogo que viaja con el programa, lo instalado en
@@ -264,8 +280,11 @@ public sealed class PackageService
             throw new NotSupportedException(Downloader.UnavailableReason);
         }
 
-        string stage = entry.Kind == PackageKind.Module ? "Módulo" : "Paquete";
-        IProgress<double>? package = progress is null ? null : new DirectProgress<double>(f => progress.Report(new InstallProgress(f, stage)));
+        bool isModule = entry.Kind == PackageKind.Module;
+        string stage = isModule ? "Módulo" : "Paquete";
+        InstallProgressKind kind = isModule ? InstallProgressKind.Module : InstallProgressKind.Package;
+        IProgress<double>? package = progress is null ? null : new DirectProgress<double>(f =>
+            progress.Report(new InstallProgress(f, stage) { Kind = kind }));
         // En el pool: leer la red, calcular el hash y escribir cada bloque no puede pasar por el hilo de la interfaz.
         DownloadedPackage downloaded = await Task.Run(() => Downloader.DownloadAsync(entry, package, cancellationToken), cancellationToken);
         InstallResult result;
@@ -318,8 +337,15 @@ public sealed class PackageService
             for (int i = 0; i < models.Count; i++)
             {
                 ModuleModel model = models[i];
-                string stage = $"Modelo {i + 1} de {models.Count}: {model.Id} ({FormatSize(model.Size)})";
-                IProgress<DownloadProgress>? bytes = progress is null ? null : new DirectProgress<DownloadProgress>(p => progress.Report(new InstallProgress(p.Fraction, stage)));
+                int number = i + 1;
+                string stage = $"Modelo {number} de {models.Count}: {model.Id} ({FormatSize(model.Size)})";
+                var report = new InstallProgress(0, stage)
+                {
+                    Kind = InstallProgressKind.Model, ModelIndex = number, ModelCount = models.Count,
+                    ModelId = model.Id, ModelSize = model.Size,
+                };
+                IProgress<DownloadProgress>? bytes = progress is null ? null : new DirectProgress<DownloadProgress>(p =>
+                    progress.Report(report with { Fraction = p.Fraction }));
                 await Task.Run(() => Models.PlaceAsync(model, module.Directory, bytes, cancellationToken), cancellationToken);
             }
         }

@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Rodaje.App.Services.Operations;
 using Rodaje.App.Services.Packages;
+using Rodaje.App.Views.Plugins.Logic;
 
 namespace Rodaje.App.Views.Plugins;
 
@@ -18,6 +19,7 @@ internal sealed partial class DownloadState : INotifyPropertyChanged, IDisposabl
         _cancel?.Dispose();
     }
 
+    private readonly PluginDownloadText _captions = PluginDownloadText.Current;
     private OperationProgress _operation = new();
     private DispatcherQueueTimer? _clock;
     private string _detail = "";
@@ -88,14 +90,12 @@ internal sealed partial class DownloadState : INotifyPropertyChanged, IDisposabl
         Percent = Math.Clamp(progress.Fraction, 0, 1) * 100;
         _operation.Report(progress.Fraction, progress.Stage);
         ShowDetail();
-        string stage = progress.Stage.Length > 0 ? progress.Stage + " · " : "";
-        Text = progress.Fraction >= 1 && progress.Stage is "" or "Paquete" or "Módulo" ? "Instalando…" : $"{stage}{Percent:0} %";
+        Text = _captions.Progress(progress, Percent);
     }
 
     private void ShowDetail()
     {
-        OperationSnapshot s = _operation.Snapshot();
-        Detail = string.Join(" · ", new[] { s.RemainingText, s.StalledText }.Where(t => t.Length > 0));
+        Detail = _captions.Detail(_operation.Snapshot());
     }
 
     public void Cancel() => _cancel?.Cancel();

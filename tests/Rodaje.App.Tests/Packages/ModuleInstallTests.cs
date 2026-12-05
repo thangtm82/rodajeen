@@ -83,6 +83,11 @@ public sealed class ModuleInstallTests : IAsyncLifetime, IDisposable
         Assert.Empty(service.MissingModelsOf("modulo-voz"));
         Assert.Contains(stages, p => p.Stage.StartsWith("Modelo 1 de 2: voz", StringComparison.Ordinal) && p.Fraction == 1);
         Assert.Contains(stages, p => p.Stage.StartsWith("Modelo 2 de 2: lexico", StringComparison.Ordinal));
+        Assert.Contains(stages, p => p is { Kind: InstallProgressKind.Module, Stage: "Módulo" });
+        Assert.Contains(stages, p => p is { Kind: InstallProgressKind.Model, ModelIndex: 1, ModelCount: 2, ModelId: "voz" }
+            && p.ModelSize == voice.Length && p.Fraction == 1);
+        Assert.Contains(stages, p => p is { Kind: InstallProgressKind.Model, ModelIndex: 2, ModelCount: 2, ModelId: "lexico" }
+            && p.ModelSize == lexicon.Length);
 
         // Reinstalar no vuelve a bajar nada: los modelos ya están en el almacén.
         int requests = _server.Requests.Count;
