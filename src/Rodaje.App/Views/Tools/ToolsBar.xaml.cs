@@ -112,6 +112,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             _buttons[tool.ActionId].IsEnabled = !busy;
             AutomationProperties.SetItemStatus(_buttons[tool.ActionId], !busy ? "" : tool.ActionId switch
             {
+                QuickTools.RemoveBackground or QuickTools.Reframe => UiText.Current.Format("Vision.QuickRunning", status!.ProgressText),
                 QuickTools.AutoSubtitles => _subtitlesText.Format("QuickRunning", status!.ProgressText),
                 QuickTools.TextToSpeech => UiText.Current.Format("Voice.QuickRunning", status!.ProgressText),
                 _ => "En marcha " + status!.ProgressText,
@@ -133,7 +134,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
         bool noiseModule = _services.Modules?.FindByFunction(NoiseReduction.Function) is not null;
         bool visionModule = _services.Modules?.FindByFunction(Vision.VisionTools.RemoveBackgroundFunction) is not null;
         bool subtitleModule = _services.Modules?.FindByFunction(Subtitles.AutoSubtitles.Function) is not null;
-        return QuickTools.State(actionId, session.Project, session.Sequence, [.. session.SelectedClipIds], noiseModule, visionModule, subtitleModule);
+        return QuickTools.State(actionId, session.Project, session.Sequence, [.. session.SelectedClipIds], noiseModule, visionModule, subtitleModule, UiText.Current);
     }
 
     private void Refresh()
@@ -153,6 +154,8 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             string label = QuickLabel(tool);
             string help = tool.ActionId switch
             {
+                QuickTools.RemoveBackground => UiText.Current.Get("Vision.RemoveHelp"),
+                QuickTools.Reframe => UiText.Current.Get("Vision.ReframeQuickHelp"),
                 QuickTools.RemoveFillers => _transcriptText.Get("FillersHelp"),
                 QuickTools.TextToSpeech => UiText.Current.Get("Voice.QuickHelp"),
                 QuickTools.VoiceOver => UiText.Current.Get("VoiceOver.QuickHelp"),
@@ -169,6 +172,8 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
     private string QuickLabel(QuickTool tool) =>
         tool.ActionId switch
         {
+            QuickTools.RemoveBackground => UiText.Current.Get("Vision.RemoveTitle"),
+            QuickTools.Reframe => UiText.Current.Get("Vision.ReframeTitle"),
             QuickTools.RemoveFillers => _transcriptText.FillersAction,
             QuickTools.TextToSpeech => UiText.Current.Get("Voice.Title"),
             QuickTools.VoiceOver => UiText.Current.Get("VoiceOver.Quick"),

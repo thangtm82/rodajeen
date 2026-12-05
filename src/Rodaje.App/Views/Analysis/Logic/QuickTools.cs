@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 
 namespace Rodaje.App.Views.Analysis;
@@ -70,7 +71,11 @@ public static class QuickTools
     /// <param name="visionModule">Si está instalado el módulo de visión (quitar fondo y reencuadre).</param>
     /// <param name="subtitleModule">Si está instalado el módulo de subtítulos.</param>
     public static QuickToolState State(string actionId, Project project, Sequence sequence, IReadOnlyList<string> selection, bool noiseModule,
-        bool visionModule = false, bool subtitleModule = false)
+        bool visionModule = false, bool subtitleModule = false) =>
+        State(actionId, project, sequence, selection, noiseModule, visionModule, subtitleModule, visionText: null);
+
+    internal static QuickToolState State(string actionId, Project project, Sequence sequence, IReadOnlyList<string> selection, bool noiseModule,
+        bool visionModule, bool subtitleModule, UiText? visionText)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -107,10 +112,12 @@ public static class QuickTools
                 && locks.TrueForAll(l => l is not null) => No(locks[0]!),
             "analysis.noise" => Yes,
             "analysis.stabilize" or "analysis.autocolor" or "analysis.whitebalance" => video is not null ? Yes : No(videoMissing),
-            RemoveBackground or Reframe when video is null => No(videoMissing),
-            RemoveBackground or Reframe when !visionModule => No("Hace falta el módulo «Visión con IA». Instálalo desde Complementos › Módulos de IA."),
-            RemoveBackground when VideoTargets(project, sequence, selection, vision: true) is { Clips.Count: 0, Skipped: [var why, ..] } => No(why),
-            Reframe when Locked(sequence, video!) is { } locked => No(locked),
+            RemoveBackground or Reframe when video is null => No(visionText?.Get(stillSelected ? "Vision.NotStill" : "Vision.ChooseVideo") ?? videoMissing),
+            RemoveBackground or Reframe when !visionModule => No(visionText?.Get("Vision.NeedsModule")
+                ?? "Hace falta el módulo «Visión con IA». Instálalo desde Complementos › Módulos de IA."),
+            RemoveBackground when VideoTargets(project, sequence, selection, vision: true, visionText: visionText)
+                is { Clips.Count: 0, Skipped: [var why, ..] } => No(why),
+            Reframe when Locked(sequence, video!, visionText) is { } locked => No(locked),
             AutoSubtitles when Subtitles.AutoSubtitles.TargetClip(sequence, selection, HasAudio) is null =>
                 No("Selecciona un clip con voz (un video con sonido o un clip de audio).") with { ReasonKey = "ChooseVoiceClip" },
             AutoSubtitles when !subtitleModule => No("Hace falta el módulo «Subtítulos automáticos». Instálalo desde Complementos › Módulos de IA.") with { ReasonKey = "NeedsModule" },
@@ -143,7 +150,10 @@ public static class QuickTools
     /// video; lo que no es video (títulos, fotos, música) no cuenta.
     /// </summary>
     public static (IReadOnlyList<Clip> Clips, IReadOnlyList<string> Skipped) VideoTargets(Project project, Sequence sequence, IReadOnlyList<string> selection,
-        bool vision = false)
+        bool vision = false) => VideoTargets(project, sequence, selection, vision, visionText: null);
+
+    internal static (IReadOnlyList<Clip> Clips, IReadOnlyList<string> Skipped) VideoTargets(Project project, Sequence sequence, IReadOnlyList<string> selection,
+        bool vision, UiText? visionText)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -174,9 +184,9 @@ public static class QuickTools
 
             if (vision && clip.Speed is { Freeze: true })
             {
-                skipped.Add("Un fotograma congelado no se puede analizar: hazlo sobre el clip original.");
+                skipped.Add(visionText?.Get("Vision.Frozen") ?? "Un fotograma congelado no se puede analizar: hazlo sobre el clip original.");
             }
-            else if (Locked(sequence, clip.Id) is { } locked)
+            else if (Locked(sequence, clip.Id, visionText) is { } locked)
             {
                 skipped.Add(locked);
             }
@@ -207,11 +217,13 @@ public static class QuickTools
     /// Por qué no se puede cambiar el clip (su pista está bloqueada), o nulo. Las herramientas de IA lo miran antes de
     /// lanzar el módulo: si no, el cálculo entero se perdía al aplicar.
     /// </summary>
-    public static string? Locked(Sequence sequence, string clipId)
+    public static string? Locked(Sequence sequence, string clipId) => Locked(sequence, clipId, visionText: null);
+
+    internal static string? Locked(Sequence sequence, string clipId, UiText? visionText)
     {
         ArgumentNullException.ThrowIfNull(sequence);
         return sequence.FindClip(clipId) is { Track.Locked: true } found
-            ? LockedTrackMessage(found.Track.Name)
+            ? visionText?.Format("Vision.TrackLocked", found.Track.Name) ?? LockedTrackMessage(found.Track.Name)
             : null;
     }
 

@@ -106,8 +106,8 @@ internal sealed class MatteFollower
                     }
                     catch (Exception ex) when (ex is ModuleException or MediaException or IOException or InvalidOperationException or UnauthorizedAccessException)
                     {
-                        _session.Notify(NotificationSeverity.Warning, "Quitar fondo",
-                            $"No se pudo recortar el tramo nuevo de «{gap.MediaName}»: {ex.Message} Vuelve a usar «Quitar fondo» en el clip.");
+                        VisionText text = VisionText.Current;
+                        _session.Notify(NotificationSeverity.Warning, text.Get("RemoveTitle"), text.Format("ExtendFailed", gap.MediaName, ex.Message));
                     }
 
                     if (done)

@@ -190,7 +190,7 @@ internal static class VisionTools
                     }
                 }
 
-                call.Report(0.97, "Guardando la máscara");
+                call.Report(0.97, VisionText.Current.Get("SavingMatte"));
                 encoder!.StandardInput.BaseStream.Close();
                 await encoder.WaitForExitAsync(token).ConfigureAwait(false);
                 string stderr = await errors!.ConfigureAwait(false);
@@ -236,7 +236,7 @@ internal static class VisionTools
         }
 
         await RemoveBackgroundAsync(modules, module, ffmpeg, gap.MediaPath, gap.First, gap.Count, gap.FrameRate, gap.HighQuality, gap.Output,
-            $"Quitar fondo del tramo nuevo de «{gap.MediaName}»", CancellationToken.None);
+            VisionText.Current.Format("ExtendJob", gap.MediaName), CancellationToken.None);
         return true;
     }
 
@@ -315,7 +315,7 @@ internal static class VisionTools
                 throw new IOException("El video no tiene fotogramas que leer en el tramo del clip.");
             }
 
-            call.Report(0.92, "Calculando el recorrido");
+            call.Report(0.92, VisionText.Current.Get("TrackingPath"));
             using JsonDocument request = JsonDocument.Parse(PlanRequest(aspect, sourceWidth, sourceHeight, frames, smoothing));
             ModuleResult planned = await call.InvokeAsync(ReframeFunction, request.RootElement, null, 0.92, 1).ConfigureAwait(false);
             if (plan is not null)
