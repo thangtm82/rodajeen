@@ -8,6 +8,7 @@ using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Settings;
 using Rodaje.App.Services.Shortcuts;
+using Rodaje.App.Services.Updates;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.App.Views.Inspector;
@@ -39,6 +40,12 @@ internal sealed partial class PreferencesView : UserControl
     public string StillCaptureFolderLabel => _uiText.Get("Export.Still.CaptureFolder");
 
     public string StillCaptureFolderHint => _uiText.Format("Export.Still.CaptureFolderHint", Export.Logic.StillCaptureNaming.DefaultSubfolder);
+
+    public string UpdateSettingsTitle => _uiText.Get("Updates.SettingsTitle");
+
+    public string UpdateSettingsToggle => _uiText.Get("Updates.SettingsToggle");
+
+    public string UpdateSettingsHelp => new UpdateDisplayText(_uiText).SettingsHelp;
 
     public string AutomaticProxyHelp => _uiText.Get("Preferences.Proxy.AutomaticHelp");
 
