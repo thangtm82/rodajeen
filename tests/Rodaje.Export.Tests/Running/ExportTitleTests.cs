@@ -76,6 +76,7 @@ public sealed class ExportTitleTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(ExportErrorCode.ContentMissing, failed.Failure!.Code);
         Assert.True(failed.Failure.CanContinueWithout);
         Assert.Contains(MissingFamily, failed.Failure.Message, StringComparison.Ordinal);
+        Assert.Equal(MissingFamily, failed.Failure.MissingFontFamily);
         Assert.False(File.Exists(path));
 
         (ExportJob done, path) = await RunAsync(project, settings, "con-respaldo.mp4", continueWithout: true);

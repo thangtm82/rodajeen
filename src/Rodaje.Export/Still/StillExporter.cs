@@ -186,6 +186,7 @@ public sealed class StillExporter
                 $"Falta{(missing.Count > 1 ? "n" : "")} fuente{(missing.Count > 1 ? "s" : "")} de títulos: {families}. Instala su paquete o exporta con la fuente de respaldo ({missing[0].UsedFamily}).")
             {
                 Culprit = $"fuente «{missing[0].Family}»",
+                MissingFontFamily = missing[0].Family,
             };
         }
     }

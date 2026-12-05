@@ -122,6 +122,7 @@ public sealed class StillExporterTests(ITestOutputHelper output) : IDisposable
         string path = Path.Combine(ExportEndToEndTests.Folder(), "sin-fuente.png");
         ExportException error = await Assert.ThrowsAsync<ExportException>(() => ExportAsync(project, 10, path, new StillSettings()));
         Assert.Equal(ExportErrorCode.ContentMissing, error.Code);
+        Assert.Equal("Rodaje Fuente Que No Existe", error.MissingFontFamily);
         Assert.False(File.Exists(path));
         Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(path)!));
 

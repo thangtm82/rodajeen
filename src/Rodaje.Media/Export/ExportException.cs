@@ -76,6 +76,9 @@ public sealed class ExportException : Exception
     /// <summary>Medio o recurso causante (ruta o referencia de paquete), si se sabe.</summary>
     public string? Culprit { get; init; }
 
+    /// <summary>The requested title font family, when this is a missing-font failure.</summary>
+    public string? MissingFontFamily { get; init; }
+
     /// <summary>Si la interfaz puede ofrecer «continuar sin» y repetir la exportación.</summary>
     public bool CanContinueWithout => Code is ExportErrorCode.ContentMissing or ExportErrorCode.EffectFailed;
 }
