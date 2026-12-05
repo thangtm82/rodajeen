@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Theme;
-using Rodaje.App.Views.Subtitles;
 using Rodaje.Core.Model;
 using Windows.System;
 
@@ -20,9 +19,9 @@ internal sealed partial class TextPanel
 
     private void BuildWordRows()
     {
-        HighlightRows.Children.Add(Toggle("Resaltar la palabra que suena", "highlight-on", s => s.Highlight is not null,
+        HighlightRows.Children.Add(Toggle(TextLabel("Words.Highlight"), "highlight-on", s => s.Highlight is not null,
             (s, on) => s.Highlight = on ? new StyleHighlight() : null));
-        HighlightRows.Children.Add(ColorRow("Resaltado", "highlight-color", s => s.Highlight?.Color, (s, c) => (s.Highlight ??= new StyleHighlight()).Color = c));
+        HighlightRows.Children.Add(ColorRow(TextLabel("Words.HighlightColor"), "highlight-color", s => s.Highlight?.Color, (s, c) => (s.Highlight ??= new StyleHighlight()).Color = c));
     }
 
     private void ShowWords(Clip clip, ClipGenerator generator)
@@ -34,7 +33,7 @@ internal sealed partial class TextPanel
             return;
         }
 
-        WordsSection.Summary = words.Count == 1 ? "1 palabra" : $"{words.Count} palabras";
+        WordsSection.Summary = SubtitleWordText.Summary(_text, words.Count);
         JoinButton.IsEnabled = editor.HasNextTitle();
 
         // Se rehace la lista solo si cambió lo que muestra, y nunca con una palabra a medio corregir.
@@ -60,17 +59,19 @@ internal sealed partial class TextPanel
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        string timeLabel = SubtitleWordText.TimeLabel(_text, clip, word);
         var time = new HyperlinkButton
         {
-            Content = AutoSubtitles.Clock(TitleEditor.WordTime(clip, word)),
+            Content = timeLabel,
             Padding = new Thickness(0),
             FontSize = Resource<double>("BodyFontSize"),
         };
-        ToolTipService.SetToolTip(time, "Llevar el cursor a esta palabra");
+        AutomationProperties.SetName(time, SubtitleWordText.SeekName(_text, timeLabel));
+        ToolTipService.SetToolTip(time, TextLabel("Words.SeekTip"));
         time.Click += (_, _) => _services?.Session.Seek(TitleEditor.WordTime(clip, word));
 
         var box = new TextBox { Text = word.Text, Height = 28, MinHeight = 28, MinWidth = 0, FontSize = Resource<double>("BodyFontSize") };
-        AutomationProperties.SetName(box, $"Palabra {index + 1}");
+        AutomationProperties.SetName(box, SubtitleWordText.WordName(_text, index));
         string committed = word.Text;
         void Commit()
         {
@@ -106,8 +107,8 @@ internal sealed partial class TextPanel
             Padding = new Thickness(0),
             IsEnabled = index > 0,
         };
-        AutomationProperties.SetName(split, $"Dividir el subtítulo en «{word.Text}»");
-        ToolTipService.SetToolTip(split, "Dividir aquí: esta palabra empieza un subtítulo nuevo");
+        AutomationProperties.SetName(split, SubtitleWordText.SplitName(_text, word.Text));
+        ToolTipService.SetToolTip(split, TextLabel("Words.SplitTip"));
         split.Click += (_, _) => DispatcherQueue.RunAfterEvent(() =>
         {
             _wordsShown = null;

@@ -155,26 +155,29 @@ public sealed class TranscriptPanelModel
     {
         if (SelectionCount != 1 || CurrentTranscript is not { } transcript) return null;
         int index = Document.Words[SelectionFirst].WordIndex;
-        return new EditTranscriptCommand(transcript.MediaId, t => TranscriptEdits.CorrectWord(t, index, replacement), "Corregir palabra");
+        return new EditTranscriptCommand(transcript.MediaId, t => TranscriptEdits.CorrectWord(t, index, replacement), "Corregir palabra")
+            { HistoryLabelId = "CorrectTranscriptWord" };
     }
 
     public ICommand? SplitParagraph()
     {
         if (SelectionCount == 0 || CurrentTranscript is not { } transcript) return null;
         int index = Document.Words[SelectionFirst].WordIndex;
-        return new EditTranscriptCommand(transcript.MediaId, t => TranscriptEdits.SplitParagraph(t, index), "Partir párrafo");
+        return new EditTranscriptCommand(transcript.MediaId, t => TranscriptEdits.SplitParagraph(t, index), "Partir párrafo")
+            { HistoryLabelId = "SplitTranscriptParagraph" };
     }
 
     public ICommand? AddSpeaker(string name, string? color)
     {
         if (CurrentTranscript is not { } transcript) return null;
         var speaker = new TranscriptSpeaker { Id = Guid.NewGuid().ToString("N"), Name = name, Color = color };
-        return new EditTranscriptCommand(transcript.MediaId, t => TranscriptEdits.AddSpeaker(t, speaker), "Añadir hablante");
+        return new EditTranscriptCommand(transcript.MediaId, t => TranscriptEdits.AddSpeaker(t, speaker), "Añadir hablante")
+            { HistoryLabelId = "AddTranscriptSpeaker" };
     }
 
     public ICommand? UpdateSpeaker(string speakerId, string name, string? color) => CurrentTranscript is not { } transcript ? null
         : new EditTranscriptCommand(transcript.MediaId,
-            t => TranscriptEdits.UpdateSpeaker(t, speakerId, name, color), "Editar hablante");
+            t => TranscriptEdits.UpdateSpeaker(t, speakerId, name, color), "Editar hablante") { HistoryLabelId = "EditTranscriptSpeaker" };
 
     /// <summary>Las palabras elegidas son de más de un medio: no hay un juego de hablantes común.</summary>
     public bool SelectionCrossesMedia => SelectedWords.Select(i => Document.Words[i].TranscriptId).Distinct().Skip(1).Any();
@@ -191,7 +194,8 @@ public sealed class TranscriptPanelModel
         {
             foreach (int index in indices) TranscriptEdits.AssignSpeaker(t, index, 1, speakerId);
             return t;
-        }, number == 0 ? "Quitar hablante" : "Asignar hablante");
+        }, number == 0 ? "Quitar hablante" : "Asignar hablante")
+            { HistoryLabelId = number == 0 ? "RemoveTranscriptSpeaker" : "AssignTranscriptSpeaker" };
     }
 
     public ICommand? Recover(RemovedTranscriptSpan span)
@@ -199,7 +203,7 @@ public sealed class TranscriptPanelModel
         if (_sequence is null || !RemovedWords.Contains(span)) return null;
         string? trackId = Document.TrackId;
         return new SequenceEditCommand("Recuperar", _sequence.Id, ctx => TranscriptEdits.RecoverWords(ctx,
-            TranscriptDocument.Build(ctx.Project, ctx.Sequence, trackId), span));
+            TranscriptDocument.Build(ctx.Project, ctx.Sequence, trackId), span)) { HistoryLabelId = "RestoreTranscriptWords" };
     }
 
     public void Cut() => _cut = SelectionCount == 0 ? null : (SelectionFirst, SelectionCount);

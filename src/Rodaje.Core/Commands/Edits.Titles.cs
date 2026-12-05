@@ -123,14 +123,17 @@ public static partial class Edits
         new("Convertir en keyframes", sequenceId, ctx => TitleEdits.ConvertAnimationToKeyframes(ctx, clipId), ids) { HistoryLabelId = "TitleToKeyframes" };
 
     public static SequenceEditCommand CorrectSubtitleWord(string sequenceId, string clipId, int index, string text, IIdGenerator? ids = null) =>
-        new("Corregir palabra", sequenceId, ctx => SubtitleEdits.CorrectWord(ctx, clipId, index, text), ids);
+        new("Corregir palabra", sequenceId, ctx => SubtitleEdits.CorrectWord(ctx, clipId, index, text), ids)
+            { HistoryLabelId = "CorrectSubtitleWord" };
 
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: el trozo de la derecha.</remarks>
     public static SequenceEditCommand SplitSubtitleAtWord(string sequenceId, string clipId, int index, IIdGenerator? ids = null) =>
-        new("Dividir subtítulo", sequenceId, ctx => (IReadOnlyList<string>)[SubtitleEdits.SplitAtWord(ctx, clipId, index)], ids);
+        new("Dividir subtítulo", sequenceId, ctx => (IReadOnlyList<string>)[SubtitleEdits.SplitAtWord(ctx, clipId, index)], ids)
+            { HistoryLabelId = "SplitSubtitle" };
 
     public static SequenceEditCommand JoinSubtitleWithNext(string sequenceId, string clipId, IIdGenerator? ids = null) =>
-        new("Unir subtítulos", sequenceId, ctx => SubtitleEdits.JoinWithNext(ctx, clipId), ids);
+        new("Unir subtítulos", sequenceId, ctx => SubtitleEdits.JoinWithNext(ctx, clipId), ids)
+            { HistoryLabelId = "JoinSubtitles" };
 
     /// <summary>Agrega una pista de subtítulos encima de todas.</summary>
     /// <remarks><see cref="SequenceEditCommand.CreatedIds"/>: la pista nueva.</remarks>

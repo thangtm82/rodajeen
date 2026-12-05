@@ -24,6 +24,7 @@ internal static class HistoryText
     {
         SequenceEditCommand { HistoryLabelId: { } action } => Action(action),
         CompositeCommand { HistoryLabelId: { } action } => Action(action),
+        EditTranscriptCommand { HistoryLabelId: { } action } => Action(action),
         AddMediaCommand => Action("ImportMedia"),
         RemoveMediaCommand => Action("RemoveMedia"),
         AddSequenceCommand => Action("AddSequence"),

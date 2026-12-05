@@ -413,7 +413,7 @@ internal static class AutoSubtitles
     /// <summary>«0:01,2», en décimas, con coma decimal.</summary>
     public static string Clock(Time t) => Clock(t, SpanishNumbers.Format);
 
-    private static string Clock(Time t, NumberFormatInfo format)
+    internal static string Clock(Time t, NumberFormatInfo format)
     {
         // En décimas enteras para que 59,96 s no salga «0:60,0».
         long tenths = (long)Math.Round(Math.Max(0, t.ToSeconds()) * 10, MidpointRounding.AwayFromZero);
