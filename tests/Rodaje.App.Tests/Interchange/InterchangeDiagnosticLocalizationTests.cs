@@ -136,6 +136,64 @@ public sealed class InterchangeDiagnosticLocalizationTests
         Assert.Equal(Time.FromFrames(60, Rational.Ntsc30), Assert.Single(draft.Sequence.VideoTracks[0].Clips).Duration);
     }
 
+    [Theory]
+    [InlineData("en", "was converted to a marker at its start", "has not been tested", "was skipped")]
+    [InlineData("es", "se convirtió en un marcador en su inicio", "No se ha probado", "Se omitió")]
+    public void FcpxmlReportsTranslateWarningsButPreserveAuthoredNamesAndEdit(
+        string language, string regionWarning, string versionWarning, string skippedWarning)
+    {
+        using var folder = new TempDirectory();
+        Project project = ProjectWithTwoClips(folder);
+        Sequence sequence = project.Sequences[0];
+        sequence.StartTimecode = "01:00:00;00";
+        Time start = Time.FromFrames(15, Rational.Ntsc30);
+        const string region = "Đoạn mở đầu {1}";
+        sequence.Regions.Add(new Region
+        {
+            Id = "region", Name = region, Start = start, End = Time.FromFrames(30, Rational.Ntsc30),
+        });
+        var options = new InterchangeOptions { FrameRate = Rational.Ntsc30 };
+        var exportReport = new InterchangeReport();
+        string original = Assert.Single(InterchangeFiles.Serialize(
+            project, sequence, folder.Path, InterchangeFormat.Fcpxml, options, exportReport)).Text;
+
+        InterchangeIssue issue = Assert.Single(exportReport.Issues, i => i.Diagnostic?.Code == InterchangeDiagnosticCode.FcpxmlRegionBecomesMarker);
+        Assert.Equal((IssueSeverity.Approximate, IssueKind.Marker, (Time?)start), (issue.Severity, issue.Kind, issue.Time));
+        Assert.Equal($"Región «{region}» convertida en marcador al inicio.", issue.Message);
+        var text = new UiText(language);
+        string localized = InterchangeUiText.Report(text, exportReport, sequence, options);
+        Assert.Contains("01:00:00;15  ", localized, StringComparison.Ordinal);
+        Assert.Contains(region, localized, StringComparison.Ordinal);
+        Assert.Contains(regionWarning, localized, StringComparison.Ordinal);
+        Assert.Equal(region, Assert.Single(sequence.Regions).Name);
+        Assert.Empty(sequence.Markers);
+
+        // A future version and unknown element must not change the recognized edit.
+        var external = System.Xml.Linq.XDocument.Parse(original);
+        external.Root!.SetAttributeValue("version", "9.99");
+        external.Descendants("spine").First().Add(new System.Xml.Linq.XElement("future-element"));
+        var importReport = new InterchangeReport();
+        TimelineDraft draft = InterchangeFiles.ReadDraft(
+            external.ToString(), InterchangeFormat.Fcpxml, folder.Path, options, importReport);
+        Assert.Equal("01:00:00;00", draft.Sequence.StartTimecode);
+        Assert.Equal(Rational.Ntsc30, draft.Sequence.FrameRate);
+        Assert.Empty(draft.Sequence.Regions);
+        Marker marker = Assert.Single(draft.Sequence.Markers);
+        Assert.Equal((region, start), (marker.Name, marker.Time));
+        List<Clip> clips = draft.Sequence.VideoTracks[0].Clips;
+        Assert.Equal(2, clips.Count);
+        Assert.Equal(Time.FromFrames(60, Rational.Ntsc30), clips[1].Start);
+        Assert.Equal(Time.FromFrames(60, Rational.Ntsc30), clips[1].Duration);
+        Assert.Contains(draft.Project.Media, m => m.Name == "Tấm bia bạc B.mov");
+        Assert.Contains(importReport.Issues, i => i.Diagnostic?.Code == InterchangeDiagnosticCode.FcpxmlSpineItemSkipped);
+        Assert.Contains(importReport.Issues, i => i.Diagnostic?.Code == InterchangeDiagnosticCode.FcpxmlUntestedVersion);
+        string imported = InterchangeUiText.Report(text, importReport, draft.Sequence, options);
+        Assert.Contains(versionWarning, imported, StringComparison.Ordinal);
+        Assert.Contains("9.99", imported, StringComparison.Ordinal);
+        Assert.Contains(skippedWarning, imported, StringComparison.Ordinal);
+        Assert.Contains("future-element", imported, StringComparison.Ordinal);
+    }
+
     private static Project ProjectWithTwoClips(TempDirectory folder)
     {
         var track = new Track { Id = "v1", Name = "V1", Kind = TrackKind.Video };

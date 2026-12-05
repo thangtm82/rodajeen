@@ -26,7 +26,8 @@ public static class FcpxmlReader
         string version = root["version"] ?? "1.10";
         if (!IsSupportedVersion(version))
         {
-            report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Versión de FCPXML no probada: «{version}».");
+            report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Versión de FCPXML no probada: «{version}».",
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlUntestedVersion, version));
         }
 
         var project = new Project { Id = "project", Name = "Proyecto" };
@@ -66,7 +67,8 @@ public static class FcpxmlReader
                 if (path is null)
                 {
                     path = "";
-                    report.Add(IssueSeverity.Info, IssueKind.Media, $"Ruta de red o no válida omitida: «{src}».");
+                    report.Add(IssueSeverity.Info, IssueKind.Media, $"Ruta de red o no válida omitida: «{src}».",
+                        diagnostic: new(InterchangeDiagnosticCode.FcpxmlInvalidOrNetworkPath, src));
                 }
 
                 bool hasVideo = assetNode["hasVideo"] == "1";
@@ -228,7 +230,8 @@ public static class FcpxmlReader
             }
             catch (InterchangeException)
             {
-                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"tcStart no válido en FCPXML: «{tcStartRaw}».");
+                report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"tcStart no válido en FCPXML: «{tcStartRaw}».",
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlInvalidStartValue, tcStartRaw));
             }
         }
 
@@ -243,7 +246,8 @@ public static class FcpxmlReader
                 }
                 else
                 {
-                    report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"tcStart no válido como código de tiempo: «{tcStartRaw}».");
+                    report.Add(IssueSeverity.Approximate, IssueKind.Rounding, $"tcStart no válido como código de tiempo: «{tcStartRaw}».",
+                        diagnostic: new(InterchangeDiagnosticCode.FcpxmlInvalidStartTimecode, tcStartRaw));
                 }
             }
             else
@@ -379,7 +383,8 @@ public static class FcpxmlReader
             }
             else
             {
-                report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Elemento «{node.Name}» en spine omitido.");
+                report.Add(IssueSeverity.Info, IssueKind.Unknown, $"Elemento «{node.Name}» en spine omitido.",
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlSpineItemSkipped, node.Name));
             }
         }
 
@@ -443,7 +448,8 @@ public static class FcpxmlReader
                     Name = child["value"] ?? "",
                     Time = parentStartOnTimeline + FcpxmlTime.ParentElapsed(parentNode, start),
                 });
-                report.Add(IssueSeverity.Approximate, IssueKind.Marker, "Marcador de capítulo convertido en marcador.");
+                report.Add(IssueSeverity.Approximate, IssueKind.Marker, "Marcador de capítulo convertido en marcador.",
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlChapterBecomesMarker));
                 continue;
             }
 
@@ -594,7 +600,8 @@ public static class FcpxmlReader
 
                 if (timepts.Count > 2 || timepts.Any(p => p["interp"] != "linear"))
                 {
-                    report.Add(IssueSeverity.Approximate, IssueKind.Speed, "En FCPXML la curva se cambia por su velocidad media.", node["name"] ?? clip.Id, clip.Id, start);
+                    report.Add(IssueSeverity.Approximate, IssueKind.Speed, "En FCPXML la curva se cambia por su velocidad media.", node["name"] ?? clip.Id, clip.Id, start,
+                        diagnostic: new(InterchangeDiagnosticCode.FcpxmlAverageSpeed));
                 }
             }
         }

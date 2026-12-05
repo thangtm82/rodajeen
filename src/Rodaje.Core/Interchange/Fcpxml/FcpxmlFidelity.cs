@@ -34,13 +34,15 @@ internal static class FcpxmlFidelity
         {
             if (media.Reel is not null)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Media, "El carrete del medio se pierde en FCPXML.", media.Name);
+                report.Add(IssueSeverity.Lost, IssueKind.Media, "El carrete del medio se pierde en FCPXML.", media.Name,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlMediaReelLost));
                 media.Reel = null;
             }
             if (media.Timecode is not null && !SmpteTimecode.TryParse(media.Timecode, media.FrameRate ?? mainCopy.FrameRate, out _))
             {
                 media.Timecode = null;
-                report.Add(IssueSeverity.Info, IssueKind.Rounding, "Código de tiempo del medio no válido.");
+                report.Add(IssueSeverity.Info, IssueKind.Rounding, "Código de tiempo del medio no válido.",
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlInvalidMediaTimecode));
             }
         }
 
@@ -50,11 +52,14 @@ internal static class FcpxmlFidelity
     private static void ProjectSequence(Sequence sequence, InterchangeReport report)
     {
         if (sequence.AudioBuses.Count > 0)
-            report.Add(IssueSeverity.Lost, IssueKind.Audio, "Los buses de audio se pierden en FCPXML.", sequence.Name);
+            report.Add(IssueSeverity.Lost, IssueKind.Audio, "Los buses de audio se pierden en FCPXML.", sequence.Name,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlAudioBusesLost));
         if (sequence.MasterEffects.Count > 0)
-            report.Add(IssueSeverity.Lost, IssueKind.Audio, "Los efectos maestros se pierden en FCPXML.", sequence.Name);
+            report.Add(IssueSeverity.Lost, IssueKind.Audio, "Los efectos maestros se pierden en FCPXML.", sequence.Name,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlMasterEffectsLost));
         if (sequence.MasterGainDb != 0)
-            report.Add(IssueSeverity.Lost, IssueKind.Audio, "La ganancia maestra se pierde en FCPXML.", sequence.Name);
+            report.Add(IssueSeverity.Lost, IssueKind.Audio, "La ganancia maestra se pierde en FCPXML.", sequence.Name,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlMasterGainLost));
         sequence.AudioBuses.Clear();
         sequence.MasterEffects.Clear();
         sequence.MasterGainDb = 0;
@@ -67,7 +72,8 @@ internal static class FcpxmlFidelity
                 Name = region.Name,
                 Time = region.Start,
             });
-            report.Add(IssueSeverity.Approximate, IssueKind.Marker, $"Región «{region.Name}» convertida en marcador al inicio.", time: region.Start);
+            report.Add(IssueSeverity.Approximate, IssueKind.Marker, $"Región «{region.Name}» convertida en marcador al inicio.", time: region.Start,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlRegionBecomesMarker, region.Name));
         }
 
         sequence.Regions.Clear();
@@ -75,7 +81,8 @@ internal static class FcpxmlFidelity
         if (sequence.StartTimecode is not null && !SmpteTimecode.TryParse(sequence.StartTimecode, sequence.FrameRate, out _))
         {
             sequence.StartTimecode = null;
-            report.Add(IssueSeverity.Info, IssueKind.Rounding, "Código de tiempo de la secuencia no válido.");
+            report.Add(IssueSeverity.Info, IssueKind.Rounding, "Código de tiempo de la secuencia no válido.",
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlInvalidSequenceTimecode));
         }
 
         for (int i = 0; i < sequence.VideoTracks.Count; i++)
@@ -108,7 +115,8 @@ internal static class FcpxmlFidelity
         foreach (Marker marker in sequence.Markers)
         {
             if (marker.Note is not null)
-                report.Add(IssueSeverity.Lost, IssueKind.Marker, "La nota del marcador se pierde en FCPXML.", marker.Name, time: marker.Time);
+                report.Add(IssueSeverity.Lost, IssueKind.Marker, "La nota del marcador se pierde en FCPXML.", marker.Name, time: marker.Time,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlMarkerNoteLost));
             marker.Note = null;
             marker.Color = null;
         }
@@ -119,10 +127,12 @@ internal static class FcpxmlFidelity
     private static void ResetTrack(Track track, string name, InterchangeReport report)
     {
         if (track.Name != name)
-            report.Add(IssueSeverity.Lost, IssueKind.Track, "El nombre de la pista se sustituye por su número de carril.", track.Name);
+            report.Add(IssueSeverity.Lost, IssueKind.Track, "El nombre de la pista se sustituye por su número de carril.", track.Name,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlTrackNameBecomesLane));
         if (track.Muted || track.Hidden || track.Solo || track.Locked || track.Effects.Count > 0 || track.Sends.Count > 0 || track.Output is not null)
         {
-            report.Add(IssueSeverity.Lost, IssueKind.Track, "El FCPXML no lleva el estado (silencio, oculta, solo, bloqueo), los efectos ni los envíos de la pista.", track.Name);
+            report.Add(IssueSeverity.Lost, IssueKind.Track, "El FCPXML no lleva el estado (silencio, oculta, solo, bloqueo), los efectos ni los envíos de la pista.", track.Name,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlTrackSettingsLost));
         }
 
         track.Name = name;
@@ -154,7 +164,8 @@ internal static class FcpxmlFidelity
                     Name = clip.Generator.Text,
                     Time = clip.Start,
                 });
-                report.Add(IssueSeverity.Lost, IssueKind.Title, "El título se convierte en un hueco con un marcador.", clipId: clip.Id, time: clip.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Title, "El título se convierte en un hueco con un marcador.", clipId: clip.Id, time: clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlTitleBecomesGapWithMarker));
                 continue;
             }
 
@@ -173,7 +184,8 @@ internal static class FcpxmlFidelity
                 if (transition.Type != BuiltInTransitions.Crossfade)
                 {
                     transition.Type = BuiltInTransitions.Crossfade;
-                    report.Add(IssueSeverity.Approximate, IssueKind.Transition, "Transición convertida en fundido cruzado.");
+                    report.Add(IssueSeverity.Approximate, IssueKind.Transition, "Transición convertida en fundido cruzado.",
+                        diagnostic: new(InterchangeDiagnosticCode.FcpxmlTransitionBecomesCrossfade));
                 }
 
                 transition.Curve = null;
@@ -186,7 +198,8 @@ internal static class FcpxmlFidelity
         {
             if (track.Transitions.Count > 0)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Transition, "Transición en pista secundaria o de audio no admitida en FCPXML.");
+                report.Add(IssueSeverity.Lost, IssueKind.Transition, "Transición en pista secundaria o de audio no admitida en FCPXML.",
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlTransitionOffPrimaryLost));
                 track.Transitions.Clear();
             }
         }
@@ -197,19 +210,22 @@ internal static class FcpxmlFidelity
         if (clip.Color is not null)
         {
             clip.Color = null;
-            report.Add(IssueSeverity.Lost, IssueKind.Color, "El color del clip se pierde en FCPXML.", clipId: clip.Id, time: clip.Start);
+            report.Add(IssueSeverity.Lost, IssueKind.Color, "El color del clip se pierde en FCPXML.", clipId: clip.Id, time: clip.Start,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlClipColorLost));
         }
 
         if (clip.GroupId is not null)
         {
             clip.GroupId = null;
-            report.Add(IssueSeverity.Lost, IssueKind.Effect, "El grupo del clip se pierde en FCPXML.", clipId: clip.Id, time: clip.Start);
+            report.Add(IssueSeverity.Lost, IssueKind.Effect, "El grupo del clip se pierde en FCPXML.", clipId: clip.Id, time: clip.Start,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlClipGroupLost));
         }
 
         if (clip.LinkId is not null)
         {
             clip.LinkId = null;
-            report.Add(IssueSeverity.Approximate, IssueKind.Effect, "El enlace del clip se pierde en FCPXML.", clipId: clip.Id, time: clip.Start);
+            report.Add(IssueSeverity.Approximate, IssueKind.Effect, "El enlace del clip se pierde en FCPXML.", clipId: clip.Id, time: clip.Start,
+                diagnostic: new(InterchangeDiagnosticCode.FcpxmlClipLinkLost));
         }
 
         if (clip.Speed is not null)
@@ -221,7 +237,8 @@ internal static class FcpxmlFidelity
             {
                 clip.Speed.Rate = FcpxmlTime.RationalFromTicks(clip.SourceDuration.Ticks, clip.Duration.Ticks);
                 clip.Speed.Curve = null;
-                report.Add(IssueSeverity.Approximate, IssueKind.Speed, "En FCPXML la curva se cambia por su velocidad media.", clip.Id, clip.Id, clip.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Speed, "En FCPXML la curva se cambia por su velocidad media.", clip.Id, clip.Id, clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlAverageSpeed));
             }
         }
 
@@ -231,7 +248,8 @@ internal static class FcpxmlFidelity
             // Desactivado no cambia la imagen ni el sonido: FCPXML no tiene cómo llevarlo apagado.
             if (!effect.Enabled)
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Effect, $"El efecto desactivado «{effect.Type}» no se lleva a FCPXML.", clipId: clip.Id, time: clip.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Effect, $"El efecto desactivado «{effect.Type}» no se lleva a FCPXML.", clipId: clip.Id, time: clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlDisabledEffectLost, effect.Type));
                 continue;
             }
 
@@ -242,7 +260,8 @@ internal static class FcpxmlFidelity
                     if (parameter.Keyframes.Count == 0) continue;
                     parameter.Value = parameter.Keyframes[0].Value;
                     parameter.Keyframes.Clear();
-                    report.Add(IssueSeverity.Lost, IssueKind.Effect, $"Los keyframes de «{name}» se sustituyen por el valor del primer keyframe.", clip.Id, clip.Id, clip.Start);
+                    report.Add(IssueSeverity.Lost, IssueKind.Effect, $"Los keyframes de «{name}» se sustituyen por el valor del primer keyframe.", clip.Id, clip.Id, clip.Start,
+                        diagnostic: new(InterchangeDiagnosticCode.FcpxmlFirstKeyframeOnly, name));
                 }
             }
             if (effect.Type == BuiltInEffects.Transform)
@@ -285,7 +304,8 @@ internal static class FcpxmlFidelity
                 copy.Parameters[BuiltInEffects.TransformParameters.Opacity] = new Parameter { Value = opacity };
 
                 keptEffects.Add(copy);
-                report.Add(IssueSeverity.Approximate, IssueKind.Transform, "Transformación aproximada en FCPXML.", clipId: clip.Id, time: clip.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Transform, "Transformación aproximada en FCPXML.", clipId: clip.Id, time: clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlApproximateTransform));
             }
             else if (effect.Type == BuiltInEffects.Audio)
             {
@@ -295,7 +315,8 @@ internal static class FcpxmlFidelity
                 copy.Parameters.Clear();
                 copy.Parameters[BuiltInEffects.AudioParameters.GainDb] = new Parameter { Value = gainDb };
                 keptEffects.Add(copy);
-                report.Add(IssueSeverity.Approximate, IssueKind.Audio, "Ajuste de volumen aproximado en FCPXML.", clipId: clip.Id, time: clip.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Audio, "Ajuste de volumen aproximado en FCPXML.", clipId: clip.Id, time: clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlApproximateVolume));
             }
             else if (effect.Type == BuiltInEffects.Crop)
             {
@@ -304,11 +325,13 @@ internal static class FcpxmlFidelity
                 copy.Parameters = new[] { BuiltInEffects.CropParameters.Left, BuiltInEffects.CropParameters.Top, BuiltInEffects.CropParameters.Right, BuiltInEffects.CropParameters.Bottom }
                     .ToDictionary(name => name, name => new Parameter { Value = copy.Parameters.GetValueOrDefault(name)?.Value ?? 0 }, StringComparer.Ordinal);
                 keptEffects.Add(copy);
-                report.Add(IssueSeverity.Approximate, IssueKind.Transform, "Recorte aproximado en FCPXML.", clipId: clip.Id, time: clip.Start);
+                report.Add(IssueSeverity.Approximate, IssueKind.Transform, "Recorte aproximado en FCPXML.", clipId: clip.Id, time: clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlApproximateCrop));
             }
             else
             {
-                report.Add(IssueSeverity.Lost, IssueKind.Effect, $"Efecto «{effect.Type}» no admitido en FCPXML.", clipId: clip.Id, time: clip.Start);
+                report.Add(IssueSeverity.Lost, IssueKind.Effect, $"Efecto «{effect.Type}» no admitido en FCPXML.", clipId: clip.Id, time: clip.Start,
+                    diagnostic: new(InterchangeDiagnosticCode.FcpxmlUnsupportedEffect, effect.Type));
             }
         }
 
