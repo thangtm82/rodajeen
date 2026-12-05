@@ -41,7 +41,7 @@ internal static partial class VoiceCommands
 #pragma warning restore CA1031
         {
             UiTask.Report(ex, notify: false);
-            services.Session.Notify(NotificationSeverity.Error, "Grabar voz en off", ex.Message);
+            services.Session.Notify(NotificationSeverity.Error, UiText.Current.Get("VoiceOver.Title"), ex.Message);
         }
     }
 

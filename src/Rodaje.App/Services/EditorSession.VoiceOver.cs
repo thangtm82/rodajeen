@@ -39,7 +39,7 @@ public sealed partial class EditorSession
                 : TimelineEdits.AddTrack(ctx, TrackKind.Audio, ctx.Sequence.AudioTracks.Count, trackName);
             return TimelineEdits.InsertMedia(ctx, media.Id, Time.Zero, media.Duration, id, start, PlacementMode.Strict);
         }, _ids);
-        if (!Execute(new CompositeCommand("Grabar voz en off", [new AddMediaCommand(media), place])))
+        if (!Execute(new CompositeCommand("Grabar voz en off", [new AddMediaCommand(media), place]) { HistoryLabelId = "RecordVoiceOver" }))
         {
             return false;
         }

@@ -155,6 +155,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             {
                 QuickTools.RemoveFillers => _transcriptText.Get("FillersHelp"),
                 QuickTools.TextToSpeech => UiText.Current.Get("Voice.QuickHelp"),
+                QuickTools.VoiceOver => UiText.Current.Get("VoiceOver.QuickHelp"),
                 _ => _subtitlesText.QuickHelp(tool),
             };
             string? reason = QuickReason(tool, state);
@@ -170,6 +171,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
         {
             QuickTools.RemoveFillers => _transcriptText.FillersAction,
             QuickTools.TextToSpeech => UiText.Current.Get("Voice.Title"),
+            QuickTools.VoiceOver => UiText.Current.Get("VoiceOver.Quick"),
             _ => _subtitlesText.QuickLabel(tool),
         };
 

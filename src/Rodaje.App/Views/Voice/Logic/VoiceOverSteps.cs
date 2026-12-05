@@ -1,3 +1,4 @@
+using Rodaje.Core.Model;
 using Rodaje.Engine.Recording;
 
 namespace Rodaje.App.Views.Voice;
@@ -40,6 +41,18 @@ public sealed record VoiceOverClosed(VoiceOverOutcome Outcome, VoiceOverTake? Ta
 /// </summary>
 public static class VoiceOverSteps
 {
+    // The temporary monitored mix is never written to the editor project.
+    internal static Project MonitoringProject(Project project, string sequenceId, string? mutedTrackId)
+    {
+        Project copy = project.Clone();
+        if (mutedTrackId is not null && copy.Sequences.Find(s => s.Id == sequenceId)?.FindTrack(mutedTrackId) is { } track)
+        {
+            track.Muted = true;
+        }
+
+        return copy;
+    }
+
     /// <summary>
     /// El tick siguiente: en la cuenta atrás, un segundo cada <see cref="VoiceOverTickState.TicksPerSecond"/> ticks y, al
     /// llegar a cero, empezar a grabar; grabando, parar en cuanto el grabador tenga un error de escritura
