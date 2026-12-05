@@ -24,6 +24,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
 
     private static readonly TimeSpan InstancesPoll = TimeSpan.FromSeconds(2);
 
+    private readonly PluginCatalogText _text = PluginCatalogText.Current;
     private EditorServices? _services;
     private DispatcherQueueTimer? _instancesTimer;
     private int _instances = 1;
@@ -34,6 +35,20 @@ internal sealed partial class PluginsView : UserControl, IEditorView
     {
         InitializeComponent();
     }
+
+    public string CatalogIntro => _text.Get("Intro");
+    public string OpenFolderLabel => _text.Get("OpenFolder");
+    public string OpenFolderHelp => _text.Get("OpenFolderHelp");
+    public string RefreshLabel => _text.Get("RefreshLocal");
+    public string RefreshHelp => _text.Get("RefreshLocalHelp");
+    public string InstallFromFileLabel => _text.Get("InstallFromFile");
+    public string ContentLabel => _text.Get("Content");
+    public string ContentEmptyLabel => _text.Get("NoContent");
+    public string EmptyHint => _text.Get("EmptyHint");
+    public string ModulesLabel => _text.Get("Modules");
+    public string ModulesHelp => _text.Get("ModulesHelp");
+    public string ModulesEmptyLabel => _text.Get("NoModules");
+    public string ProblemsLabel => _text.Get("LoadProblems");
 
     public ObservableCollection<PluginRow> ContentPackages { get; } = [];
 
@@ -47,9 +62,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         _services = services;
         services.Packages.Changed += (_, _) => Refresh();
         IPackageDownloader downloader = services.Packages.Downloader;
-        DownloadNote.Text = downloader.IsAvailable
-            ? DownloadNoteText
-            : (downloader.UnavailableReason ?? "") + " También puedes soltar el .paquete en la biblioteca.";
+        DownloadNote.Text = _text.DownloadNotice(downloader.IsAvailable, downloader.IsAvailable ? null : downloader.UnavailableReason);
         _instances = services.Packages.ActiveInstances();
         _instancesTimer = DispatcherQueue.CreateTimer();
         _instancesTimer.Interval = InstancesPoll;
@@ -76,8 +89,6 @@ internal sealed partial class PluginsView : UserControl, IEditorView
     /// <summary>La nota de descarga tal como se ve (para la autoprueba).</summary>
     internal string DownloadNoteShown => DownloadNote.Text;
 
-    private const string DownloadNoteText = "Los complementos se descargan de las releases de GitHub con un índice firmado por el proyecto; cada archivo se comprueba con su SHA-256 antes de instalarse.";
-
     /// <summary>Consulta las versiones publicadas para ofrecer «Actualizar»; sin conexión solo lo avisa en la nota.</summary>
     private async Task CheckUpdatesAsync()
     {
@@ -87,9 +98,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
 
         await _services.Packages.AvailableVersionsAsync();
-        DownloadNote.Text = _services.Packages.UpdatesProblem is { } problem
-            ? $"{DownloadNoteText} Ahora no se pudo consultar el catálogo: {problem}"
-            : DownloadNoteText;
+        DownloadNote.Text = _text.DownloadNotice(downloadsAvailable: true, _services.Packages.UpdatesProblem);
         Refresh();
     }
 
@@ -160,7 +169,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         bool othersOpen = _instances > 1;
         InstancesNote.Visibility = othersOpen ? Visibility.Visible : Visibility.Collapsed;
         InstancesText.Text = othersOpen
-            ? $"Hay {_instances} ventanas de Rodaje abiertas. {PackageService.OtherInstancesMessage} Instalar complementos nuevos sí se puede."
+            ? _text.Format("OtherWindows", _instances)
             : "";
     }
 
