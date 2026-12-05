@@ -418,7 +418,8 @@ internal static class AutoSubtitles
         // En décimas enteras para que 59,96 s no salga «0:60,0».
         long tenths = (long)Math.Round(Math.Max(0, t.ToSeconds()) * 10, MidpointRounding.AwayFromZero);
         long minutes = tenths / 600;
-        return string.Create(format, $"{minutes}:{(tenths - (minutes * 600)) / 10.0:00.0}");
+        double seconds = (tenths - (minutes * 600)) / 10.0;
+        return minutes.ToString(format) + ":" + seconds.ToString("00.0", format);
     }
 
     /// <summary>Un segmento sin palabras: su texto repartido por largo en su tramo.</summary>
