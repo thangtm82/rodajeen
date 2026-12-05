@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Interchange;
@@ -19,10 +20,7 @@ namespace Rodaje.App.Views.Interchange;
 /// </summary>
 internal static partial class InterchangeCommands
 {
-    private const string ImportTitle = "Importar línea de tiempo";
-    private const string ExportTitle = "Exportar línea de tiempo";
-
-    private static readonly (string Name, string Spec) All = ("Líneas de tiempo (EDL, FCPXML, OpenTimelineIO)", "*.edl;*.fcpxml;*.otio");
+    private const string AllTimelineSpecs = "*.edl;*.fcpxml;*.otio";
     private static readonly (string Name, string Spec) Otio = ("OpenTimelineIO (*.otio)", "*.otio");
     private static readonly (string Name, string Spec) Fcpxml = ("FCPXML 1.10 (*.fcpxml)", "*.fcpxml");
     private static readonly (string Name, string Spec) Edl = ("EDL CMX 3600 (*.edl)", "*.edl");
@@ -32,8 +30,11 @@ internal static partial class InterchangeCommands
         ArgumentNullException.ThrowIfNull(router);
         ArgumentNullException.ThrowIfNull(services);
         services.ShortcutRegistry.RegisterRange(InterchangeShortcuts.Catalog);
-        IDisposable import = router.Bind(InterchangeShortcuts.Import, () => UiTask.Run(Guard(services, ImportTitle, () => ImportAsync(services))));
-        IDisposable export = router.Bind(InterchangeShortcuts.Export, () => UiTask.Run(Guard(services, ExportTitle, () => ExportAsync(services))));
+        UiText text = UiText.Current;
+        string importTitle = InterchangeUiText.Get(text, "Import");
+        string exportTitle = InterchangeUiText.Get(text, "Export");
+        IDisposable import = router.Bind(InterchangeShortcuts.Import, () => UiTask.Run(Guard(services, importTitle, () => ImportAsync(services, text, importTitle))));
+        IDisposable export = router.Bind(InterchangeShortcuts.Export, () => UiTask.Run(Guard(services, exportTitle, () => ExportAsync(services, text, exportTitle))));
         return new Bindings(import, export);
     }
 
@@ -51,10 +52,10 @@ internal static partial class InterchangeCommands
         }
     }
 
-    private static async Task ImportAsync(EditorServices services)
+    private static async Task ImportAsync(EditorServices services, UiText text, string title)
     {
-        IReadOnlyList<string> picked = FileDialogs.Open(Owner(services), ImportTitle, multiple: false,
-            FileDialogFolderPolicy.OpenFolder(services.Settings.Current), All, FileDialogs.AllFilter);
+        IReadOnlyList<string> picked = FileDialogs.Open(Owner(services), title, multiple: false,
+            FileDialogFolderPolicy.OpenFolder(services.Settings.Current), (InterchangeUiText.Get(text, "TimelineFiles"), AllTimelineSpecs), FileDialogs.AllFilter);
         FileDialogFolderPolicy.RememberOpen(services.Settings.Current, picked.Count > 0 ? picked[0] : null);
         if (picked.Count == 0)
         {
@@ -67,7 +68,7 @@ internal static partial class InterchangeCommands
         var service = new InterchangeService(new FfmpegMediaProber());
         // Leer y sondear los medios de un montaje grande puede tardar: avance con porcentaje (medios sondeados) y Cancelar.
         using LongActionScope? scope = services.LongActions.TryBegin(
-            "interchange.importar", ImportTitle, "Leyendo «" + Path.GetFileName(picked[0]) + "»", canCancel: true, showAfter: LongActionService.QuickOperationDelay);
+            "interchange.importar", title, InterchangeUiText.Format(text, "Reading", Path.GetFileName(picked[0])), canCancel: true, showAfter: LongActionService.QuickOperationDelay);
         InterchangeResult result;
         try
         {
@@ -75,7 +76,7 @@ internal static partial class InterchangeCommands
         }
         catch (OperationCanceledException) when (scope is { Token.IsCancellationRequested: true })
         {
-            session.Notify(NotificationSeverity.Informational, ImportTitle, "Cancelado: no se importó nada.");
+            session.Notify(NotificationSeverity.Informational, title, InterchangeUiText.Get(text, "ImportCanceled"));
             return;
         }
 
@@ -90,30 +91,29 @@ internal static partial class InterchangeCommands
             return;
         }
 
-        string lost = result.Report.IsEmpty ? "" : $" {result.Report.Issues.Count} avisos.";
         Sequence imported = result.Sequence;
-        session.Notify(NotificationSeverity.Success, ImportTitle, $"«{imported.Name}»: {clips} clips en un clip compuesto en pistas nuevas.{lost}",
+        session.Notify(NotificationSeverity.Success, title, InterchangeUiText.ImportResult(text, imported.Name, clips, result.Report.Issues.Count, placedCompound: imported.Duration.Ticks > 0),
             result.Report.IsEmpty
-                ? new NotificationAction("Deshacer", () => session.Undo())
-                : new NotificationAction("Ver informe", () => UiTask.Run(InterchangeReportDialog.ShowAsync(services, ImportTitle, result.Report, imported, options))));
+                ? new NotificationAction(InterchangeUiText.Get(text, "Undo"), () => session.Undo())
+                : new NotificationAction(InterchangeUiText.Get(text, "ShowReport"), () => UiTask.Run(InterchangeReportDialog.ShowAsync(services, text, title, result.Report, imported, options))));
         if (InterchangeService.Missing(result).Count > 0)
         {
             await Relink.RelinkDialog.ReopenAsync();
         }
     }
 
-    private static async Task ExportAsync(EditorServices services)
+    private static async Task ExportAsync(EditorServices services, UiText text, string title)
     {
         EditorSession session = services.Session;
         Sequence sequence = session.Sequence;
         if (sequence.Duration.Ticks == 0)
         {
-            session.Notify(NotificationSeverity.Informational, ExportTitle, "La secuencia está vacía: no hay nada que exportar.");
+            session.Notify(NotificationSeverity.Informational, title, InterchangeUiText.Get(text, "ExportEmpty"));
             return;
         }
 
         string suggested = Path.GetFileNameWithoutExtension(session.SuggestedFileName);
-        string? path = FileDialogs.Save(Owner(services), ExportTitle, suggested, "otio", services.Settings.Current.LastProjectFolder, Otio, Fcpxml, Edl);
+        string? path = FileDialogs.Save(Owner(services), title, suggested, "otio", services.Settings.Current.LastProjectFolder, Otio, Fcpxml, Edl);
         if (path is null || InterchangeFiles.FormatOf(path) is not { } format)
         {
             return;
@@ -122,17 +122,17 @@ internal static partial class InterchangeCommands
         InterchangeOptions options = InterchangeService.OptionsFor(sequence);
         InterchangeReport preview = InterchangeService.Preview(session.Project, sequence.Id, format, options);
         if (preview.Issues.Any(i => i.Severity != IssueSeverity.Info)
-            && !await InterchangeReportDialog.ConfirmAsync(services, format, preview))
+            && !await InterchangeReportDialog.ConfirmAsync(services, text, format, preview))
         {
             return;
         }
 
         using LongActionScope? scope = services.LongActions.TryBegin(
-            "interchange.exportar", ExportTitle, "Escribiendo «" + Path.GetFileName(path) + "»", showAfter: LongActionService.QuickOperationDelay);
+            "interchange.exportar", title, InterchangeUiText.Format(text, "Writing", Path.GetFileName(path)), showAfter: LongActionService.QuickOperationDelay);
         (IReadOnlyList<string> files, InterchangeReport report) = await InterchangeService.ExportAsync(path, session.Project, sequence.Id, options);
         string names = string.Join(", ", files.Select(Path.GetFileName));
-        session.Notify(NotificationSeverity.Success, ExportTitle, $"«{sequence.Name}» en {names}.",
-            report.IsEmpty ? null : new NotificationAction("Ver informe", () => UiTask.Run(InterchangeReportDialog.ShowAsync(services, ExportTitle, report, sequence, options))));
+        session.Notify(NotificationSeverity.Success, title, InterchangeUiText.Format(text, "Exported", sequence.Name, names),
+            report.IsEmpty ? null : new NotificationAction(InterchangeUiText.Get(text, "ShowReport"), () => UiTask.Run(InterchangeReportDialog.ShowAsync(services, text, title, report, sequence, options))));
     }
 
     internal static nint Owner(EditorServices services) =>
