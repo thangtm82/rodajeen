@@ -20,11 +20,10 @@ namespace Rodaje.App.Views.Plugins;
 /// </summary>
 internal sealed partial class PluginsView : UserControl, IEditorView
 {
-    private static readonly (string Name, string Spec) PackageFilter = ("Complementos de Rodaje", "*" + PackageManifest.FileExtension);
-
     private static readonly TimeSpan InstancesPoll = TimeSpan.FromSeconds(2);
 
     private readonly PluginCatalogText _text = PluginCatalogText.Current;
+    private readonly PluginLocalOperationText _localText = PluginLocalOperationText.Current;
     private EditorServices? _services;
     private DispatcherQueueTimer? _instancesTimer;
     private int _instances = 1;
@@ -185,10 +184,10 @@ internal sealed partial class PluginsView : UserControl, IEditorView
             return;
         }
 
-        await RunBusyAsync("No se pudo instalar", async () =>
+        await RunBusyAsync(_localText.Get("InstallFailed"), async () =>
         {
-            IReadOnlyList<string> picked = FileDialogs.Open(OwnerWindow(), "Instalar complemento", multiple: true,
-                FileDialogFolderPolicy.OpenFolder(_services.Settings.Current), PackageFilter, FileDialogs.AllFilter);
+            IReadOnlyList<string> picked = FileDialogs.Open(OwnerWindow(), _localText.Get("PickerTitle"), multiple: true,
+                FileDialogFolderPolicy.OpenFolder(_services.Settings.Current), _localText.PackageFilter, FileDialogs.AllFilter);
             FileDialogFolderPolicy.RememberOpen(_services.Settings.Current, picked.Count > 0 ? picked[0] : null);
             foreach (string path in picked)
             {
@@ -286,12 +285,12 @@ internal sealed partial class PluginsView : UserControl, IEditorView
             return;
         }
 
-        await RunBusyAsync($"No se desinstaló «{row.Name}»", async () =>
+        await RunBusyAsync(_localText.Format("UninstallFailed", row.Name), async () =>
         {
             if (await ConfirmUninstallAsync(row))
             {
                 await _services.Packages.UninstallAsync(row.Entry.Id);
-                _services.Session.Notify(NotificationSeverity.Success, $"«{row.Name}» desinstalado", "");
+                _services.Session.Notify(NotificationSeverity.Success, _localText.Format("Uninstalled", row.Name), "");
             }
         });
     }
@@ -301,10 +300,10 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"¿Desinstalar «{row.Name}»?",
-            Content = "Los proyectos que usan sus elementos siguen abriendo; esos elementos se muestran como «falta el paquete» hasta que lo vuelvas a instalar.",
-            PrimaryButtonText = "Desinstalar",
-            SecondaryButtonText = "Cancelar",
+            Title = _localText.Format("UninstallTitle", row.Name),
+            Content = _localText.Get("UninstallWarning"),
+            PrimaryButtonText = _text.Get("Uninstall"),
+            SecondaryButtonText = _text.Get("Cancel"),
             DefaultButton = ContentDialogButton.Secondary,
         };
         ContentDialogResult? result = await DialogGate.ShowAsync(dialog);
@@ -317,7 +316,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
     {
         if (_services is not null)
         {
-            await RunBusyAsync("No se pudieron recargar los archivos locales", () => _services.Packages.RefreshAsync());
+            await RunBusyAsync(_localText.Get("RescanFailed"), () => _services.Packages.RefreshAsync());
         }
     }
 
@@ -338,7 +337,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "No se pudo abrir la carpeta", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, _localText.Get("OpenFolderFailed"), ex.Message);
         }
     }
 
@@ -358,7 +357,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            _services?.Session.Notify(NotificationSeverity.Warning, "No se pudo abrir", ex.Message);
+            _services?.Session.Notify(NotificationSeverity.Warning, _localText.Get("OpenFailed"), ex.Message);
         }
     }
 
