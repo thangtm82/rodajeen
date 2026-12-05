@@ -122,7 +122,7 @@ public sealed class RoomService : IAsyncDisposable
         {
             EnsureFree();
             CheckReady(folder);
-            Publish(s => s with { Phase = RoomPhase.Starting, IsHost = true, MyAlias = name, Problem = null });
+            Publish(s => s with { Phase = RoomPhase.Starting, IsHost = true, MyAlias = name, Problem = null, ProblemCaption = default });
             try
             {
                 string identity = await Task.Run(() => Identidad.CargarOCrear(_env.IdentityFile), cancellationToken).ConfigureAwait(false);
@@ -154,7 +154,7 @@ public sealed class RoomService : IAsyncDisposable
         InviteProblem problem = CollabInvite.TryParse(inviteText, _now(), out InviteInfo? invite);
         if (problem != InviteProblem.None || invite is null)
         {
-            throw new CollabException(CollabMessages.ForInvite(problem));
+            throw new CollabException(CollabMessages.ForInvite(problem)) { Caption = CollabText.InviteCaption(problem) };
         }
 
         string name = CheckAlias(alias);
@@ -163,7 +163,7 @@ public sealed class RoomService : IAsyncDisposable
         {
             EnsureFree();
             CheckReady(folder);
-            Publish(s => s with { Phase = RoomPhase.Starting, IsHost = false, MyAlias = name, Problem = null });
+            Publish(s => s with { Phase = RoomPhase.Starting, IsHost = false, MyAlias = name, Problem = null, ProblemCaption = default });
             try
             {
                 string identity = await Task.Run(() => Identidad.CargarOCrear(_env.IdentityFile), cancellationToken).ConfigureAwait(false);
@@ -254,7 +254,7 @@ public sealed class RoomService : IAsyncDisposable
             _sala = null;
         }
 
-        Publish(st => st with { Phase = RoomPhase.Ended, Requests = [], Problem = text });
+        Publish(st => st with { Phase = RoomPhase.Ended, Requests = [], Problem = text, ProblemCaption = default });
         Notify(text, true);
         if (sala is not null)
         {
@@ -275,7 +275,7 @@ public sealed class RoomService : IAsyncDisposable
         Dathinel.Sala.Sala sala = HostRoom();
         if (validity < TimeSpan.FromMinutes(1) || validity > TimeSpan.FromDays(7))
         {
-            throw new CollabException("La invitación puede durar entre 1 minuto y 7 días.");
+            throw new CollabException("La invitación puede durar entre 1 minuto y 7 días.") { Caption = new("Room.Error.Duration") };
         }
 
         try
@@ -298,7 +298,7 @@ public sealed class RoomService : IAsyncDisposable
         {
             Dathinel.Sala.Sala sala = HostRoom();
             RoomRequest? request = State.Requests.FirstOrDefault(r => r.Key == key)
-                ?? throw new CollabException("Esa persona ya no está esperando. Si quiere entrar, que pida la invitación otra vez.");
+                ?? throw new CollabException("Esa persona ya no está esperando. Si quiere entrar, que pida la invitación otra vez.") { Caption = new("Room.Error.NotWaiting") };
             await sala.AceptarAsync(request.Key, role, cancellationToken).ConfigureAwait(false);
             Publish(s => Refreshed(s with { Requests = [.. s.Requests.Where(r => r.Key != key)] }));
         });
@@ -337,9 +337,9 @@ public sealed class RoomService : IAsyncDisposable
     public Task TakeHostAsync(CancellationToken cancellationToken = default) =>
         GuardAsync(async () =>
         {
-            if (State.IsHost) throw new CollabException("Ya estás hospedando esta sala.");
-            if (StandbyKey != State.MyKey) throw new CollabException("Solo el suplente puede tomar el mando. Espera a que lo tome la persona marcada como suplente.");
-            if (State.Phase != RoomPhase.Reconnecting) throw new CollabException("Quien hospeda la sala sigue conectado. Pídele que te pase el mando.");
+            if (State.IsHost) throw new CollabException("Ya estás hospedando esta sala.") { Caption = new("Room.Error.Hosting") };
+            if (StandbyKey != State.MyKey) throw new CollabException("Solo el suplente puede tomar el mando. Espera a que lo tome la persona marcada como suplente.") { Caption = new("Room.Error.OnlyStandby") };
+            if (State.Phase != RoomPhase.Reconnecting) throw new CollabException("Quien hospeda la sala sigue conectado. Pídele que te pase el mando.") { Caption = new("Room.Error.HostConnected") };
             await Active().TomarAnfitrionAsync(cancellationToken).ConfigureAwait(false);
             Publish(st => Refreshed(st) with { Phase = RoomPhase.Hosting });
         });
@@ -354,10 +354,10 @@ public sealed class RoomService : IAsyncDisposable
         Dathinel.Sala.Sala sala;
         lock (_gate)
         {
-            sala = _sala ?? throw new CollabException("No hay ninguna sala abierta.");
+            sala = _sala ?? throw new CollabException("No hay ninguna sala abierta.") { Caption = new("Room.Error.NoRoom") };
             if (_state.MyRole != Rol.Editar)
             {
-                throw new CollabException(CollabMessages.Rejected("rol", null));
+                throw new CollabException(CollabMessages.Rejected("rol", null)) { Caption = CollabText.RejectedCaption("rol") };
             }
         }
 
@@ -487,7 +487,7 @@ public sealed class RoomService : IAsyncDisposable
     {
         lock (_gate)
         {
-            return _sala ?? throw new CollabException("No hay ninguna sala abierta.");
+            return _sala ?? throw new CollabException("No hay ninguna sala abierta.") { Caption = new("Room.Error.NoRoom") };
         }
     }
 
@@ -516,33 +516,35 @@ public sealed class RoomService : IAsyncDisposable
             Publish(st => st with { Requests = [.. st.Requests.Where(x => x.Key != k)] });
             if (who is not null)
             {
-                Notify($"{who} canceló su solicitud o se desconectó antes de que decidieras.", false);
+                Notify($"{who} canceló su solicitud o se desconectó antes de que decidieras.", false, new("Room.Notice.Withdrew", who));
             }
         });
         s.MiembroEntra += m => OnSala(s, () =>
         {
             Publish(Refreshed);
-            Notify(CollabMessages.Joined(m.Alias), false);
+            Notify(CollabMessages.Joined(m.Alias), false, new("Room.Notice.Joined", m.Alias));
         });
         s.MiembroSale += (k, motivo) => OnSala(s, () =>
         {
             ConnectionLost?.Invoke();
-            string alias = State.Members.FirstOrDefault(x => x.Key == k)?.Alias ?? "Alguien";
+            string? alias = State.Members.FirstOrDefault(x => x.Key == k)?.Alias;
             Publish(Refreshed);
-            Notify(CollabMessages.Left(alias, motivo), false);
+            Notify(CollabMessages.Left(alias ?? "Alguien", motivo), false, CollabText.LeftCaption(alias, motivo));
         });
         s.Ordenada += o => OnSala(s, () => _handler.Apply(o));
         s.Rechazada += r => OnSala(s, () =>
         {
             _handler.Rejected(r);
-            if (r.Motivo != "ya-confirmado") Notify(CollabMessages.Rejected(r.Motivo, null), true);
+            if (r.Motivo != "ya-confirmado") Notify(CollabMessages.Rejected(r.Motivo, null), true, CollabText.RejectedCaption(r.Motivo));
         });
         s.DirectoRecibido += d => OnSala(s, () =>
         {
             // El anfitrión avisa antes de cerrar: es el fin de la sala, no un corte de red que se reintente.
             if (!State.IsHost && d.De == HostKey && ShareMessages.Type(d.Datos) == RoomClosedType)
             {
-                UiTask.Run(EndAsync(s, CollabMessages.ForHostClosed(HostAlias(d.De), _folder)));
+                string alias = HostAlias(d.De);
+                string folder = _folder;
+                UiTask.Run(EndAsync(s, CollabMessages.ForHostClosed(alias, folder), CollabText.HostClosedCaption(alias, folder)));
                 return;
             }
 
@@ -557,20 +559,20 @@ public sealed class RoomService : IAsyncDisposable
             if (State.Phase == RoomPhase.Connected)
             {
                 Publish(st => st with { Phase = RoomPhase.Reconnecting });
-                Notify("Se perdió la conexión con quien hospeda la sala. Tus cambios se guardan aquí y se enviarán al volver. Rodaje reintenta solo.", true);
+                Notify("Se perdió la conexión con quien hospeda la sala. Tus cambios se guardan aquí y se enviarán al volver. Rodaje reintenta solo.", true, new("Room.Reconnecting"));
             }
         });
         s.Reconectada += () => OnSala(s, () =>
         {
             Publish(st => Refreshed(st) with { Phase = s.EsAnfitrion ? RoomPhase.Hosting : RoomPhase.Connected });
-            Notify("Se restableció la conexión.", false);
+            Notify("Se restableció la conexión.", false, new("Room.Notice.Reconnected"));
         });
-        s.Cerrada += motivo => OnSala(s, () => UiTask.Run(EndAsync(s, CollabMessages.ForClosed(motivo))));
+        s.Cerrada += motivo => OnSala(s, () => UiTask.Run(EndAsync(s, CollabMessages.ForClosed(motivo), CollabText.EndCaption(motivo))));
         // Estuvo fuera tanto que la sala ya no guarda lo que se perdió: hace falta una copia nueva del proyecto.
         s.Desfasada += since => OnSala(s, () =>
         {
             if (SnapshotNeeded is { } recover) recover(s.Epoca);
-            else UiTask.Run(EndAsync(s, CollabMessages.ForClosed("desfasada")));
+            else UiTask.Run(EndAsync(s, CollabMessages.ForClosed("desfasada"), CollabText.EndCaption("desfasada")));
         });
         s.Superada += (_, _) => OnSala(s, () =>
         {
@@ -581,7 +583,7 @@ public sealed class RoomService : IAsyncDisposable
     private async Task SupersededAsync(Dathinel.Sala.Sala sala)
     {
         if (Superseded is { } save) await save().ConfigureAwait(false);
-        await EndAsync(sala, "Otra copia de la sala quedó al mando. Tus cambios separados están en «Cambios que no entraron». Vuelve a entrar con una invitación de quien hospeda ahora.").ConfigureAwait(false);
+        await EndAsync(sala, "Otra copia de la sala quedó al mando. Tus cambios separados están en «Cambios que no entraron». Vuelve a entrar con una invitación de quien hospeda ahora.", new("Room.End.Superseded")).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -613,7 +615,7 @@ public sealed class RoomService : IAsyncDisposable
                 RoomState after = State;
                 if (!ReferenceEquals(before, after) && before.Members.Count > 0 && before.MyRole != after.MyRole)
                 {
-                    Notify(CollabMessages.RoleChanged(after.MyAlias, after.MyRole, me: true), false);
+                    Notify(CollabMessages.RoleChanged(after.MyAlias, after.MyRole, me: true), false, new(after.MyRole == Rol.Mirar ? "Room.Notice.NowView" : "Room.Notice.NowEdit"));
                 }
             });
         }
@@ -636,7 +638,7 @@ public sealed class RoomService : IAsyncDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            Notify(CollabMessages.ForUnexpected(), true);
+            Notify(CollabMessages.ForUnexpected(), true, new("Room.Error.Unexpected"));
         }
     }
 
@@ -646,7 +648,7 @@ public sealed class RoomService : IAsyncDisposable
         ?? State.Members.FirstOrDefault(m => m.IsHost)?.Alias
         ?? "";
 
-    private async Task EndAsync(Dathinel.Sala.Sala s, string text)
+    private async Task EndAsync(Dathinel.Sala.Sala s, string text, CollabCaption caption)
     {
         lock (_gate)
         {
@@ -658,8 +660,8 @@ public sealed class RoomService : IAsyncDisposable
             _sala = null;
         }
 
-        Publish(st => st with { Phase = RoomPhase.Ended, Requests = [], Problem = text });
-        Notify(text, true);
+        Publish(st => st with { Phase = RoomPhase.Ended, Requests = [], Problem = text, ProblemCaption = caption });
+        Notify(text, true, caption);
         await DisposeQuietlyAsync(s).ConfigureAwait(false);
     }
 
@@ -749,9 +751,9 @@ public sealed class RoomService : IAsyncDisposable
         Raise(() => StateChanged?.Invoke(next));
     }
 
-    private void Notify(string text, bool problem)
+    private void Notify(string text, bool problem, CollabCaption caption = default)
     {
-        RoomNotice notice = new(_now(), text, problem);
+        RoomNotice notice = new(_now(), text, problem) { Caption = caption };
         Raise(() => Noticed?.Invoke(notice));
     }
 
@@ -788,7 +790,7 @@ public sealed class RoomService : IAsyncDisposable
 
     private static string CheckAlias(string alias) =>
         CollabNames.NormalizeAlias(alias)
-        ?? throw new CollabException($"Escribe tu nombre en la sala (de 1 a {CollabNames.MaxAlias} letras).");
+        ?? throw new CollabException($"Escribe tu nombre en la sala (de 1 a {CollabNames.MaxAlias} letras).") { Caption = new("Room.Error.InvalidName", CollabNames.MaxAlias) };
 
     private void EnsureFree()
     {
@@ -796,7 +798,7 @@ public sealed class RoomService : IAsyncDisposable
         {
             if (_sala is not null || _state.Phase is RoomPhase.Hosting or RoomPhase.Connected or RoomPhase.Reconnecting)
             {
-                throw new CollabException("Ya estás en una sala. Sal de ella antes de empezar otra.");
+                throw new CollabException("Ya estás en una sala. Sal de ella antes de empezar otra.") { Caption = new("Room.Error.AlreadyIn") };
             }
         }
     }
@@ -805,7 +807,7 @@ public sealed class RoomService : IAsyncDisposable
     {
         if (!File.Exists(RedPath()))
         {
-            throw new CollabException(CollabMessages.For(new SalaException("sin-red", "")));
+            throw new CollabException(CollabMessages.For(new SalaException("sin-red", ""))) { Caption = new("Room.Error.NoNetwork") };
         }
 
         try
@@ -814,7 +816,7 @@ public sealed class RoomService : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            throw new CollabException("No se pudo usar esa carpeta para la sala. Elige otra, por ejemplo una dentro de Documentos.", ex);
+            throw new CollabException("No se pudo usar esa carpeta para la sala. Elige otra, por ejemplo una dentro de Documentos.", ex) { Caption = new("Room.Error.RoomFolder") };
         }
     }
 
@@ -824,7 +826,7 @@ public sealed class RoomService : IAsyncDisposable
         {
             if (_sala is null || !_sala.EsAnfitrion)
             {
-                throw new CollabException("Esto solo lo puede hacer quien hospeda la sala.");
+                throw new CollabException("Esto solo lo puede hacer quien hospeda la sala.") { Caption = new("Room.Error.HostOnly") };
             }
 
             return _sala;

@@ -24,11 +24,12 @@ internal static class InviteDialog
             return;
         }
 
+        CollabText ui = CollabText.Current;
         RoomService room = collab.Room;
         EditorSession session = services.Session;
         if (room.State.InRoom && !room.State.IsHost)
         {
-            session.Notify(NotificationSeverity.Informational, "Estás en la sala de otra persona", "Solo quien hospeda el proyecto puede invitar. Sal de la sala si quieres hospedar el tuyo.");
+            session.Notify(NotificationSeverity.Informational, ui.Get("Invite.GuestTitle"), ui.Get("Invite.GuestHelp"));
             return;
         }
 
@@ -37,23 +38,23 @@ internal static class InviteDialog
             return;
         }
 
-        var name = new TextBox { Header = "Tu nombre en la sala", PlaceholderText = "Escribe cómo te verán los demás", MaxLength = CollabNames.MaxAlias, Text = StartingName(collab, room, services.Settings.Current) };
-        var role = new RadioButtons { Header = "Permiso para quien entre", SelectedIndex = collab.DefaultRole == Rol.Editar ? 0 : 1 };
-        role.Items.Add("Puede editar");
-        role.Items.Add("Solo puede mirar");
-        var validity = new RadioButtons { Header = "La invitación sirve durante", SelectedIndex = 1 };
-        validity.Items.Add("1 hora");
-        validity.Items.Add("24 horas");
-        var oneUse = new CheckBox { Content = "Solo sirve para una persona", IsChecked = true };
-        var roleHint = Hint("Podrás cambiar el permiso de cada persona cuando quieras, desde el panel de la sala.");
+        var name = new TextBox { Header = ui.Get("Invite.Alias"), PlaceholderText = ui.Get("Invite.AliasPlaceholder"), MaxLength = CollabNames.MaxAlias, Text = StartingName(collab, room, services.Settings.Current) };
+        var role = new RadioButtons { Header = ui.Get("Invite.Role"), SelectedIndex = collab.DefaultRole == Rol.Editar ? 0 : 1 };
+        role.Items.Add(ui.MemberRole(Rol.Editar));
+        role.Items.Add(ui.MemberRole(Rol.Mirar));
+        var validity = new RadioButtons { Header = ui.Get("Invite.Validity"), SelectedIndex = 1 };
+        validity.Items.Add(ui.Get("Invite.OneHour"));
+        validity.Items.Add(ui.Get("Invite.TwentyFourHours"));
+        var oneUse = new CheckBox { Content = ui.Get("Invite.OneUse"), IsChecked = true };
+        var roleHint = Hint(ui.Get("Invite.PermissionHint"));
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeResources.Brush("AccentBrush"), Visibility = Visibility.Collapsed };
         var progress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed };
-        var progressText = InviteDialog.Hint("Abriendo la sala y preparando tu invitación…");
+        var progressText = InviteDialog.Hint(ui.Get("Invite.Opening"));
         progressText.Visibility = Visibility.Collapsed;
-        var nameHint = Hint("Escribe tu nombre para continuar.");
+        var nameHint = Hint(ui.Get("Invite.EnterName"));
 
         var form = new StackPanel { Spacing = 12, MinWidth = 440 };
-        form.Children.Add(Hint("Tus invitados verán y editarán este proyecto contigo. Cada persona que pida entrar tendrá que ser aprobada por ti."));
+        form.Children.Add(Hint(ui.Get("Invite.Intro")));
         form.Children.Add(name);
         form.Children.Add(nameHint);
         form.Children.Add(role);
@@ -67,10 +68,10 @@ internal static class InviteDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Invitar a colaborar",
+            Title = ui.Get("Invite.Title"),
             Content = form,
-            PrimaryButtonText = "Crear invitación",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = ui.Get("Invite.Create"),
+            CloseButtonText = ui.Get("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = CollabNames.NormalizeAlias(name.Text) is not null,
         };
@@ -85,8 +86,8 @@ internal static class InviteDialog
         RefreshName();
         if (room.State.InRoom)
         {
-            dialog.Title = "Crear otra invitación";
-            form.Children.Insert(0, Hint("Las invitaciones anteriores siguen valiendo hasta que caduquen o las use alguien. Quien ya está en la sala no necesita otra."));
+            dialog.Title = ui.Get("Invite.Another");
+            form.Children.Insert(0, Hint(ui.Get("Invite.OldStillValid")));
         }
 
         bool created = false;
@@ -115,15 +116,15 @@ internal static class InviteDialog
                     CollabInvitation invitation = await CreateAsync(services, collab, name.Text, role.SelectedIndex == 0 ? Rol.Editar : Rol.Mirar,
                         validity.SelectedIndex == 0 ? TimeSpan.FromHours(1) : TimeSpan.FromHours(24), oneUse.IsChecked == true);
                     created = true;
-                    dialog.Title = "Invitación lista";
+                    dialog.Title = ui.Get("Invite.Ready");
                     dialog.Content = ResultView(invitation, session);
-                    dialog.PrimaryButtonText = "Listo";
+                    dialog.PrimaryButtonText = ui.Get("Invite.Done");
                     dialog.CloseButtonText = "";
                     dialog.IsPrimaryButtonEnabled = true;
                 }
                 catch (CollabException ex)
                 {
-                    problem.Text = ex.Message;
+                    problem.Text = ui.Error(ex);
                     problem.Visibility = Visibility.Visible;
                     dialog.IsPrimaryButtonEnabled = CollabNames.NormalizeAlias(name.Text) is not null;
                 }
@@ -147,7 +148,7 @@ internal static class InviteDialog
             string? path = services.Session.FilePath;
             if (path is null)
             {
-                throw new CollabException("Guarda el proyecto antes de invitar.");
+                throw new CollabException("Guarda el proyecto antes de invitar.") { Caption = new("Invite.SaveTitle") };
             }
 
             await room.HostAsync(alias, CollabHost.RoomFolderFor(path));
@@ -156,7 +157,7 @@ internal static class InviteDialog
             {
                 // Prácticamente imposible en el anfitrión (nadie entró todavía), pero se trata igual que en el invitado.
                 await room.LeaveAsync();
-                throw new CollabException("Se perdieron cambios de la sala al empezar la edición. Vuelve a intentarlo.");
+                throw new CollabException("Se perdieron cambios de la sala al empezar la edición. Vuelve a intentarlo.") { Caption = new("Invite.EditStartFailed") };
             }
         }
 
@@ -165,9 +166,10 @@ internal static class InviteDialog
 
     private static StackPanel ResultView(CollabInvitation invitation, EditorSession session)
     {
+        CollabText ui = CollabText.Current;
         var link = new TextBox
         {
-            Header = "Texto de la invitación",
+            Header = ui.Get("Invite.Text"),
             Text = invitation.Link,
             IsReadOnly = true,
             TextWrapping = TextWrapping.Wrap,
@@ -175,14 +177,14 @@ internal static class InviteDialog
             MinHeight = 96,
             MaxHeight = 140,
         };
-        var copy = new Button { Content = "Copiar invitación", Style = ThemeResources.Style("AccentButtonStyle") };
-        var copied = new TextBlock { Text = "Copiada. Ya puedes pegarla en un mensaje.", Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+        var copy = new Button { Content = ui.Get("Invite.Copy"), Style = ThemeResources.Style("AccentButtonStyle") };
+        var copied = new TextBlock { Text = ui.Get("Invite.Copied"), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
         copy.Click += (_, _) =>
         {
             copied.Visibility = CollabClipboard.TrySetText(invitation.Link) ? Visibility.Visible : Visibility.Collapsed;
             if (copied.Visibility == Visibility.Collapsed)
             {
-                session.Notify(NotificationSeverity.Warning, "No se pudo copiar", "Selecciona el texto de la invitación y cópialo con Ctrl+C.");
+                session.Notify(NotificationSeverity.Warning, ui.Get("Invite.CopyFailed"), ui.Get("Invite.ManualCopy"));
             }
         };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
@@ -192,14 +194,14 @@ internal static class InviteDialog
         var view = new StackPanel { Spacing = 12, MinWidth = 440 };
         view.Children.Add(link);
         view.Children.Add(row);
-        view.Children.Add(Hint($"Mándasela por mensaje. La otra persona debe tener la misma versión de Rodaje ({CollabHost.CurrentVersion()}). "
-            + "Cuando intente entrar, te preguntaremos si la dejas pasar."));
-        view.Children.Add(Hint("La invitación caduca " + (invitation.ExpiresAt - DateTimeOffset.UtcNow).ToUserText() + (invitation.OneUse ? " y sirve para una sola persona." : ".")));
+        view.Children.Add(Hint(ui.Format("Invite.ShareHint", CollabHost.CurrentVersion())));
+        view.Children.Add(Hint(ui.Format(invitation.OneUse ? "Invite.ExpiresSingle" : "Invite.Expires", ui.Remaining(invitation.ExpiresAt - DateTimeOffset.UtcNow))));
         return view;
     }
 
     private static async Task<bool> EnsureSavedAsync(EditorServices services, XamlRoot root)
     {
+        CollabText ui = CollabText.Current;
         EditorSession session = services.Session;
         if (session.FilePath is not null && !session.IsDirty)
         {
@@ -209,14 +211,14 @@ internal static class InviteDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Guarda el proyecto antes de invitar",
+            Title = ui.Get("Invite.SaveTitle"),
             Content = new TextBlock
             {
-                Text = "Para compartir este proyecto con otras personas, primero debes guardarlo en tu equipo.",
+                Text = ui.Get("Invite.SaveHelp"),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Guardar y continuar",
-            CloseButtonText = "Volver al proyecto",
+            PrimaryButtonText = ui.Get("Invite.SaveNext"),
+            CloseButtonText = ui.Get("Invite.Back"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary && await session.SaveAsync() && session.FilePath is not null;

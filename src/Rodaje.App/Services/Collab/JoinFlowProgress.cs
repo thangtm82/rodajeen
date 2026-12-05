@@ -16,10 +16,12 @@ public static class JoinFlowProgress
     public const int SearchStep = Steps;
 
     /// <summary>«Paso 1 de 5»: conectar y esperar a que quien hospeda deje entrar. Sin porcentaje: no se sabe cuánto tardará.</summary>
-    public static void Begin(OperationProgress operation)
+    public static void Begin(OperationProgress operation) => Begin(operation, "Conectando con la sala");
+
+    internal static void Begin(OperationProgress operation, string label)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        operation.SetPhase(1, Steps, "Conectando con la sala");
+        operation.SetPhase(1, Steps, label);
     }
 
     /// <summary>La última fase: buscar los medios del proyecto por su contenido en las carpetas elegidas.</summary>

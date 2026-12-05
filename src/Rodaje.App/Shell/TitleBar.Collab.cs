@@ -19,6 +19,15 @@ internal sealed partial class TitleBar
 
     private void AttachCollab(EditorServices services)
     {
+        CollabText ui = CollabText.Current;
+        CollaborateMenuRoot.Title = ui.Get("Room.Menu");
+        CollabInviteItem.Text = ui.Get("Room.InviteMenu");
+        CollabJoinItem.Text = ui.Get("Room.JoinMenu");
+        CollabPanelItem.Text = ui.Get("Room.Panel");
+        CollabLeaveItem.Text = ui.Get("Room.Leave");
+        ToolTipService.SetToolTip(CollabInviteItem, ui.Get("Room.InviteHelp"));
+        ToolTipService.SetToolTip(CollabJoinItem, ui.Get("Room.JoinHelp"));
+        ToolTipService.SetToolTip(CollabPanelItem, ui.Get("Room.PanelHelp"));
         if (services.Collab is not { } collab)
         {
             return;
@@ -48,6 +57,7 @@ internal sealed partial class TitleBar
 
     private void UpdateCollab(RoomState state)
     {
+        CollabText ui = CollabText.Current;
         RoomState before = _collabLast;
         _collabLast = state;
         _roomPanel?.Render(state);
@@ -55,51 +65,43 @@ internal sealed partial class TitleBar
         bool inRoom = state.Phase != RoomPhase.Closed;
         bool hasUnsettled = _roomPanel?.HasUnsettled == true;
         CollabButton.Visibility = inRoom || hasUnsettled ? Visibility.Visible : Visibility.Collapsed;
-        CollabButton.Content = state.Phase switch
-        {
-            RoomPhase.Closed when hasUnsettled => "Sala · cambios que no entraron",
-            RoomPhase.Reconnecting => "Sala · sin conexión",
-            RoomPhase.Ended => "Sala terminada",
-            RoomPhase.Starting => "Sala · abriendo…",
-            _ => state.Requests.Count > 0
-                ? $"Sala · {state.Requests.Count} en espera"
-                : $"Sala · {Math.Max(state.OnlineCount, 1)} {(state.OnlineCount <= 1 ? "persona" : "personas")}",
-        };
+        CollabButton.Content = ui.RoomButton(state, hasUnsettled);
         CollabButton.Style = state.Requests.Count > 0 ? ThemeResourcesStyle("AccentButtonStyle") : null;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CollabButton, "Panel de la sala");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CollabButton, ui.Get("Room.Panel"));
 
         CollabInviteItem.IsEnabled = !(state.InRoom && !state.IsHost) && state.Phase is not (RoomPhase.Starting or RoomPhase.Ended);
         CollabJoinItem.IsEnabled = state.Phase == RoomPhase.Closed;
         CollabPanelItem.IsEnabled = inRoom || hasUnsettled;
         CollabLeaveItem.IsEnabled = inRoom;
-        CollabLeaveItem.Text = state.Phase == RoomPhase.Ended ? "Cerrar el aviso de la sala" : state.IsHost ? "Cerrar la sala para todos" : "Salir de la sala";
+        CollabLeaveItem.Text = ui.LeaveAction(state);
 
         if (state.Requests.Count > before.Requests.Count && _services is { } services)
         {
             RoomRequest newest = state.Requests[^1];
-            services.Session.Notify(NotificationSeverity.Informational, $"{newest.Alias} quiere entrar", "Decide en el panel de la sala si la dejas pasar.");
+            services.Session.Notify(NotificationSeverity.Informational, ui.Format("Room.WantsIn", newest.Alias), ui.Get("Room.DecideInPanel"));
             ShowRoomPanel();
         }
         else if (state.Phase == RoomPhase.Ended && before.Phase != RoomPhase.Ended && state.Problem is { } problem)
         {
-            UiTask.Run(ShowEndedAsync(problem));
+            UiTask.Run(ShowEndedAsync(state.ProblemCaption.Display(ui, problem)));
         }
     }
 
     private async Task ShowEndedAsync(string problem)
     {
+        CollabText ui = CollabText.Current;
         if (XamlRoot is not { } root || DialogGate.IsOpen || _services is not { } services)
         {
-            _services?.Session.Notify(NotificationSeverity.Warning, "La sala terminó", problem);
+            _services?.Session.Notify(NotificationSeverity.Warning, ui.Get("Room.EndedTitle"), problem);
             return;
         }
 
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "La sala terminó",
+            Title = ui.Get("Room.EndedTitle"),
             Content = new TextBlock { Text = problem, TextWrapping = TextWrapping.Wrap },
-            CloseButtonText = "Entendido",
+            CloseButtonText = ui.Get("Room.Done"),
             DefaultButton = ContentDialogButton.Close,
         };
         await DialogGate.ShowAsync(dialog);

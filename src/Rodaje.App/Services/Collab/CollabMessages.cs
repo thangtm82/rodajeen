@@ -3,7 +3,10 @@ using Dathinel.Sala;
 namespace Rodaje.App.Services.Collab;
 
 /// <summary>Un fallo de la colaboración con un texto que ya dice qué pasó y qué hacer; la interfaz solo lo enseña.</summary>
-public sealed class CollabException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class CollabException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    internal CollabCaption Caption { get; init; }
+}
 
 /// <summary>Los textos de la colaboración que salen de la lógica (errores y avisos). Sin códigos ni rutas del equipo.</summary>
 public static class CollabMessages

@@ -22,6 +22,7 @@ internal sealed class RoomPanel
 {
     private const int MaxNotices = 6;
 
+    private readonly CollabText _ui = CollabText.Current;
     private readonly EditorServices _services;
     private readonly CollabHost _collab;
     private readonly Func<Task> _invite;
@@ -87,7 +88,7 @@ internal sealed class RoomPanel
         // a medio elegir (y su «Pasar anfitrión a…» no llegaba). Solo se cambia el texto.
         if (_diagnosisText?.Parent is not null && _copyDiagnosis is not null)
         {
-            _diagnosisText.Text = text.Length > 0 ? text : "Midiendo la conexión…";
+            _diagnosisText.Text = text.Length > 0 ? text : _ui.Get("Room.Measuring");
             _copyDiagnosis.IsEnabled = text.Length > 0;
         }
         else
@@ -137,21 +138,21 @@ internal sealed class RoomPanel
         RenderUnsettled();
         if (state.Phase == RoomPhase.Closed)
         {
-            _root.Children.Add(Text("No estás en ninguna sala.", FontWeights.SemiBold));
-            _root.Children.Add(InviteDialog.Hint("Invita a otras personas desde Colaborar › Invitar, o únete a la sala de alguien con su invitación."));
+            _root.Children.Add(Text(_ui.Get("Room.NoRoom"), FontWeights.SemiBold));
+            _root.Children.Add(InviteDialog.Hint(_ui.Get("Room.NoRoomHelp")));
             return;
         }
 
         string host = state.Members.FirstOrDefault(m => m.IsHost)?.Alias ?? "";
-        _root.Children.Add(Text(state.IsHost ? "Tu sala" : host.Length > 0 ? $"Sala de {host}" : "Sala", FontWeights.SemiBold, ThemeResources.Size("TitleFontSize")));
-        _root.Children.Add(InviteDialog.Hint(StatusLine(state)));
+        _root.Children.Add(Text(state.IsHost ? _ui.Get("Room.YourRoom") : host.Length > 0 ? _ui.Format("Room.HostRoom", host) : _ui.Get("Room.Name"), FontWeights.SemiBold, ThemeResources.Size("TitleFontSize")));
+        _root.Children.Add(InviteDialog.Hint(_ui.Status(state)));
 
-        if (RoomRecoveryView.HostNotice(state, state.StandbyKey) is { } hostNotice)
+        if (_ui.HostNotice(state) is { } hostNotice)
         {
             _root.Children.Add(InviteDialog.Hint(hostNotice));
             if (RoomRecoveryView.CanTakeHost(state, state.StandbyKey))
             {
-                var takeHost = new Button { Content = "Tomar el anfitrión" };
+                var takeHost = new Button { Content = _ui.Get("Room.TakeHost") };
                 takeHost.Click += (_, _) => UiTask.Run(() => RunAsync(Room.TakeHostAsync()));
                 _root.Children.Add(takeHost);
             }
@@ -164,7 +165,7 @@ internal sealed class RoomPanel
 
         if (state.Members.Count > 0)
         {
-            _root.Children.Add(Text($"En la sala: {state.OnlineCount} " + (state.OnlineCount == 1 ? "persona" : "personas") + " (máximo 8)", FontWeights.SemiBold));
+            _root.Children.Add(Text(_ui.Format(state.OnlineCount == 1 ? "Room.MemberOne" : "Room.MemberMany", state.OnlineCount), FontWeights.SemiBold));
             foreach (RoomMember member in state.Members)
             {
                 _root.Children.Add(MemberRow(member, state));
@@ -173,10 +174,10 @@ internal sealed class RoomPanel
 
         if (_notices.Count > 0)
         {
-            _root.Children.Add(Text("Últimos avisos", FontWeights.SemiBold));
+            _root.Children.Add(Text(_ui.Get("Room.Notices"), FontWeights.SemiBold));
             foreach (RoomNotice n in _notices)
             {
-                var line = InviteDialog.Hint($"{n.At.ToLocalTime():HH:mm}  {n.Text}");
+                var line = InviteDialog.Hint($"{n.At.ToLocalTime():HH:mm}  {n.Caption.Display(_ui, n.Text)}");
                 if (n.IsProblem)
                 {
                     line.Foreground = ThemeResources.Brush("TextBrush");
@@ -188,39 +189,39 @@ internal sealed class RoomPanel
 
         if (state.InRoom)
         {
-            _root.Children.Add(Text("Conexión", FontWeights.SemiBold));
-            _diagnosisText = InviteDialog.Hint(_diagnosis.Length > 0 ? _diagnosis : "Midiendo la conexión…");
+            _root.Children.Add(Text(_ui.Get("Room.Connection"), FontWeights.SemiBold));
+            _diagnosisText = InviteDialog.Hint(_diagnosis.Length > 0 ? _diagnosis : _ui.Get("Room.Measuring"));
             _root.Children.Add(_diagnosisText);
-            var copyDiagnosis = new Button { Content = "Copiar diagnóstico", IsEnabled = _diagnosis.Length > 0 };
+            var copyDiagnosis = new Button { Content = _ui.Get("Room.CopyDiagnostics"), IsEnabled = _diagnosis.Length > 0 };
             _copyDiagnosis = copyDiagnosis;
             copyDiagnosis.Click += (_, _) =>
             {
                 if (CollabClipboard.TrySetText(_diagnosis))
                 {
-                    _services.Session.Notify(NotificationSeverity.Success, "Diagnóstico copiado", "No lleva datos personales: puedes leérselo por teléfono a quien te ayuda.");
+                    _services.Session.Notify(NotificationSeverity.Success, _ui.Get("Room.CopiedDiagnostics"), _ui.Get("Room.CopiedDiagnosticsHelp"));
                 }
             };
             _root.Children.Add(copyDiagnosis);
-            _root.Children.Add(InviteDialog.Hint("Copia un resumen sin datos personales para leérselo por teléfono a quien te ayuda."));
+            _root.Children.Add(InviteDialog.Hint(_ui.Get("Room.DiagnosticsHelp")));
         }
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (state.IsHost && state.Phase == RoomPhase.Hosting)
         {
-            var invite = new Button { Content = "Invitar a otras personas…" };
+            var invite = new Button { Content = _ui.Get("Room.InviteMenu") };
             invite.Click += (_, _) => UiTask.Run(_invite());
             actions.Children.Add(invite);
         }
 
         if (state.Phase != RoomPhase.Ended)
         {
-            var leave = new Button { Content = state.IsHost ? "Cerrar la sala para todos" : "Salir de la sala" };
+            var leave = new Button { Content = state.IsHost ? _ui.Get("Room.CloseEveryone") : _ui.Get("Room.Leave") };
             leave.Click += (_, _) => UiTask.Run(LeaveAsync(state.IsHost));
             actions.Children.Add(leave);
         }
         else
         {
-            var done = new Button { Content = "Entendido" };
+            var done = new Button { Content = _ui.Get("Room.Done") };
             done.Click += (_, _) => UiTask.Run(Room.LeaveAsync());
             actions.Children.Add(done);
         }
@@ -228,29 +229,20 @@ internal sealed class RoomPanel
         _root.Children.Add(actions);
     }
 
-    private static string StatusLine(RoomState state) => state.Phase switch
-    {
-        RoomPhase.Hosting => state.Requests.Count > 0 ? "Hay personas esperando que las dejes entrar." : "Quien tenga tu invitación puede pedir entrar; tú decides.",
-        RoomPhase.Connected => state.CanEdit ? "Conectado. Puedes editar." : "Conectado. Solo puedes mirar.",
-        RoomPhase.Reconnecting => "Sin conexión con quien hospeda la sala. Tus cambios se guardan aquí y se enviarán al volver. Rodaje reintenta solo.",
-        RoomPhase.Ended => state.Problem ?? "La sala terminó.",
-        _ => "Abriendo la sala…",
-    };
-
     private Border RequestCard(RoomRequest request, int pending)
     {
         var card = new StackPanel { Spacing = 8 };
-        card.Children.Add(Text($"{request.Alias} quiere entrar", FontWeights.SemiBold, ThemeResources.Size("TitleFontSize")));
-        card.Children.Add(Text("Palabras de comprobación: " + request.Phrase, FontWeights.SemiBold));
-        card.Children.Add(InviteDialog.Hint("Acepta solo si conoces a esta persona y las palabras de comprobación coinciden con las que ella ve."));
+        card.Children.Add(Text(_ui.Format("Room.WantsIn", request.Alias), FontWeights.SemiBold, ThemeResources.Size("TitleFontSize")));
+        card.Children.Add(Text(_ui.Format("Room.Phrase", request.Phrase), FontWeights.SemiBold));
+        card.Children.Add(InviteDialog.Hint(_ui.Get("Room.CheckPhrase")));
         if (pending > 1)
         {
-            card.Children.Add(InviteDialog.Hint($"Hay {pending} personas esperando."));
+            card.Children.Add(InviteDialog.Hint(_ui.Format("Room.RequestCount", pending)));
         }
 
-        var edit = new Button { Content = "Dejar entrar para editar" };
-        var view = new Button { Content = "Dejar entrar solo para mirar" };
-        var reject = new Button { Content = "Rechazar" };
+        var edit = new Button { Content = _ui.Get("Room.AdmitEdit") };
+        var view = new Button { Content = _ui.Get("Room.AdmitView") };
+        var reject = new Button { Content = _ui.Get("Room.Reject") };
         (_collab.DefaultRole == Rol.Editar ? edit : view).Style = ThemeResources.Style("AccentButtonStyle");
         edit.Click += (_, _) => Act(Room.ApproveAsync(request.Key, Rol.Editar));
         view.Click += (_, _) => Act(Room.ApproveAsync(request.Key, Rol.Mirar));
@@ -278,28 +270,29 @@ internal sealed class RoomPanel
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 12, Height = 12, Fill = CollabPalette.BrushOf(member.ColorIndex), Opacity = member.Online ? 1 : 0.35, VerticalAlignment = VerticalAlignment.Center };
-        string tag = member.IsMe ? " (tú)" : "";
-        string who = member.IsHost ? " · quien hospeda" : "";
-        string standby = RoomRecoveryView.IsStandby(member, state.StandbyKey) ? " · suplente" : "";
+        string shownName = member.IsMe ? _ui.Format("Room.You", member.Alias) : member.Alias;
+        string status = member.Online ? _ui.MemberRole(member.Role) : _ui.Get("Room.MemberOffline");
+        if (member.Online && member.IsHost) status = _ui.Format("Room.MemberHost", status);
+        if (RoomRecoveryView.IsStandby(member, state.StandbyKey)) status = _ui.Format("Room.MemberStandby", status);
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = member.Alias + tag, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(InviteDialog.Hint((member.Online ? (member.Role == Rol.Editar ? "Puede editar" : "Solo puede mirar") + who : "Desconectado · puede volver sin pedir permiso") + standby));
+        text.Children.Add(new TextBlock { Text = shownName, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(InviteDialog.Hint(status));
         grid.Children.Add(dot);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         if (state.IsHost && !member.IsMe && state.Phase == RoomPhase.Hosting)
         {
             var more = new Button { Content = "…", Padding = new Thickness(8, 2, 8, 2) };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, $"Opciones de {member.Alias}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, _ui.Format("Room.MemberMenu", member.Alias));
             var menu = new MenuFlyout();
-            var role = new MenuFlyoutItem { Text = member.Role == Rol.Editar ? "Cambiar a solo mirar" : "Cambiar a puede editar" };
+            var role = new MenuFlyoutItem { Text = member.Role == Rol.Editar ? _ui.Get("Room.ToView") : _ui.Get("Room.ToEdit") };
             role.Click += (_, _) => Act(Room.SetRoleAsync(member.Key, member.Role == Rol.Editar ? Rol.Mirar : Rol.Editar));
-            var kick = new MenuFlyoutItem { Text = "Expulsar de la sala…" };
+            var kick = new MenuFlyoutItem { Text = _ui.Get("Room.Kick") };
             kick.Click += (_, _) => UiTask.Run(KickAsync(member));
             menu.Items.Add(role);
             if (RoomRecoveryView.CanHandOver(state, member))
             {
-                var handOver = new MenuFlyoutItem { Text = "Pasar anfitrión a…" };
+                var handOver = new MenuFlyoutItem { Text = _ui.Get("Room.HandOver") };
                 handOver.Click += (_, _) => UiTask.Run(() => HandOverAsync(member));
                 menu.Items.Add(handOver);
             }
@@ -318,10 +311,10 @@ internal sealed class RoomPanel
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Pasar el anfitrión?",
-            Content = InviteDialog.Hint(RoomRecoveryView.HandOverConfirmation(member.Alias)),
-            PrimaryButtonText = "Pasar anfitrión",
-            CloseButtonText = "Cancelar",
+            Title = _ui.Get("Room.HandOverTitle"),
+            Content = InviteDialog.Hint(_ui.Format("Room.HandOverConfirm", member.Alias)),
+            PrimaryButtonText = _ui.Get("Room.HandOverAction"),
+            CloseButtonText = _ui.Get("Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary)
@@ -340,7 +333,7 @@ internal sealed class RoomPanel
             return;
         }
 
-        var show = new Button { Content = RoomRecoveryView.UnsettledCount(items.Count) };
+        var show = new Button { Content = _ui.UnsettledCount(items.Count) };
         show.Click += (_, _) =>
         {
             _showUnsettled = !_showUnsettled;
@@ -348,22 +341,22 @@ internal sealed class RoomPanel
         };
         _root.Children.Add(show);
         if (!_showUnsettled) return;
-        _root.Children.Add(Text("Cambios que no entraron", FontWeights.SemiBold));
+        _root.Children.Add(Text(_ui.Get("Room.Unsettled"), FontWeights.SemiBold));
         if (_recoveryProblem.Length > 0) _root.Children.Add(InviteDialog.Hint(_recoveryProblem));
         foreach (UnsettledChange item in items)
         {
             var card = new StackPanel { Spacing = 8 };
             card.Children.Add(Text(item.Description, FontWeights.SemiBold));
             card.Children.Add(InviteDialog.Hint(item.Reason));
-            var keep = new Button { Content = "Conservar como nuevo" };
+            var keep = new Button { Content = _ui.Get("Room.Keep") };
             keep.Click += (_, _) => UiTask.Run(() =>
             {
                 bool kept = ReferenceEquals(engine, _collab.Engine) && engine.KeepUnsettled(item.Id);
-                _recoveryProblem = kept ? "" : RoomRecoveryView.KeepFailed;
+                _recoveryProblem = kept ? "" : _ui.Get("Room.KeepFailed");
                 Render(Room.State);
                 return Task.CompletedTask;
             });
-            var discard = new Button { Content = "Descartar" };
+            var discard = new Button { Content = _ui.Get("Room.Discard") };
             discard.Click += (_, _) => UiTask.Run(() => DiscardUnsettledAsync(engine, item));
             card.Children.Add(keep);
             card.Children.Add(discard);
@@ -377,17 +370,17 @@ internal sealed class RoomPanel
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Descartar este cambio?",
-            Content = InviteDialog.Hint("Se quitará de los cambios guardados y no podrás recuperarlo desde esta lista."),
-            PrimaryButtonText = "Descartar",
-            CloseButtonText = "Conservar en la lista",
+            Title = _ui.Get("Room.DiscardTitle"),
+            Content = InviteDialog.Hint(_ui.Get("Room.DiscardConfirm")),
+            PrimaryButtonText = _ui.Get("Room.Discard"),
+            CloseButtonText = _ui.Get("Room.KeepInList"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary)
         {
             if (!ReferenceEquals(engine, _recoveryEngine)) return;
             engine.DiscardUnsettled(item.Id);
-            _recoveryProblem = engine.Unsettled.Items.Any(i => i.Id == item.Id) ? RoomRecoveryView.DiscardFailed : "";
+            _recoveryProblem = engine.Unsettled.Items.Any(i => i.Id == item.Id) ? _ui.Get("Room.DiscardFailed") : "";
             Render(Room.State);
         }
     }
@@ -402,14 +395,14 @@ internal sealed class RoomPanel
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = $"¿Quieres expulsar a {member.Alias} de la sala?",
+            Title = _ui.Format("Room.KickTitle", member.Alias),
             Content = new TextBlock
             {
-                Text = "Esta persona se desconectará de inmediato, pero conservará la copia del proyecto que tiene en su equipo. No podrá volver a entrar con la misma invitación.",
+                Text = _ui.Get("Room.KickConfirm"),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = "Expulsar",
-            CloseButtonText = "Mantener en la sala",
+            PrimaryButtonText = _ui.Get("Room.KickAction"),
+            CloseButtonText = _ui.Get("Room.KeepInRoom"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary)
@@ -428,16 +421,16 @@ internal sealed class RoomPanel
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = host ? "¿Quieres cerrar la sala para todos?" : "¿Quieres salir de la sala?",
+            Title = host ? _ui.Get("Room.CloseTitle") : _ui.Get("Room.LeaveTitle"),
             Content = new TextBlock
             {
                 Text = host
-                    ? "Todos los invitados se desconectarán y no podrán seguir editando juntos, pero cada uno conservará una copia del proyecto en su equipo."
-                    : "Dejarás de ver los cambios de los demás. Tu copia del proyecto se quedará en tu equipo como un proyecto normal e independiente.",
+                    ? _ui.Get("Room.CloseConfirm")
+                    : _ui.Get("Room.LeaveConfirm"),
                 TextWrapping = TextWrapping.Wrap,
             },
-            PrimaryButtonText = host ? "Cerrar la sala para todos" : "Salir de la sala",
-            CloseButtonText = host ? "Mantener la sala abierta" : "Seguir en la sala",
+            PrimaryButtonText = host ? _ui.Get("Room.CloseEveryone") : _ui.Get("Room.Leave"),
+            CloseButtonText = host ? _ui.Get("Room.KeepOpen") : _ui.Get("Room.Stay"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary)
@@ -456,7 +449,7 @@ internal sealed class RoomPanel
         }
         catch (CollabException ex)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, "No se pudo hacer", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, _ui.Get("Room.ActionFailed"), _ui.Error(ex));
         }
     }
 
