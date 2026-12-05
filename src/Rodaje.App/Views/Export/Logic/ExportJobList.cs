@@ -3,6 +3,7 @@ using Rodaje.Core.Model;
 using Rodaje.Export;
 using Rodaje.Media.Export;
 using Rodaje.Media.Video;
+using Rodaje.Render.Export;
 
 namespace Rodaje.App.Views.Export;
 
@@ -56,13 +57,13 @@ public sealed partial class ExportEntry
 
         Project project = Request.Project;
         Request = Request with { Project = new Project { Id = project.Id, Name = project.Name } };
-        Job = new FinishedJob(Request, job.Progress, job.Failure, job.Thumbnail, job.MeasuredNote);
+        Job = new FinishedJob(Request, job.Progress, job.Failure, job.Thumbnail, job.MeasuredNote, job.MeasuredLight);
         job.Dispose();
         IsReleased = true;
     }
 
     /// <summary>Lo que queda de un trabajo completado: no se mueve más.</summary>
-    private sealed partial class FinishedJob(ExportRequest request, ExportProgress progress, ExportException? failure, BgraImage? thumbnail, string? note) : IExportJob
+    private sealed partial class FinishedJob(ExportRequest request, ExportProgress progress, ExportException? failure, BgraImage? thumbnail, string? note, ContentLight? light) : IExportJob
     {
         public event EventHandler? Changed
         {
@@ -79,6 +80,8 @@ public sealed partial class ExportEntry
         public BgraImage? Thumbnail { get; } = thumbnail;
 
         public string? MeasuredNote { get; } = note;
+
+        public ContentLight? MeasuredLight { get; } = light;
 
         public Task Completion => Task.CompletedTask;
 
