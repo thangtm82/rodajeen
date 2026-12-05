@@ -24,24 +24,25 @@ internal static class JoinDialog
             return;
         }
 
+        CollabText ui = CollabText.Current;
         RoomService room = collab.Room;
         if (room.State.InRoom)
         {
-            services.Session.Notify(NotificationSeverity.Informational, "Ya estás en una sala", "Sal de ella antes de unirte a otra.");
+            services.Session.Notify(NotificationSeverity.Informational, ui.Get("Join.AlreadyTitle"), ui.Get("Join.AlreadyHelp"));
             return;
         }
 
         var invite = new TextBox
         {
-            Header = "Enlace o texto de invitación",
-            PlaceholderText = "Pega aquí el enlace rodaje:// o el texto que te enviaron",
+            Header = ui.Get("Join.Invite"),
+            PlaceholderText = ui.Get("Join.Placeholder"),
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             MinHeight = 72,
             MaxHeight = 120,
             Text = pastedInvite ?? "",
         };
-        var paste = new Button { Content = "Pegar" };
+        var paste = new Button { Content = ui.Get("Join.Paste") };
         async Task PasteAsync()
         {
             if (await CollabClipboard.TryGetTextAsync() is { Length: > 0 } text)
@@ -51,13 +52,13 @@ internal static class JoinDialog
         }
 
         paste.Click += (_, _) => UiTask.Run(PasteAsync());
-        var name = new TextBox { Header = "Tu nombre en la sala", PlaceholderText = "Escribe cómo te verán los demás", MaxLength = CollabNames.MaxAlias, Text = collab.Alias.Length > 0 ? collab.Alias : CollabHost.SuggestedAlias(services.Settings.Current) };
+        var name = new TextBox { Header = ui.Get("Invite.Alias"), PlaceholderText = ui.Get("Invite.AliasPlaceholder"), MaxLength = CollabNames.MaxAlias, Text = collab.Alias.Length > 0 ? collab.Alias : CollabHost.SuggestedAlias(services.Settings.Current) };
         string folder = CollabNetwork.DefaultRoomsFolder(services.Settings.Current);
         var folderText = new TextBlock { Text = folder, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        var pick = new Button { Content = "Elegir carpeta…" };
+        var pick = new Button { Content = ui.Get("Join.PickFolder") };
         pick.Click += (_, _) =>
         {
-            if (FolderDialog.Pick(hwnd, "Carpeta donde guardar tu copia del proyecto", Directory.Exists(folder) ? folder : null) is { } picked)
+            if (FolderDialog.Pick(hwnd, ui.Get("Join.Folder"), Directory.Exists(folder) ? folder : null) is { } picked)
             {
                 folder = picked;
                 folderText.Text = folder;
@@ -72,17 +73,17 @@ internal static class JoinDialog
 
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeResources.Brush("AccentBrush"), Visibility = Visibility.Collapsed };
         var progress = new Views.Shared.OperationProgressView();
-        var inviteHint = InviteDialog.Hint("Pega aquí el enlace o texto de invitación que te enviaron.");
-        var nameHint = InviteDialog.Hint("Escribe tu nombre para continuar.");
+        var inviteHint = InviteDialog.Hint(ui.Get("Join.MissingInvite"));
+        var nameHint = InviteDialog.Hint(ui.Get("Invite.EnterName"));
         var words = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Visibility = Visibility.Collapsed };
-        var wordsHint = InviteDialog.Hint("Dile estas palabras a quien te invitó para que compruebe que eres tú.");
+        var wordsHint = InviteDialog.Hint(ui.Get("Join.TellPhrase"));
         wordsHint.Visibility = Visibility.Collapsed;
         OperationProgress? joining = null;
         CancellationTokenSource? attempt = null;
         void OnRoomState(RoomState st)
         {
             bool has = st.MyPhrase.Length > 0;
-            words.Text = has ? "Tus palabras de comprobación: " + st.MyPhrase : "";
+            words.Text = has ? ui.Format("Join.YourPhrase", st.MyPhrase) : "";
             words.Visibility = wordsHint.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
             joining?.Pulse();
         }
@@ -90,7 +91,7 @@ internal static class JoinDialog
         room.StateChanged += OnRoomState;
         progress.OnCancel = () =>
         {
-            joining?.MarkCancelling();
+            joining?.MarkCancelling(ui.Get("Join.Cancelling"));
             attempt?.Cancel();
         };
 
@@ -100,9 +101,9 @@ internal static class JoinDialog
         form.Children.Add(paste);
         form.Children.Add(name);
         form.Children.Add(nameHint);
-        form.Children.Add(new TextBlock { Text = "Carpeta donde guardar tu copia del proyecto", FontSize = ThemeResources.Size("BodyFontSize"), Foreground = ThemeResources.Brush("TextMutedBrush") });
+        form.Children.Add(new TextBlock { Text = ui.Get("Join.Folder"), FontSize = ThemeResources.Size("BodyFontSize"), Foreground = ThemeResources.Brush("TextMutedBrush") });
         form.Children.Add(folderRow);
-        form.Children.Add(InviteDialog.Hint("Guardamos una copia en tu equipo para que tus cambios no se pierdan si se corta la conexión."));
+        form.Children.Add(InviteDialog.Hint(ui.Get("Join.CopyHint")));
         form.Children.Add(problem);
         form.Children.Add(progress);
         form.Children.Add(words);
@@ -111,10 +112,10 @@ internal static class JoinDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Unirse a una sala",
+            Title = ui.Get("Join.Title"),
             Content = form,
-            PrimaryButtonText = "Unirme",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = ui.Get("Join.Join"),
+            CloseButtonText = ui.Get("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
 
@@ -152,7 +153,7 @@ internal static class JoinDialog
             InviteProblem check = CollabInvite.TryParse(invite.Text, DateTimeOffset.UtcNow, out _);
             if (check != InviteProblem.None)
             {
-                problem.Text = CollabMessages.ForInvite(check);
+                problem.Text = ui.InvitationError(check);
                 problem.Visibility = Visibility.Visible;
                 return;
             }
@@ -163,8 +164,8 @@ internal static class JoinDialog
             problem.Visibility = Visibility.Collapsed;
             OperationProgress op = joining = new OperationProgress();
             op.SetCancellable(true);
-            JoinFlowProgress.Begin(op);
-            op.Report(null, "Esperando a que quien te invitó te deje entrar; puede tardar hasta 10 minutos.");
+            JoinFlowProgress.Begin(op, ui.Get("Join.Connecting"));
+            op.Report(null, ui.Get("Join.AwaitApproval"));
             CancellationTokenSource mine = attempt = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
             progress.Operation = op;
             UiTask.Run(async () =>
@@ -189,7 +190,7 @@ internal static class JoinDialog
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    problem.Text = ex is CollabException ? ex.Message : CollabMessages.ForUnexpected();
+                    problem.Text = ex is CollabException failure ? ui.Error(failure) : ui.Get("Room.Error.Unexpected");
                     problem.Visibility = Visibility.Visible;
                     busy = false;
                     invite.IsEnabled = name.IsEnabled = pick.IsEnabled = paste.IsEnabled = true;

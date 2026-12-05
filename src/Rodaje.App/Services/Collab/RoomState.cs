@@ -33,7 +33,10 @@ public sealed record RoomMember(string Key, string Alias, Rol Role, bool IsHost,
 public sealed record RoomRequest(string Key, string Alias, string Phrase);
 
 /// <summary>Un aviso para la persona: alguien entró, salió, un cambio no entró…</summary>
-public sealed record RoomNotice(DateTimeOffset At, string Text, bool IsProblem);
+public sealed record RoomNotice(DateTimeOffset At, string Text, bool IsProblem)
+{
+    internal CollabCaption Caption { get; init; }
+}
 
 /// <summary>
 /// La sala vista desde la interfaz. Es inmutable: cada cambio es un objeto nuevo, así se puede leer desde cualquier hilo
@@ -50,6 +53,8 @@ public sealed record RoomState(
     string? Problem,
     string MyPhrase = "")
 {
+    internal CollabCaption ProblemCaption { get; init; }
+
     public static readonly RoomState Closed = new(RoomPhase.Closed, false, "", "", Rol.Editar, [], [], null);
 
     /// <summary>Suplente en esta instantánea; permite avisar también cuando solo cambia el suplente.</summary>
