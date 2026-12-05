@@ -36,6 +36,14 @@ public sealed class SavedExportFile
     public List<SavedExport> Exports { get; set; } = [];
 }
 
+internal enum ExportQueueLoadIssue
+{
+    None,
+    TemporarilyUnreadable,
+    DamagedEntries,
+    DamagedFile,
+}
+
 /// <summary>
 /// Guarda la cola de exportaciones en <c>cola-exportaciones.json</c> cada vez que cambia, así sobrevive a cerrar la app
 /// (o a un apagón); al abrir se pregunta si se reanuda. Una que estaba a medias vuelve a empezar.
@@ -59,6 +67,8 @@ public sealed partial class ExportQueueStore(string path)
 
     /// <summary>El aviso para quien usa la app tras el último <see cref="Load"/>; <c>null</c> si no se perdió nada.</summary>
     public string? DamagedNotice { get; private set; }
+
+    internal ExportQueueLoadIssue LoadIssue { get; private set; }
 
     /// <summary>Nombre de la copia del archivo con lo que no se pudo leer, junto a él.</summary>
     public string DamagedCopyPath => System.IO.Path.ChangeExtension(Path, null) + ".dañado" + System.IO.Path.GetExtension(Path);
@@ -118,6 +128,7 @@ public sealed partial class ExportQueueStore(string path)
         Skipped = 0;
         DamagedPath = null;
         DamagedNotice = null;
+        LoadIssue = ExportQueueLoadIssue.None;
         if (!File.Exists(Path))
         {
             return [];
@@ -138,6 +149,7 @@ public sealed partial class ExportQueueStore(string path)
         {
             // No poder leerlo ahora (en uso, sin permiso) no dice nada de su contenido: antes se apartaba como dañada una
             // cola válida. Se deja donde está y se vuelve a intentar en el siguiente arranque.
+            LoadIssue = ExportQueueLoadIssue.TemporarilyUnreadable;
             DamagedNotice = "La cola de exportaciones de la última vez no se pudo leer ahora; se volverá a intentar al abrir de nuevo.";
             return [];
         }
@@ -184,6 +196,7 @@ public sealed partial class ExportQueueStore(string path)
             if (Skipped > 0)
             {
                 DamagedPath = KeepDamaged(content, removeOriginal: loaded.Count == 0);
+                LoadIssue = ExportQueueLoadIssue.DamagedEntries;
                 DamagedNotice = (Skipped == 1 ? "Una exportación de la última vez no se pudo leer" : $"{Skipped} exportaciones de la última vez no se pudieron leer")
                     + (DamagedPath is null ? "." : $"; el archivo original quedó en «{DamagedPath}».");
             }
@@ -193,11 +206,16 @@ public sealed partial class ExportQueueStore(string path)
         catch (Exception ex) when (ex is JsonException or ProjectFormatException or NotSupportedException)
         {
             DamagedPath = KeepDamaged(content, removeOriginal: true);
+            LoadIssue = ExportQueueLoadIssue.DamagedFile;
             DamagedNotice = "La cola de exportaciones de la última vez no se pudo leer"
                 + (DamagedPath is null ? "." : $"; el archivo quedó en «{DamagedPath}».");
             return [];
         }
     }
+
+    // Startup recovery always uses the snapshots in the saved queue; this is not finished-job Retry.
+    internal static IEnumerable<ExportRequest> ResumeRequests(IReadOnlyList<(ExportRequest Request, bool ContinueWithoutMissing)> pending) =>
+        pending.Select(p => p.Request with { ContinueWithoutMissing = p.ContinueWithoutMissing });
 
     private byte[] ReadWithRetry()
     {

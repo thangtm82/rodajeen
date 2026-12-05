@@ -1,10 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Media;
 using Rodaje.App.Services.Settings;
 using Rodaje.App.Services.Shortcuts;
+using Rodaje.App.Views.Export;
 using Rodaje.App.Views.Inspector;
 using Rodaje.Engine.Timeline;
 
@@ -248,9 +250,10 @@ internal sealed partial class MainWindow
         }
 
         IReadOnlyList<(Rodaje.Export.ExportRequest Request, bool ContinueWithoutMissing)> pending = await Task.Run(store.Load).ConfigureAwait(true);
-        if (store.DamagedNotice is { } damaged && !_closed)
+        UiText text = UiText.Current;
+        if (!_closed && ExportQueueRecoveryText.Notice(text, store) is { } damaged)
         {
-            Session.Notify(NotificationSeverity.Warning, "Exportaciones sin terminar", damaged);
+            Session.Notify(NotificationSeverity.Warning, ExportQueueRecoveryText.Get(text, "Title"), damaged);
         }
 
         if (pending.Count == 0 || _closed)
@@ -258,7 +261,6 @@ internal sealed partial class MainWindow
             return;
         }
 
-        string names = string.Join(", ", pending.Take(3).Select(p => $"«{Path.GetFileName(p.Request.OutputPath)}»")) + (pending.Count > 3 ? "…" : "");
         if (Root.XamlRoot is not { } xamlRoot)
         {
             return;
@@ -266,14 +268,14 @@ internal sealed partial class MainWindow
 
         var dialog = new ContentDialog
         {
-            XamlRoot = xamlRoot, Title = "Exportaciones sin terminar",
+            XamlRoot = xamlRoot, Title = ExportQueueRecoveryText.Get(text, "Title"),
             Content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Text = (pending.Count == 1 ? "Quedó una exportación en la cola" : $"Quedaron {pending.Count} exportaciones en la cola")
-                    + $" de la última vez: {names}. La que estaba a medias empieza de nuevo.",
+                Text = ExportQueueRecoveryText.Summary(text, pending),
             },
-            PrimaryButtonText = "Reanudar", CloseButtonText = "Descartar",
+            PrimaryButtonText = ExportQueueRecoveryText.Get(text, "Resume"),
+            CloseButtonText = ExportQueueRecoveryText.Get(text, "Discard"),
             DefaultButton = ContentDialogButton.Primary,
         };
         // Si otra pregunta está abierta (recuperar un autoguardado), se espera a que se cierre.
@@ -290,7 +292,7 @@ internal sealed partial class MainWindow
 
         if (answer == ContentDialogResult.Primary)
         {
-            _exports.EnqueueRange(pending.Select(p => p.Request with { ContinueWithoutMissing = p.ContinueWithoutMissing }));
+            _exports.EnqueueRange(ExportQueueStore.ResumeRequests(pending));
             Inspector.Show(Views.Inspector.InspectorView.Tab.Jobs);
         }
         else
