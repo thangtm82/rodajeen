@@ -26,7 +26,12 @@ internal sealed record CinemaDngFolder(string Folder, IReadOnlyList<string> Fram
 /// <param name="Balance"><c>camara</c> (el de la toma) o <c>luz-dia</c>.</param>
 /// <param name="Exposure">Pasos (EV) en luz lineal.</param>
 internal sealed record CinemaDngOptions(string Balance = "camara", double Exposure = 0, bool HighQuality = true,
-    CinemaDngIntermediate Intermediate = CinemaDngIntermediate.Sdr709);
+    CinemaDngIntermediate Intermediate = CinemaDngIntermediate.Sdr709)
+{
+    internal static CinemaDngOptions FromSelections(int balance, double exposure, bool highQuality, int intermediate) =>
+        new(balance == 1 ? "luz-dia" : "camara", exposure, highQuality,
+            intermediate == 1 ? CinemaDngIntermediate.HdrPq : CinemaDngIntermediate.Sdr709);
+}
 
 /// <summary>
 /// El archivo que deja la importación: ProRes 422 HQ Rec.709 de 10 bits (recorta en el blanco) o FFV1 de 16 bits sin pérdida
@@ -174,14 +179,16 @@ internal static class CinemaDngImport
         ArgumentNullException.ThrowIfNull(ffmpeg);
         ArgumentNullException.ThrowIfNull(sequence);
         ArgumentNullException.ThrowIfNull(options);
-        return modules.RunAsync(module.Id, title, call => DevelopAsync(call, ffmpeg, sequence, options, outputFolder, createDevice ?? HardwareDevice), cancellationToken);
+        CinemaDngText text = CinemaDngText.Current;
+        return modules.RunAsync(module.Id, title,
+            call => DevelopAsync(call, ffmpeg, sequence, options, outputFolder, createDevice ?? HardwareDevice, text), cancellationToken);
     }
 
     private static async Task<CinemaDngResult> DevelopAsync(ModuleCall call, FfmpegExecutable ffmpeg, CinemaDngFolder sequence, CinemaDngOptions options,
-        string outputFolder, Func<GpuDevice?> createDevice)
+        string outputFolder, Func<GpuDevice?> createDevice, CinemaDngText text)
     {
         CancellationToken token = call.CancellationToken;
-        call.Report(0, "Leyendo el primer fotograma");
+        call.Report(0, text.Get("ReadingFirst"));
         SharedMemoryRegion first = call.CreateRegion(sequence.LargestFrameBytes);
         SharedBufferRef firstFile = await ReadAsync(sequence.Frames[0], first, 0, sequence.LargestFrameBytes, token).ConfigureAwait(false);
         ModuleResult info = await call.InvokeAsync("info", null, [firstFile], 0, 0).ConfigureAwait(false);
@@ -258,7 +265,7 @@ internal static class CinemaDngImport
                 }
             }
 
-            call.Report(0.98, "Guardando el video");
+            call.Report(0.98, text.Get("SavingVideo"));
             stdin.Close();
             await encoder.WaitForExitAsync(token).ConfigureAwait(false);
             string stderr = await errors.ConfigureAwait(false);

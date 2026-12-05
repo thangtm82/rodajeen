@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Views.Raw;
 
 namespace Rodaje.App.Tests.Raw;
@@ -20,7 +21,8 @@ public sealed class CinemaDngDevelopPathTests
         Assert.Equal(quality, choice.OfferQuality);
         if (choice.Path == CinemaDngDevelopPath.PendingFrame)
         {
-            Assert.Contains("GPU si el módulo y el cuadro lo permiten; si no, CPU", choice.Description, StringComparison.Ordinal);
+            Assert.Contains("GPU si el módulo y el cuadro lo permiten; si no, CPU", new CinemaDngText(new UiText("es")).DevelopPath(choice.Path),
+                StringComparison.Ordinal);
         }
     }
 }
