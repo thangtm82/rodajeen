@@ -74,7 +74,7 @@ public sealed class RoomProxies
         ArgumentException.ThrowIfNullOrWhiteSpace(mediaId);
         if (!_entries.TryGetValue(mediaId, out MediaManifestEntry? entry))
         {
-            throw new CollabException("Ese medio no se puede pedir así. Quien hospeda no lo dio a conocer al abrir la sala.");
+            throw new CollabException("Ese medio no se puede pedir así. Quien hospeda no lo dio a conocer al abrir la sala.") { Caption = new("Media.Transfer.NotShared") };
         }
 
         if (_room is not { } room)
@@ -120,7 +120,7 @@ public sealed class RoomProxies
     {
         public void Report(ShareProgress value)
         {
-            operation.SetPhase(value.Step, value.Steps, value.Text);
+            operation.SetPhase(value.Step, value.Steps, value.Caption.Display(CollabText.Current, value.Text));
             operation.Report(value.Fraction);
         }
     }

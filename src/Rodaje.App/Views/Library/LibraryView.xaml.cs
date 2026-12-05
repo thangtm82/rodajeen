@@ -93,11 +93,11 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         _mediaMenu.Items.Add(MenuItem(_text.Get("Library.Media.Menu.OpenSource"), "", (_, _) => OpenTargetInSource()));
         _mediaMenu.Items.Add(_replaceItem);
         _mediaMenu.Items.Add(_proxyItem);
-        _roomProxyItem = MenuItem("Pedir la copia ligera a quien hospeda", "\uE8C4", (_, _) => UiTask.Run(RequestRoomProxyAsync()));
+        _roomProxyItem = MenuItem(CollabMediaText.Current.Get("Proxy.AskHost"), "\uE8C4", (_, _) => UiTask.Run(RequestRoomProxyAsync()));
         _mediaMenu.Items.Add(_roomProxyItem);
-        _roomOriginalItem = MenuItem("Pedir el original a quien hospeda", "\uE896", (_, _) => UiTask.Run(RequestRoomOriginalAsync()));
+        _roomOriginalItem = MenuItem(CollabMediaText.Current.Get("Original.RequestHost"), "\uE896", (_, _) => UiTask.Run(RequestRoomOriginalAsync()));
         _mediaMenu.Items.Add(_roomOriginalItem);
-        _roomOriginalsAllItem = MenuItem("Pedir todos los originales", "\uE896", (_, _) => UiTask.Run(RequestAllOriginalsAsync()));
+        _roomOriginalsAllItem = MenuItem(CollabMediaText.Current.Get("Original.RequestAll"), "\uE896", (_, _) => UiTask.Run(RequestAllOriginalsAsync()));
         _mediaMenu.Items.Add(_roomOriginalsAllItem);
         _favoriteItem = MenuItem(_text.Get("Library.Media.Menu.AddFavorite"), "\uE734", (_, _) => ToggleFavoriteTarget());
         _moveItem = new MenuFlyoutSubItem { Text = _text.Get("Library.Media.Menu.Move"), Icon = new FontIcon { Glyph = "\uE8DE" } };
@@ -721,9 +721,9 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         RoomOriginals? originals = _services?.Collab?.Originals;
         bool canOriginal = originals is not null && !item.IsSubclip && originals.CanRequest(item.Id) && NeedsOriginal(item);
         _roomOriginalItem.Visibility = canOriginal ? Visibility.Visible : Visibility.Collapsed;
-        if (canOriginal && originals!.MenuText(item.Id) is { } menuText)
+        if (canOriginal && originals!.SizeOf(item.Id) is { } bytes)
         {
-            _roomOriginalItem.Text = menuText;
+            _roomOriginalItem.Text = CollabMediaText.Current.OriginalAction(bytes, mentionHost: true);
         }
 
         List<string> missing = originals is null ? [] : OriginalsNeeded(originals);
@@ -731,9 +731,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         if (missing.Count > 0)
         {
             long total = missing.Sum(id => originals!.SizeOf(id) ?? 0);
-            _roomOriginalsAllItem.Text = total > 0
-                ? $"Pedir todos los originales ({missing.Count} {(missing.Count == 1 ? "medio" : "medios")}, {PackageService.FormatSize(total)})"
-                : $"Pedir todos los originales ({missing.Count} {(missing.Count == 1 ? "medio" : "medios")})";
+            _roomOriginalsAllItem.Text = CollabMediaText.Current.AllOriginalsAction(missing.Count, total);
         }
         _removeItem.IsEnabled = !item.IsUsed;
         _removeItem.Text = item.IsUsed ? _text.Get("Library.Media.Menu.RemoveUsed") : _text.Get("Library.Media.Menu.Remove");
@@ -910,6 +908,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             return;
         }
 
+        var ui = CollabMediaText.Current;
         EditorSession session = _services.Session;
         var operation = new OperationProgress();
         using var cancel = new CancellationTokenSource();
@@ -918,16 +917,16 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             Operation = operation,
             OnCancel = () =>
             {
-                operation.MarkCancelling();
+                operation.MarkCancelling(CollabText.Current.Get("Join.Cancelling"));
                 cancel.Cancel();
             },
         };
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Copia ligera de la sala",
+            Title = ui.Get("Library.ProxyTitle"),
             Content = view,
-            CloseButtonText = "Cerrar",
+            CloseButtonText = ui.Get("Library.Close"),
             DefaultButton = ContentDialogButton.Close,
         };
         Task<string> work = proxies.RequestAsync(item.Id, operation, cancel.Token);
@@ -948,20 +947,20 @@ internal sealed partial class LibraryView : UserControl, IEditorView
                 return;
             }
 
-            session.Notify(NotificationSeverity.Success, "Copia ligera lista",
-                $"«{item.Name}» ya se ve y se oye con la copia ligera de la sala. El original sigue faltando: la exportación se hace en el anfitrión.");
+            session.Notify(NotificationSeverity.Success, ui.Get("Library.ProxyReady"),
+                ui.Format("Library.ProxyReadyWhat", item.Name));
         }
         catch (OperationCanceledException)
         {
-            session.Notify(NotificationSeverity.Informational, "Copia ligera cancelada", $"«{item.Name}» sigue sin archivo.");
+            session.Notify(NotificationSeverity.Informational, ui.Get("Library.ProxyCancelled"), ui.Format("Library.ProxyStillMissing", item.Name));
         }
         catch (EditException ex)
         {
-            session.Notify(NotificationSeverity.Warning, $"«{item.Name}» no quedó enlazado", ex.Message);
+            session.Notify(NotificationSeverity.Warning, ui.Format("Library.NotLinked", item.Name), ex.Message);
         }
         catch (CollabException ex)
         {
-            session.Notify(NotificationSeverity.Error, $"No llegó la copia ligera de «{item.Name}»", ex.Message);
+            session.Notify(NotificationSeverity.Error, ui.Format("Library.ProxyFailed", item.Name), ui.Error(ex));
         }
     }
 
@@ -980,8 +979,9 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             return;
         }
 
+        var ui = CollabMediaText.Current;
         EditorSession session = _services.Session;
-        (OperationProgress operation, CancellationTokenSource cancel) = ProgressDialog(out ContentDialog dialog, "Original de la sala");
+        (OperationProgress operation, CancellationTokenSource cancel) = ProgressDialog(out ContentDialog dialog, ui.Get("Library.OriginalTitle"));
         Task<string> work = originals.RequestOriginalAsync(item.Id, operation, cancel.Token);
         UiTask.Run(work.ContinueWith(t =>
         {
@@ -1000,21 +1000,21 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             string path = await work;
             // La ruta es absoluta y dentro de la carpeta de la sala: el medio ya es un original, no una copia ligera.
             session.Execute(new RelinkMediaCommand([new MediaRelinkTarget(item.Id, path)]));
-            session.Notify(NotificationSeverity.Success, "Original recibido",
-                $"«{item.Name}» ya usa su archivo original, igual que el de quien hospeda. Ya se puede exportar desde este equipo.");
+            session.Notify(NotificationSeverity.Success, ui.Get("Original.Received"),
+                ui.Format("Library.OriginalReadyWhat", item.Name));
         }
         catch (OperationCanceledException)
         {
-            session.Notify(NotificationSeverity.Informational, "Pedido cancelado",
-                $"«{item.Name}» sigue sin su original. Al pedirlo otra vez se sigue por donde iba.");
+            session.Notify(NotificationSeverity.Informational, ui.Get("Library.RequestCancelled"),
+                ui.Format("Library.OriginalStillMissing", item.Name));
         }
         catch (EditException ex)
         {
-            session.Notify(NotificationSeverity.Warning, $"«{item.Name}» no quedó enlazado", ex.Message);
+            session.Notify(NotificationSeverity.Warning, ui.Format("Library.NotLinked", item.Name), ex.Message);
         }
         catch (CollabException ex)
         {
-            session.Notify(NotificationSeverity.Error, $"No llegó el original de «{item.Name}»", ex.Message);
+            session.Notify(NotificationSeverity.Error, ui.Format("Library.OriginalFailed", item.Name), ui.Error(ex));
         }
         finally
         {
@@ -1036,8 +1036,9 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             return;
         }
 
+        var ui = CollabMediaText.Current;
         EditorSession session = _services.Session;
-        (OperationProgress operation, CancellationTokenSource cancel) = ProgressDialog(out ContentDialog dialog, "Originales de la sala");
+        (OperationProgress operation, CancellationTokenSource cancel) = ProgressDialog(out ContentDialog dialog, ui.Get("Library.OriginalsTitle"));
         Task<IReadOnlyList<OriginalResult>> work = originals.RequestAllAsync(ids, operation, cancel.Token);
         UiTask.Run(work.ContinueWith(t =>
         {
@@ -1064,32 +1065,32 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             var failed = results.Where(r => r.Path is null).ToList();
             if (cancelled)
             {
-                session.Notify(NotificationSeverity.Informational, "Pedido cancelado",
-                    $"Llegaron {targets.Count} de {ids.Count} originales y quedaron enlazados. Los demás siguen por donde iban al pedirlos otra vez.");
+                session.Notify(NotificationSeverity.Informational, ui.Get("Library.RequestCancelled"),
+                    ui.Format("Library.PartialCancel", targets.Count, ids.Count));
             }
             else if (failed.Count > 0)
             {
                 session.Notify(targets.Count > 0 ? NotificationSeverity.Warning : NotificationSeverity.Error,
-                    targets.Count > 0 ? $"Llegaron {targets.Count} de {ids.Count} originales" : "No llegó ningún original",
-                    failed[0].Problem ?? "Vuelve a pedirlo en un momento.");
+                    targets.Count > 0 ? ui.Format("Library.Partial", targets.Count, ids.Count) : ui.Get("Library.NoneArrived"),
+                    failed[0].Caption.Display(CollabText.Current, failed[0].Problem ?? ui.Get("Library.TryAgain")));
             }
             else
             {
-                session.Notify(NotificationSeverity.Success, "Originales recibidos",
-                    $"Los {targets.Count} medios ya usan su archivo original y se pueden exportar desde este equipo.");
+                session.Notify(NotificationSeverity.Success, ui.Get("Library.OriginalsReceived"),
+                    ui.Format("Library.AllReady", targets.Count));
             }
         }
         catch (OperationCanceledException)
         {
-            session.Notify(NotificationSeverity.Informational, "Pedido cancelado", "Los originales que no llegaron siguen por donde iban al pedirlos otra vez.");
+            session.Notify(NotificationSeverity.Informational, ui.Get("Library.RequestCancelled"), ui.Get("Library.AllCancel"));
         }
         catch (EditException ex)
         {
-            session.Notify(NotificationSeverity.Warning, "No todos los originales quedaron enlazados", ex.Message);
+            session.Notify(NotificationSeverity.Warning, ui.Get("Library.PartialRelink"), ex.Message);
         }
         catch (CollabException ex)
         {
-            session.Notify(NotificationSeverity.Error, "No llegaron los originales", ex.Message);
+            session.Notify(NotificationSeverity.Error, ui.Get("Library.AllFailed"), ui.Error(ex));
         }
         finally
         {
@@ -1100,6 +1101,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
     /// <summary>El diálogo con barra de fases, porcentaje, último avance y Cancelar de una operación de la sala.</summary>
     private (OperationProgress Operation, CancellationTokenSource Cancel) ProgressDialog(out ContentDialog dialog, string title)
     {
+        var ui = CollabMediaText.Current;
         var operation = new OperationProgress();
         var cancel = new CancellationTokenSource();
         var view = new OperationProgressView
@@ -1107,7 +1109,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             Operation = operation,
             OnCancel = () =>
             {
-                operation.MarkCancelling();
+                operation.MarkCancelling(CollabText.Current.Get("Join.Cancelling"));
                 cancel.Cancel();
             },
         };
@@ -1116,7 +1118,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
             XamlRoot = XamlRoot,
             Title = title,
             Content = view,
-            CloseButtonText = "Cerrar",
+            CloseButtonText = ui.Get("Library.Close"),
             DefaultButton = ContentDialogButton.Close,
         };
         return (operation, cancel);

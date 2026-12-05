@@ -4,7 +4,10 @@ using Rodaje.App.Services.Packages;
 namespace Rodaje.App.Services.Collab;
 
 /// <summary>Cómo acabó un original de «Pedir todos los originales»: la ruta si llegó, o el porqué si no.</summary>
-public sealed record OriginalResult(string MediaId, string Name, string? Path, string? Problem);
+public sealed record OriginalResult(string MediaId, string Name, string? Path, string? Problem)
+{
+    internal CollabCaption Caption { get; init; }
+}
 
 /// <summary>
 /// Los originales que el invitado pide a quien hospeda. Con el manifiesto de medios que llegó con el proyecto (id → tamaño y
@@ -84,12 +87,12 @@ public sealed class RoomOriginals
             MediaManifestEntry entry = wanted[i];
             try
             {
-                string path = await RequestCoreAsync(entry, progress, $"Original {i + 1} de {wanted.Count}", cancellationToken).ConfigureAwait(false);
+                string path = await RequestCoreAsync(entry, progress, CollabMediaText.Current.Format("Original.Queue", i + 1, wanted.Count), cancellationToken).ConfigureAwait(false);
                 results.Add(new OriginalResult(entry.MediaId, entry.Name, path, null));
             }
             catch (CollabException ex)
             {
-                results.Add(new OriginalResult(entry.MediaId, entry.Name, null, ex.Message));
+                results.Add(new OriginalResult(entry.MediaId, entry.Name, null, ex.Message) { Caption = ex.Caption });
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -106,7 +109,7 @@ public sealed class RoomOriginals
         ArgumentException.ThrowIfNullOrWhiteSpace(mediaId);
         return _entries.TryGetValue(mediaId, out MediaManifestEntry? entry)
             ? entry
-            : throw new CollabException("Ese medio no se puede pedir así. Quien hospeda no lo dio a conocer al abrir la sala.");
+            : throw new CollabException("Ese medio no se puede pedir así. Quien hospeda no lo dio a conocer al abrir la sala.") { Caption = new("Media.Transfer.NotShared") };
     }
 
     private async Task<string> RequestCoreAsync(MediaManifestEntry entry, OperationProgress? progress, string? label, CancellationToken cancellationToken)
@@ -128,7 +131,7 @@ public sealed class RoomOriginals
             if (_one.CurrentCount == 0)
             {
                 progress?.SetWaiting(true);
-                progress?.SetPhase(1, OriginalShareGuest.Steps, Prefixed(label, "Esperando a que terminen los otros originales…"));
+                progress?.SetPhase(1, OriginalShareGuest.Steps, Prefixed(label, CollabMediaText.Current.Get("Original.Waiting")));
             }
 
             await _one.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -157,7 +160,7 @@ public sealed class RoomOriginals
     {
         public void Report(ShareProgress value)
         {
-            operation.SetPhase(value.Step, value.Steps, Prefixed(label, value.Text));
+            operation.SetPhase(value.Step, value.Steps, Prefixed(label, value.Caption.Display(CollabText.Current, value.Text)));
             operation.Report(value.Fraction);
         }
     }

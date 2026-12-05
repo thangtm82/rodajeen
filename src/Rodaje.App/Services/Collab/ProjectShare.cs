@@ -238,7 +238,10 @@ public sealed partial class ProjectShareHost : IDisposable
 /// <summary>Cómo va la recepción del proyecto, para una barra con porcentaje o por pasos.</summary>
 /// <param name="Step">Paso actual (1 a <paramref name="Steps"/>).</param>
 /// <param name="Fraction">De 0 a 1 dentro del paso, o <c>null</c> si no se sabe.</param>
-public sealed record ShareProgress(int Step, int Steps, string Text, double? Fraction);
+public sealed record ShareProgress(int Step, int Steps, string Text, double? Fraction)
+{
+    internal CollabCaption Caption { get; init; }
+}
 
 /// <summary>El lado del invitado: pide el proyecto, lo baja por huella, lo comprueba y le quita las rutas ajenas.</summary>
 public static class ProjectShareGuest
@@ -254,7 +257,7 @@ public static class ProjectShareGuest
         string host = room.HostKey;
         if (host.Length == 0 || room.State.IsHost)
         {
-            throw new CollabException("Esto solo lo puede hacer quien se une a la sala de otra persona.");
+            throw new CollabException("Esto solo lo puede hacer quien se une a la sala de otra persona.") { Caption = new("Media.Receive.GuestOnly") };
         }
 
         TaskCompletionSource<JsonElement> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -276,7 +279,8 @@ public static class ProjectShareGuest
                 && message.TryGetProperty("total", out JsonElement t) && t.TryGetInt32(out int total) && total > 0 && done >= 0 && done <= total)
             {
                 Interlocked.Exchange(ref lastSign, Environment.TickCount64);
-                progress?.Report(new ShareProgress(2, Steps, $"Quien hospeda la sala está preparando tus archivos ({done} de {total})…", (double)done / total));
+                progress?.Report(new ShareProgress(2, Steps, $"Quien hospeda la sala está preparando tus archivos ({done} de {total})…", (double)done / total)
+                    { Caption = new("Media.Receive.Preparing", done, total) });
             }
         }
 
@@ -284,7 +288,7 @@ public static class ProjectShareGuest
         JsonElement reply;
         try
         {
-            progress?.Report(new ShareProgress(1, Steps, "Pidiendo el proyecto a quien hospeda la sala…", null));
+            progress?.Report(new ShareProgress(1, Steps, "Pidiendo el proyecto a quien hospeda la sala…", null) { Caption = new("Media.Receive.Request") });
             await room.SendDirectAsync(ShareMessages.Make(ShareMessages.Ask), host, cancellationToken).ConfigureAwait(false);
             while (!answer.Task.IsCompleted)
             {
@@ -293,7 +297,7 @@ public static class ProjectShareGuest
                 TimeSpan left = AnswerTimeout - TimeSpan.FromMilliseconds(Environment.TickCount64 - Interlocked.Read(ref lastSign));
                 if (left <= TimeSpan.Zero)
                 {
-                    throw new CollabException("Quien hospeda la sala no mandó el proyecto a tiempo. Comprueba que Rodaje sigue abierto allí y vuelve a entrar.");
+                    throw new CollabException("Quien hospeda la sala no mandó el proyecto a tiempo. Comprueba que Rodaje sigue abierto allí y vuelve a entrar.") { Caption = new("Media.Receive.Timeout") };
                 }
 
                 Task winner = await Task.WhenAny(answer.Task, Task.Delay(left < TimeSpan.FromSeconds(1) ? left : TimeSpan.FromSeconds(1), cancellationToken)).ConfigureAwait(false);
@@ -326,16 +330,16 @@ public static class ProjectShareGuest
             if (h == hash)
             {
                 double fraction = Math.Clamp((double)bytes / size, 0, 1);
-                progress?.Report(new ShareProgress(3, Steps, $"Recibiendo el proyecto ({(int)(fraction * 100)} %)…", fraction));
+                progress?.Report(new ShareProgress(3, Steps, $"Recibiendo el proyecto ({(int)(fraction * 100)} %)…", fraction) { Caption = new("Media.Receive.Progress", (int)(fraction * 100)) });
             }
         }
 
         room.BlobProgress += OnProgress;
         try
         {
-            progress?.Report(new ShareProgress(3, Steps, "Recibiendo el proyecto (0 %)…", 0));
+            progress?.Report(new ShareProgress(3, Steps, "Recibiendo el proyecto (0 %)…", 0) { Caption = new("Media.Receive.Progress", 0) });
             await room.RequestBlobAsync(host, hash, size, received, ShareMessages.MaxProjectBytes, cancellationToken).ConfigureAwait(false);
-            progress?.Report(new ShareProgress(3, Steps, "Recibiendo el proyecto (100 %)…", 1));
+            progress?.Report(new ShareProgress(3, Steps, "Recibiendo el proyecto (100 %)…", 1) { Caption = new("Media.Receive.Progress", 100) });
         }
         finally
         {
@@ -349,18 +353,18 @@ public static class ProjectShareGuest
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new CollabException("No se pudo leer el proyecto recibido. Comprueba que hay espacio en el disco y vuelve a entrar.", ex);
+            throw new CollabException("No se pudo leer el proyecto recibido. Comprueba que hay espacio en el disco y vuelve a entrar.", ex) { Caption = new("Media.Receive.ReadError") };
         }
 
         if (bytes.Length != size || ShareMessages.Sha256(bytes) != hash)
         {
-            throw new CollabException("El proyecto llegó dañado. Vuelve a entrar en la sala.");
+            throw new CollabException("El proyecto llegó dañado. Vuelve a entrar en la sala.") { Caption = new("Media.Receive.Corrupt") };
         }
 
         ProjectParseResult parsed = ProjectWire.TryParse(System.Text.Encoding.UTF8.GetString(bytes), cancellationToken: cancellationToken);
         if (parsed.Project is not { } project || parsed.Versions is not { } versions)
         {
-            throw new CollabException("El proyecto que mandó la otra persona no se puede abrir con esta versión de Rodaje. Comprueba que las dos usáis la misma.");
+            throw new CollabException("El proyecto que mandó la otra persona no se puede abrir con esta versión de Rodaje. Comprueba que las dos usáis la misma.") { Caption = new("Media.Receive.Unsupported") };
         }
 
         project.Name = name;
@@ -375,7 +379,7 @@ public static class ProjectShareGuest
         if (name is null || hash is null || !MediaManifest.IsHash(hash)
             || !reply.TryGetProperty("tam", out JsonElement s) || !s.TryGetInt64(out long size) || size is < 2 or > ShareMessages.MaxProjectBytes)
         {
-            throw new CollabException("Quien hospeda la sala mandó el proyecto de una forma que Rodaje no entiende. Comprueba que las dos usáis la misma versión.");
+            throw new CollabException("Quien hospeda la sala mandó el proyecto de una forma que Rodaje no entiende. Comprueba que las dos usáis la misma versión.") { Caption = new("Media.Receive.BadResponse") };
         }
 
         long seq = reply.TryGetProperty("seq", out JsonElement q) && q.TryGetInt64(out long v) && v >= 0 ? v : 0;

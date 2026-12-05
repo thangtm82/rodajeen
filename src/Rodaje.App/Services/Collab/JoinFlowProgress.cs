@@ -25,10 +25,12 @@ public static class JoinFlowProgress
     }
 
     /// <summary>La última fase: buscar los medios del proyecto por su contenido en las carpetas elegidas.</summary>
-    public static void Searching(OperationProgress operation)
+    public static void Searching(OperationProgress operation) => Searching(operation, "Buscando tus archivos");
+
+    internal static void Searching(OperationProgress operation, string label)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        operation.SetPhase(SearchStep, Steps, "Buscando tus archivos");
+        operation.SetPhase(SearchStep, Steps, label);
     }
 
     /// <summary>
@@ -36,18 +38,20 @@ public static class JoinFlowProgress
     /// de cada paso se reparte dentro del total, así la barra no retrocede al cambiar de fase y el tiempo restante sale
     /// del conjunto.
     /// </summary>
-    public static IProgress<ShareProgress> Receive(OperationProgress operation)
+    public static IProgress<ShareProgress> Receive(OperationProgress operation) => Receive(operation, null);
+
+    internal static IProgress<ShareProgress> Receive(OperationProgress operation, CollabText? text)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        return new ToFlow(operation);
+        return new ToFlow(operation, text);
     }
 
-    private sealed class ToFlow(OperationProgress operation) : IProgress<ShareProgress>
+    private sealed class ToFlow(OperationProgress operation, CollabText? text) : IProgress<ShareProgress>
     {
         public void Report(ShareProgress value)
         {
             int phase = value.Step + 1;
-            operation.SetPhase(phase, Steps, value.Text);
+            operation.SetPhase(phase, Steps, text is null ? value.Text : value.Caption.Display(text, value.Text));
             operation.Report(value.Fraction is { } f ? OperationProgress.PhaseFraction(phase, Steps, f) : null);
         }
     }
