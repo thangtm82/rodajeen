@@ -29,6 +29,17 @@ public sealed class ExportFailureLocalizationTests
         Assert.DoesNotContain("proxy", view.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(raw, view.Message, StringComparison.Ordinal);
         Assert.Equal(raw, view.TechnicalDetails);
+        Assert.Equal(error.Culprit, view.SourcePath);
+        ExportFailureDisplay other = ExportFailureText.For(new UiText(language),
+            new ExportException(ExportErrorCode.DecodeFailed, raw)
+            {
+                Culprit = @"C:\Bản khác\Tấm bia bạc {2}.mp4",
+                MediaFrame = error.MediaFrame,
+                Frame = error.Frame,
+            });
+        Assert.Equal(view.Message, other.Message);
+        Assert.NotEqual(view.SourcePath, other.SourcePath);
+        Assert.Equal(raw, other.TechnicalDetails);
         Assert.Equal(raw, error.Message);
         Assert.Equal(ExportErrorAction.Retry, view.Action);
         Assert.Equal(retry, view.ActionText);
@@ -65,6 +76,7 @@ public sealed class ExportFailureLocalizationTests
         Assert.NotEqual(title, packageView.Title);
         Assert.Equal(without, packageView.ActionText);
         Assert.Contains(packageReference, packageView.Message, StringComparison.Ordinal);
+        Assert.Null(packageView.SourcePath);
 
         foreach (ExportErrorCode code in new[] { ExportErrorCode.OutputNotWritable, ExportErrorCode.InvalidSettings })
         {

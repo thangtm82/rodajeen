@@ -3,7 +3,7 @@ using Rodaje.Media.Export;
 
 namespace Rodaje.App.Views.Export;
 
-internal sealed record ExportFailureDisplay(string Title, string Message, ExportErrorAction Action, string? ActionText, string? TechnicalDetails);
+internal sealed record ExportFailureDisplay(string Title, string Message, ExportErrorAction Action, string? ActionText, string? TechnicalDetails, string? SourcePath);
 
 // Jobs-panel display only. Still export and collaboration keep their own advice and message contracts.
 internal static class ExportFailureText
@@ -37,9 +37,11 @@ internal static class ExportFailureText
             ? text.Format(Prefix + key + ".Advice", text.Get("Export.Dialog.Performance.Low"))
             : text.Get(Prefix + key + ".Advice");
         string? affected = isFont ? font : error.Culprit;
-        if (affected is { Length: > 0 } && error.Code is ExportErrorCode.MediaMissing or ExportErrorCode.DecodeFailed)
+        string? sourcePath = error.Code is ExportErrorCode.MediaMissing or ExportErrorCode.DecodeFailed
+            && !string.IsNullOrWhiteSpace(error.Culprit) ? error.Culprit : null;
+        if (sourcePath is not null)
         {
-            affected = FileName(affected);
+            affected = FileName(sourcePath);
         }
 
         var lines = new List<string> { advice };
@@ -66,7 +68,7 @@ internal static class ExportFailureText
             lines.Add(text.Format(Prefix + "TechnicalReason", raw));
         }
 
-        return new(text.Get(Prefix + key + ".Title"), string.Join('\n', lines), action, ActionLabel(text, action, isFont), raw);
+        return new(text.Get(Prefix + key + ".Title"), string.Join('\n', lines), action, ActionLabel(text, action, isFont), raw, sourcePath);
     }
 
     private static string? ActionLabel(UiText text, ExportErrorAction action, bool isFont) => action switch

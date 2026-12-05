@@ -255,7 +255,9 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
         private readonly Shared.OperationProgressView _progress = new() { ShowCancel = false, Margin = new Thickness(0, 4, 0, 0) };
         private readonly OperationProgress _operation = new();
         private readonly Button _copyDetails = new() { Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
+        private readonly Button _copySourcePath = new() { Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
         private string? _technicalDetails;
+        private string? _sourcePath;
         private readonly Button _cancel = new() { Content = "", FontSize = ThemeResources.Size("CaptionFontSize") };
         private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
         private BgraImage? _shownThumbnail;
@@ -280,6 +282,14 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
                     owner.AfterClick(() => CopyDetails(details));
                 }
             };
+            _copySourcePath.Content = owner._text.Get("Export.Failure.CopySourcePath");
+            _copySourcePath.Click += (_, _) =>
+            {
+                if (_sourcePath is { } path)
+                {
+                    owner.AfterClick(() => CopyDetails(path));
+                }
+            };
             _cancel.Style = Resource<Style>("ToolButtonStyle");
             string cancelLabel = owner._text.Get("Export.Jobs.Cancel");
             ToolTipService.SetToolTip(_cancel, cancelLabel);
@@ -298,6 +308,7 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             text.Children.Add(_error);
             text.Children.Add(_actions);
             text.Children.Add(_copyDetails);
+            text.Children.Add(_copySourcePath);
 
             var grid = new Grid { ColumnSpacing = 8 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -373,6 +384,8 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
             _error.Visibility = Visibility.Collapsed;
             _copyDetails.Visibility = Visibility.Collapsed;
             _technicalDetails = null;
+            _copySourcePath.Visibility = Visibility.Collapsed;
+            _sourcePath = null;
             switch (state)
             {
                 case ExportJobState.Completed:
@@ -386,6 +399,8 @@ internal sealed partial class ExportJobsView : UserControl, IEditorView
                         _error.Text = error.Title + "\n" + error.Message;
                         _error.Visibility = Visibility.Visible;
                         _technicalDetails = error.TechnicalDetails;
+                        _sourcePath = error.SourcePath;
+                        _copySourcePath.Visibility = _sourcePath is null ? Visibility.Collapsed : Visibility.Visible;
                         _copyDetails.Visibility = _technicalDetails is null ? Visibility.Collapsed : Visibility.Visible;
                         if (error.ActionText is { } text)
                         {
