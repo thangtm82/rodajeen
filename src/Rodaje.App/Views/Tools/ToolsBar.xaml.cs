@@ -110,8 +110,12 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             string title = QuickLabel(tool);
             label.Text = status is { ProgressText.Length: > 0 } ? $"{title} · {status.ProgressText}" : title;
             _buttons[tool.ActionId].IsEnabled = !busy;
-            AutomationProperties.SetItemStatus(_buttons[tool.ActionId], !busy ? "" : tool.ActionId == QuickTools.AutoSubtitles
-                ? _subtitlesText.Format("QuickRunning", status!.ProgressText) : "En marcha " + status!.ProgressText);
+            AutomationProperties.SetItemStatus(_buttons[tool.ActionId], !busy ? "" : tool.ActionId switch
+            {
+                QuickTools.AutoSubtitles => _subtitlesText.Format("QuickRunning", status!.ProgressText),
+                QuickTools.TextToSpeech => UiText.Current.Format("Voice.QuickRunning", status!.ProgressText),
+                _ => "En marcha " + status!.ProgressText,
+            });
         }
 
         MenuIcon.Visibility = anyBusy ? Visibility.Collapsed : Visibility.Visible;
@@ -147,7 +151,12 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             button.Opacity = state.Available ? 1 : 0.45;
             string keys = _services.ShortcutRegistry.GetKeyText(tool.ActionId, KeyNames.Display);
             string label = QuickLabel(tool);
-            string help = tool.ActionId == QuickTools.RemoveFillers ? _transcriptText.Get("FillersHelp") : _subtitlesText.QuickHelp(tool);
+            string help = tool.ActionId switch
+            {
+                QuickTools.RemoveFillers => _transcriptText.Get("FillersHelp"),
+                QuickTools.TextToSpeech => UiText.Current.Get("Voice.QuickHelp"),
+                _ => _subtitlesText.QuickHelp(tool),
+            };
             string? reason = QuickReason(tool, state);
             string title = keys.Length == 0 ? label : $"{label} ({keys})";
             string tip = state.Available ? $"{title}: {help}" : $"{title}: {help}\n{reason}";
@@ -157,7 +166,12 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
     }
 
     private string QuickLabel(QuickTool tool) =>
-        tool.ActionId == QuickTools.RemoveFillers ? _transcriptText.FillersAction : _subtitlesText.QuickLabel(tool);
+        tool.ActionId switch
+        {
+            QuickTools.RemoveFillers => _transcriptText.FillersAction,
+            QuickTools.TextToSpeech => UiText.Current.Get("Voice.Title"),
+            _ => _subtitlesText.QuickLabel(tool),
+        };
 
     private string? QuickReason(QuickTool tool, QuickToolState state) =>
         tool.ActionId == QuickTools.RemoveFillers ? _transcriptText.QuickReason(state) : _subtitlesText.QuickReason(state);
