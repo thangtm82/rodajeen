@@ -1,3 +1,5 @@
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Translate;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
@@ -11,7 +13,7 @@ namespace Rodaje.App.Views.Translate;
 internal static class TranslateCommands
 {
     public const string TranslateTrack = TranslateDialog.ActionId;
-    public const string Label = "Traducir pista…";
+    public static string Label => UiText.Current.Get("Shell.Menu.Action." + TranslateTrack);
     public const string Glyph = "";
 
     public static IDisposable Bind(ShortcutRouter router, EditorServices services)
@@ -22,5 +24,5 @@ internal static class TranslateCommands
     }
 
     private static void Run(EditorServices services) =>
-        UiTask.Run(services.LongActions.RunAsync(TranslateTrack, "Traducir pista", scope => TranslateDialog.ShowAsync(services, scope)));
+        UiTask.Run(services.LongActions.RunAsync(TranslateTrack, new TranslateText(UiText.Current).Get("Title"), scope => TranslateDialog.ShowAsync(services, scope)));
 }

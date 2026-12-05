@@ -1,6 +1,6 @@
-using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.LongActions;
@@ -28,6 +28,8 @@ internal static class TranslateDialog
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
         EditorSession session = services.Session;
+        var ui = new TranslateText(UiText.Current);
+        string title = ui.Get("Title");
         if (services.Shell.XamlRoot is not { } root)
         {
             return;
@@ -35,14 +37,14 @@ internal static class TranslateDialog
 
         if (services.Modules is not { } modules || !new ModuleSubtitleTranslator(modules).IsInstalled)
         {
-            session.Notify(NotificationSeverity.Informational, "Traducir pista", ModuleSubtitleTranslator.NotInstalled);
+            session.Notify(NotificationSeverity.Informational, title, ui.Get("NotInstalled"));
             return;
         }
 
         IReadOnlyList<Track> tracks = SubtitleTrackTranslation.TranslatableTracks(session.Sequence);
         if (tracks.Count == 0)
         {
-            session.Notify(NotificationSeverity.Informational, "Traducir pista", "No hay subtítulos ni textos que traducir: crea antes los subtítulos.");
+            session.Notify(NotificationSeverity.Informational, title, ui.Get("NoTracks"));
             return;
         }
 
@@ -50,8 +52,8 @@ internal static class TranslateDialog
         var panel = new StackPanel { Spacing = 8, Width = AnalysisUi.PreviewWidth };
         // Los desplegables llevan textos y se elige por posición: mostrar una propiedad del elemento enlaza por reflexión, que con Native AOT
         // no encuentra la propiedad de un record de C# y deja los elementos en blanco.
-        var track = new ComboBox { Header = "Pista", Width = AnalysisUi.PreviewWidth };
-        TrackChoice[] trackChoices = [.. tracks.Select(t => new TrackChoice(t.Id, Fmt($"{(t.Name.Length > 0 ? t.Name : "Pista")} ({SubtitleTrackTranslation.Collect(t).Count} textos)")))];
+        var track = new ComboBox { Header = ui.Get("Track"), Width = AnalysisUi.PreviewWidth };
+        TrackChoice[] trackChoices = [.. tracks.Select(t => new TrackChoice(t.Id, ui.TrackLabel(t, SubtitleTrackTranslation.Collect(t).Count)))];
         track.ItemsSource = trackChoices.Select(c => c.Label).ToArray();
         string? preferred = session.TranslatableTrack()?.Id;
         track.SelectedIndex = Math.Max(0, Array.FindIndex(trackChoices, c => c.TrackId == preferred));
@@ -59,20 +61,20 @@ internal static class TranslateDialog
         TranslationLanguage detect = new("auto", "Detectar");
         TranslationLanguage[] sources = [detect, .. SubtitleTrackTranslation.Languages];
         IReadOnlyList<TranslationLanguage> targets = SubtitleTrackTranslation.Languages;
-        var source = new ComboBox { Header = "Idioma del original", Width = AnalysisUi.PreviewWidth };
-        source.ItemsSource = sources.Select(l => l.Name).ToArray();
+        var source = new ComboBox { Header = ui.Get("Source"), Width = AnalysisUi.PreviewWidth };
+        source.ItemsSource = sources.Select(ui.Language).ToArray();
         source.SelectedIndex = 0;
-        var target = new ComboBox { Header = "Traducir a", Width = AnalysisUi.PreviewWidth };
-        target.ItemsSource = targets.Select(l => l.Name).ToArray();
+        var target = new ComboBox { Header = ui.Get("Target"), Width = AnalysisUi.PreviewWidth };
+        target.ItemsSource = targets.Select(ui.Language).ToArray();
         int last = targets.ToList().FindIndex(l => l.Code == _lastTarget);
         target.SelectedIndex = last >= 0 ? last : 1;
 
-        const string Intro = "Se crea una pista nueva encima con los mismos tiempos; la original no cambia.";
-        const string SameLanguage = "Elige un idioma distinto del original.";
+        string intro = ui.Get("Intro");
+        string sameLanguage = ui.Get("SameLanguage");
         var busy = new Views.Shared.OperationProgressView { Width = AnalysisUi.PreviewWidth, ShowMessage = false, ShowCancel = false };
         var status = new TextBlock
         {
-            Text = Intro,
+            Text = intro,
             TextWrapping = TextWrapping.Wrap,
             Width = AnalysisUi.PreviewWidth,
         };
@@ -86,7 +88,8 @@ internal static class TranslateDialog
         panel.Children.Add(advice.Panel);
         panel.Children.Add(row);
 
-        ContentDialog dialog = AnalysisUi.Dialog(root, "Traducir pista", "Traducir", panel);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, ui.Get("Apply"), panel);
+        dialog.CloseButtonText = ui.Get("Cancel");
         using var work = new DialogWork();
         bool running = false;
 
@@ -94,15 +97,25 @@ internal static class TranslateDialog
         {
             bool same = Chosen(target, targets) is { } to && Chosen(source, sources)?.Code == to.Code;
             dialog.IsPrimaryButtonEnabled = !running && Chosen(track, trackChoices) is not null && Chosen(target, targets) is not null && !same;
-            if (same || status.Text == SameLanguage)
+            if (same || status.Text == sameLanguage)
             {
-                status.Text = same ? SameLanguage : Intro;
+                status.Text = same ? sameLanguage : intro;
             }
         }
 
-        void Estimate() => advice.Show(Chosen(track, trackChoices) is { } c && session.Sequence.FindTrack(c.TrackId) is { } chosen
-            ? translator.Estimate(SubtitleTrackTranslation.Collect(chosen))
-            : null);
+        void Estimate()
+        {
+            if (Chosen(track, trackChoices) is { } c && session.Sequence.FindTrack(c.TrackId) is { } chosen
+                && translator.EstimateWithPlan(SubtitleTrackTranslation.Collect(chosen)) is { } adviceForTrack)
+            {
+                var display = ui.Advice(adviceForTrack.Plan, adviceForTrack.Estimate);
+                advice.ShowText(display.Summary, display.Warning);
+            }
+            else
+            {
+                advice.ShowText(null);
+            }
+        }
         Estimate();
         track.SelectionChanged += (_, _) =>
         {
@@ -127,7 +140,7 @@ internal static class TranslateDialog
                 TranslationLanguage to = Chosen(target, targets)!;
                 string? from = Chosen(source, sources) is { Code: not "auto" } s ? s.Code : null;
                 IReadOnlyList<SubtitleText> texts = session.Sequence.FindTrack(chosenTrack.TrackId) is { } t ? SubtitleTrackTranslation.Collect(t) : [];
-                status.Text = Fmt($"Traduciendo {texts.Count} textos al {to.Name.ToLower(CultureInfo.CurrentCulture)}… (sigue en Trabajos si cierras)");
+                status.Text = ui.Translating(texts.Count, to);
                 Task<TrackTranslation> call;
                 // El avance del trabajo de módulo (etapa, porcentaje, tiempo restante) va al diálogo y a la barra de avisos.
                 using (ModuleJobList.CaptureNext(j =>
@@ -136,7 +149,7 @@ internal static class TranslateDialog
                     scope?.Follow(j.Operation);
                 }))
                 {
-                    call = translator.TranslateAsync(texts, from, to.Code, "Traducir subtítulos", work.Token);
+                    call = translator.TranslateAsync(texts, from, to.Code, ui.Get("JobTitle"), work.Token);
                 }
 
                 TrackTranslation result = await call;
@@ -144,19 +157,14 @@ internal static class TranslateDialog
             }
             catch (OperationCanceledException)
             {
-                status.Text = "Cancelado.";
+                status.Text = ui.Get("Cancelled");
                 args.Cancel = true;
             }
 #pragma warning disable CA1031 // Un fallo del módulo se explica en el diálogo; el proyecto no cambia.
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                status.Text = ex switch
-                {
-                    ModuleException error when modules.Find(SubtitleTrackTranslation.ModuleId) is { } module => ModuleManager.Friendly(module, error),
-                    TranslationException or ModuleException => ex.Message,
-                    _ => "No se pudo traducir. El proyecto no cambió.",
-                };
+                status.Text = ui.Failure(ex, modules.Find(SubtitleTrackTranslation.ModuleId)?.Name);
                 if (ex is not (TranslationException or ModuleException))
                 {
                     UiTask.Report(ex, notify: false);
@@ -174,7 +182,7 @@ internal static class TranslateDialog
         }
 
         ContentDialogResult? answer = await DialogGate.ShowAsync(dialog);
-        await work.CloseAsync(services.LongActions, "Traducir pista", scope);
+        await work.CloseAsync(services.LongActions, title, scope);
         if (answer != ContentDialogResult.Primary || done is not { } d)
         {
             return;
@@ -183,12 +191,9 @@ internal static class TranslateDialog
         _lastTarget = d.Target.Code;
         if (session.AddTranslatedTrack(d.TrackId, d.Result.Texts, d.Target) && d.Result.Untranslated.Count > 0)
         {
-            session.Notify(NotificationSeverity.Warning, "Traducir pista",
-                Fmt($"{d.Result.Untranslated.Count} textos quedaron sin traducir y conservan el original; revísalos en la pista nueva."));
+            session.Notify(NotificationSeverity.Warning, title, ui.Untranslated(d.Result.Untranslated.Distinct(StringComparer.Ordinal).Count()));
         }
     }
-
-    private static string Fmt(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
 
     private sealed record TrackChoice(string TrackId, string Label);
 
