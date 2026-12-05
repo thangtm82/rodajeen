@@ -1,8 +1,11 @@
 using System.Globalization;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
+using Rodaje.App.Services.Voice;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.App.Views.Analysis;
@@ -28,6 +31,7 @@ internal static class VoiceOverDialog
 
     public static async Task ShowAsync(EditorServices services, string? trackId = null)
     {
+        var labels = new VoiceOverText(UiText.Current);
         EditorSession session = services.Session;
         if (services.Shell.XamlRoot is not { } root || DialogGate.IsOpen)
         {
@@ -37,23 +41,23 @@ internal static class VoiceOverDialog
         IReadOnlyList<AudioCaptureDevice> devices = await Task.Run(AudioCapture.ListDevices);
         if (devices.Count == 0)
         {
-            session.Notify(NotificationSeverity.Warning, "Grabar voz en off",
-                "Windows no tiene ningún micrófono activo. Conéctalo o actívalo en Configuración › Sistema › Sonido.");
+            session.Notify(NotificationSeverity.Warning, labels.Get("Title"),
+                labels.Get(OperatingSystem.IsWindows() ? "NoMicrophoneWindows" : "NoMicrophone"));
             return;
         }
 
         var panel = new StackPanel { Spacing = 8, Width = AnalysisUi.PreviewWidth };
-        var microphone = new ComboBox { Header = "Micrófono", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var microphone = new ComboBox { Header = labels.Get("Microphone"), HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (AudioCaptureDevice device in devices)
         {
-            microphone.Items.Add(new ComboBoxItem { Content = device.IsDefault ? device.Name + " (predeterminado)" : device.Name, Tag = device.Id });
+            microphone.Items.Add(new ComboBoxItem { Content = labels.Device(device), Tag = device.Id });
         }
 
         microphone.SelectedIndex = Math.Max(0, devices.ToList().FindIndex(d => d.Id == _lastDevice));
         panel.Children.Add(microphone);
 
-        var track = new ComboBox { Header = "Pista", HorizontalAlignment = HorizontalAlignment.Stretch };
-        track.Items.Add(new ComboBoxItem { Content = "Pista nueva «" + EditorSession.VoiceOverTrackName + "»", Tag = NewTrack });
+        var track = new ComboBox { Header = labels.Get("Track"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        track.Items.Add(new ComboBoxItem { Content = labels.Format("NewTrack", EditorSession.VoiceOverTrackName), Tag = NewTrack });
         foreach (Track t in session.Sequence.AudioTracks.Where(t => !t.Locked))
         {
             track.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
@@ -61,17 +65,18 @@ internal static class VoiceOverDialog
 
         track.SelectedIndex = Math.Max(0, track.Items.Cast<ComboBoxItem>().ToList().FindIndex(i => (string)i.Tag == trackId));
         panel.Children.Add(track);
-        var mute = new CheckBox { Content = "Silenciar la pista mientras grabo", IsChecked = _muteTarget };
+        var mute = new CheckBox { Content = labels.Get("MuteTarget"), IsChecked = _muteTarget };
         panel.Children.Add(mute);
         panel.Children.Add(new TextBlock
         {
-            Text = $"Graba desde el cursor ({Timecode(session.EditPosition)}) tras una cuenta atrás de {CountdownSeconds} s, mientras suena el resto. " +
-                "Usa auriculares para que el micrófono no recoja lo que suena.",
+            Text = labels.Setup(session.EditPosition, CountdownSeconds),
             TextWrapping = TextWrapping.Wrap,
             Style = (Style)Application.Current.Resources["CaptionTextStyle"],
         });
 
-        ContentDialog setup = AnalysisUi.Dialog(root, "Grabar voz en off", "Grabar", panel);
+        // Device and track are already selected; the generic analysis dialog otherwise starts disabled.
+        ContentDialog setup = AnalysisUi.Dialog(root, labels.Get("Title"), labels.Get("Record"), panel, AnalysisApplyPhase.Ready);
+        setup.CloseButtonText = labels.CloseLabel(recording: false);
         if (await DialogGate.ShowAsync(setup) != ContentDialogResult.Primary)
         {
             return;
@@ -85,6 +90,7 @@ internal static class VoiceOverDialog
 
     private static async Task RecordAsync(EditorServices services, XamlRoot root, string? deviceId, string? trackId, bool muteTarget)
     {
+        var labels = new VoiceOverText(UiText.Current);
         EditorSession session = services.Session;
         session.Pause();
         Time start = session.EditPosition;
@@ -101,12 +107,13 @@ internal static class VoiceOverDialog
         }
         catch (Exception ex) when (ex is AudioDeviceUnavailableException or IOException or UnauthorizedAccessException)
         {
-            session.Notify(NotificationSeverity.Error, "No se pudo abrir el micrófono", ex.Message);
+            session.Notify(NotificationSeverity.Error, labels.Get("OpenFailed"), ex.Message);
             return;
         }
 
         var status = new TextBlock { FontSize = ThemeResources.Size("DisplayFontSize"), HorizontalAlignment = HorizontalAlignment.Center };
         var level = new ProgressBar { Maximum = 1, Width = AnalysisUi.PreviewWidth, Height = 6 };
+        AutomationProperties.SetName(level, labels.Get("InputLevel"));
         var note = new TextBlock { Style = (Style)Application.Current.Resources["CaptionTextStyle"], TextWrapping = TextWrapping.Wrap, Width = AnalysisUi.PreviewWidth };
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(status);
@@ -115,16 +122,16 @@ internal static class VoiceOverDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Voz en off",
+            Title = labels.Get("TakeTitle"),
             Content = content,
-            CloseButtonText = "Detener",
+            CloseButtonText = labels.CloseLabel(recording: false),
         };
 
         bool recording = false;
         bool cancelled = false;
         VoiceOverTickState state = VoiceOverTickState.Countdown(CountdownSeconds);
         status.Text = state.Remaining.ToString(CultureInfo.InvariantCulture);
-        note.Text = "Prepárate: empieza a sonar al llegar a cero.";
+        note.Text = labels.Get("Countdown");
         DispatcherQueueTimer timer = root.Content!.DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(1000 / VoiceOverTickState.TicksPerSecond);
         timer.Tick += (_, _) =>
@@ -147,24 +154,19 @@ internal static class VoiceOverDialog
                     recording = true;
                     if (muteTarget && trackId is not null)
                     {
-                        Project muted = session.Project.Clone();
-                        if (muted.Sequences.Find(s => s.Id == session.SequenceId)?.FindTrack(trackId) is { } t)
-                        {
-                            t.Muted = true;
-                        }
-
-                        services.Player.Reload(muted);
+                        services.Player.Reload(VoiceOverSteps.MonitoringProject(session.Project, session.SequenceId, trackId));
                     }
 
                     recorder.Begin();
                     session.Play();
-                    note.Text = $"Micrófono: {deviceName}. «Detener» o Esc termina la toma.";
+                    dialog.CloseButtonText = labels.CloseLabel(recording: true);
+                    note.Text = labels.Format("Recording", deviceName);
                     break;
                 case VoiceOverTickAction.Update:
                     break;
             }
 
-            status.Text = "● " + Timecode(recorder.Recorded);
+            status.Text = "● " + labels.Clock(recorder.Recorded);
             level.Value = Math.Min(1, Math.Sqrt(recorder.TakePeak()));
         };
         timer.Start();
@@ -174,7 +176,7 @@ internal static class VoiceOverDialog
         session.Pause();
         if (muteTarget)
         {
-            services.Player.Reload(session.Project.Clone());
+            services.Player.Reload(VoiceOverSteps.MonitoringProject(session.Project, session.SequenceId, mutedTrackId: null));
         }
 
         // Lo que no va a la línea de tiempo se borra tras soltar el WAV, también si Finish falló (disco lleno) y no hay
@@ -187,10 +189,10 @@ internal static class VoiceOverDialog
                 // Cancelada en la cuenta atrás: no se avisa de nada, ni siquiera de un error al cerrar el WAV.
                 return;
             case VoiceOverOutcome.ReportFailure:
-                session.Notify(NotificationSeverity.Error, "No se pudo guardar la voz en off", closed.Failure!.Message);
+                session.Notify(NotificationSeverity.Error, labels.Get("SaveFailed"), closed.Failure!.Message);
                 return;
             case VoiceOverOutcome.Empty:
-                session.Notify(NotificationSeverity.Informational, "Voz en off", "No llegó a grabarse nada.");
+                session.Notify(NotificationSeverity.Informational, labels.Get("TakeTitle"), labels.Get("Empty"));
                 return;
             case VoiceOverOutcome.Insert:
                 break;
@@ -198,14 +200,8 @@ internal static class VoiceOverDialog
 
         if (!session.InsertVoiceOver(take!.Path, take.Frames, take.SampleRate, take.Start, trackId))
         {
-            session.Notify(NotificationSeverity.Warning, "Voz en off", $"La toma quedó guardada en {take.Path}, pero no se pudo poner en la línea de tiempo.");
+            session.Notify(NotificationSeverity.Warning, labels.Get("TakeTitle"), labels.Format("Retained", take.Path));
         }
-    }
-
-    private static string Timecode(Time time)
-    {
-        double seconds = Math.Max(0, time.ToSeconds());
-        return string.Create(CultureInfo.InvariantCulture, $"{(int)(seconds / 60):00}:{seconds % 60:00.0}").Replace('.', ',');
     }
 
     private static void TryDelete(string path)
