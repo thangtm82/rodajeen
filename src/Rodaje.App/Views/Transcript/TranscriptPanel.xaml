@@ -16,23 +16,23 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="SearchBox" PlaceholderText="Buscar en la transcripción" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown" />
-            <Button Grid.Column="1" Content="↑" AutomationProperties.Name="Resultado anterior" Click="OnPreviousClick" />
-            <Button Grid.Column="2" Content="↓" AutomationProperties.Name="Resultado siguiente" Click="OnNextClick" />
+            <TextBox x:Name="SearchBox" TextChanged="OnSearchChanged" KeyDown="OnSearchKeyDown" />
+            <Button x:Name="PreviousResultButton" Grid.Column="1" Content="↑" Click="OnPreviousClick" />
+            <Button x:Name="NextResultButton" Grid.Column="2" Content="↓" Click="OnNextClick" />
         </Grid>
-        <ComboBox x:Name="GuideTrack" Grid.Row="1" Header="Pista guía" HorizontalAlignment="Stretch" SelectionChanged="OnGuideChanged" Visibility="Collapsed" />
+        <ComboBox x:Name="GuideTrack" Grid.Row="1" HorizontalAlignment="Stretch" SelectionChanged="OnGuideChanged" Visibility="Collapsed" />
         <StackPanel Grid.Row="2" Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button Content="Quitar muletillas…" Click="OnFillersClick" />
-                <Button Content="Quitar pausas…" Click="OnPausesClick" />
+                <Button x:Name="FillersButton" Click="OnFillersClick" />
+                <Button x:Name="PausesButton" Click="OnPausesClick" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Hablantes…" Click="OnSpeakersClick" />
-                <ToggleSwitch x:Name="ShowRemovedToggle" Header="Mostrar lo quitado" Toggled="OnShowRemovedToggled" />
+                <Button x:Name="SpeakersButton" Click="OnSpeakersClick" />
+                <ToggleSwitch x:Name="ShowRemovedToggle" Toggled="OnShowRemovedToggled" />
             </StackPanel>
             <TextBlock x:Name="SummaryText" FontSize="12" />
         </StackPanel>
-        <TextBlock x:Name="EmptyText" Grid.Row="3" Text="Transcribe el medio desde «Subtítulos automáticos» del menú del clip." TextWrapping="Wrap" />
+        <TextBlock x:Name="EmptyText" Grid.Row="3" TextWrapping="Wrap" />
         <ScrollViewer x:Name="Scroller" Grid.Row="3" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsRepeater x:Name="ParagraphList" ElementPrepared="OnParagraphPrepared" ElementClearing="OnParagraphClearing">
                 <ItemsRepeater.Layout>

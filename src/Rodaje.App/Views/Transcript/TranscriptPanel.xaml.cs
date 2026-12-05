@@ -1,14 +1,15 @@
 using System.Collections.ObjectModel;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
@@ -30,10 +31,24 @@ internal sealed partial class TranscriptPanel : UserControl, IFocusedShortcutTar
     private bool _settingTracks;
     private ChoiceList<string> _guides = new();
     private readonly ClosedListRetry _guidesRetry = new();
+    private readonly TranscriptPanelText _text = new(UiText.Current);
 
     public TranscriptPanel()
     {
         InitializeComponent();
+        AutomationProperties.SetName(this, _text.Title);
+        SearchBox.PlaceholderText = _text.Get("Search");
+        AutomationProperties.SetName(SearchBox, SearchBox.PlaceholderText);
+        DescribeResultButton(PreviousResultButton, "PreviousResult");
+        DescribeResultButton(NextResultButton, "NextResult");
+        GuideTrack.Header = _text.Get("GuideTrack");
+        FillersButton.Content = _text.FillersAction;
+        PausesButton.Content = _text.Get("PausesAction");
+        SpeakersButton.Content = _text.Get("SpeakersAction");
+        ShowRemovedToggle.Header = _text.Get("ShowRemoved");
+        ShowRemovedToggle.OnContent = _text.Get("On");
+        ShowRemovedToggle.OffContent = _text.Get("Off");
+        EmptyText.Text = _text.Empty;
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
         {
             if (Visibility == Visibility.Visible) Refresh();
@@ -41,6 +56,13 @@ internal sealed partial class TranscriptPanel : UserControl, IFocusedShortcutTar
         });
         AddHandler(PointerPressedEvent, new PointerEventHandler(OnPanelPointerPressed), true);
         GuideTrack.RetryWhenClosed(_guidesRetry, Refresh);
+    }
+
+    private void DescribeResultButton(Button button, string key)
+    {
+        string label = _text.Get(key);
+        AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, label);
     }
 
     public TranscriptPanelModel Model { get; } = new();
@@ -357,7 +379,7 @@ internal sealed partial class TranscriptPanel : UserControl, IFocusedShortcutTar
         UpdateSummary();
     }
 
-    private void UpdateSummary() => SummaryText.Text = $"{Model.Document.Words.Count} palabras · {Model.SelectionCount} seleccionadas · {Model.Matches.Count} resultados";
+    private void UpdateSummary() => SummaryText.Text = _text.Summary(Model);
 
     private void FollowCursor()
     {
@@ -438,7 +460,7 @@ internal sealed partial class TranscriptPanel : UserControl, IFocusedShortcutTar
                 case TranscriptShortcuts.CorrectWord: ShowWordEditor(); break;
                 default:
                     if (id.StartsWith(TranscriptShortcuts.AssignSpeaker, StringComparison.Ordinal) && Model.SelectionCrossesMedia)
-                        _services.Session.Notify(NotificationSeverity.Informational, "Transcripción", "Elige palabras de un solo medio para asignarles hablante.");
+                        _services.Session.Notify(NotificationSeverity.Informational, _text.Title, _text.Get("SelectSingleMedia"));
                     else if (id.StartsWith(TranscriptShortcuts.AssignSpeaker, StringComparison.Ordinal))
                         _services.Session.ExecuteTranscript(Model.AssignSpeaker(id[^1] - '0'));
                     break;
@@ -495,7 +517,7 @@ internal sealed partial class TranscriptPanel : UserControl, IFocusedShortcutTar
         {
             foreach (FillerChoice choice in Model.Fillers)
             {
-                var box = new CheckBox { Content = string.Create(SpanishNumbers.Format, $"{document.Words[choice.Word].Text} · {document.Words[choice.Word].SeqStart.ToSeconds():0.0} s{(choice.Safe ? "" : " · revisar")}"), IsChecked = choice.IsChecked };
+                var box = new CheckBox { Content = _text.Filler(document, choice), IsChecked = choice.IsChecked };
                 box.Checked += (_, _) => choice.IsChecked = true;
                 box.Unchecked += (_, _) => choice.IsChecked = false;
                 choices.Children.Add(box);
@@ -505,21 +527,21 @@ internal sealed partial class TranscriptPanel : UserControl, IFocusedShortcutTar
         {
             foreach (PauseChoice choice in Model.Pauses)
             {
-                var box = new CheckBox { Content = string.Create(SpanishNumbers.Format, $"{choice.Start.ToSeconds():0.0} s · pausa de {(choice.End - choice.Start).ToSeconds():0.0} s"), IsChecked = choice.IsChecked };
+                var box = new CheckBox { Content = _text.Pause(choice), IsChecked = choice.IsChecked };
                 box.Checked += (_, _) => choice.IsChecked = true;
                 box.Unchecked += (_, _) => choice.IsChecked = false;
                 choices.Children.Add(box);
             }
         }
 
-        if (choices.Children.Count == 0) choices.Children.Add(new TextBlock { Text = "No hay candidatos en esta pista." });
+        if (choices.Children.Count == 0) choices.Children.Add(new TextBlock { Text = _text.Get("NoCandidates") });
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = fillers ? "Quitar muletillas" : "Quitar pausas",
+            Title = _text.Get(fillers ? "FillersTitle" : "PausesTitle"),
             Content = new ScrollViewer { Content = choices, MaxHeight = 400 },
-            PrimaryButtonText = "Quitar lo marcado",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = _text.Get("RemoveChecked"),
+            CloseButtonText = _text.Get("Cancel"),
             IsPrimaryButtonEnabled = choices.Children.OfType<CheckBox>().Any(),
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary && ReferenceEquals(document, Model.Document))
