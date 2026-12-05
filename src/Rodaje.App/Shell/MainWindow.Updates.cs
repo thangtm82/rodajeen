@@ -53,22 +53,23 @@ internal sealed partial class MainWindow
                 return;
             }
 
-            switch (result.Status)
+            UpdateDisplayText text = UpdateDisplayText.Current;
+            if (text.Notice(result, checker.Current, manual) is not { } notice)
             {
-                case UpdateCheckStatus.Available when result.Release is { } release:
-                    Session.Notify(NotificationSeverity.Informational, $"Rodaje {release.Version} disponible",
-                        $"Tienes la {checker.Current}. La versión nueva se descarga desde la página de la release en GitHub.",
-                        new NotificationAction("Ver novedades", () => OpenReleasePage(release)),
-                        new NotificationAction("Más tarde", () => UpdateChecker.Dismiss(settings, release)));
-                    break;
-                case UpdateCheckStatus.UpToDate when manual:
-                    Session.Notify(NotificationSeverity.Success, $"Tienes la última versión, {checker.Current}", "No hay ninguna versión más nueva publicada.");
-                    break;
-                case UpdateCheckStatus.Unavailable when manual:
-                    Session.Notify(NotificationSeverity.Warning, "No se pudo comprobar", "No hay conexión o GitHub no respondió a tiempo. Inténtalo más tarde.");
-                    break;
-                default:
-                    break;
+                return;
+            }
+
+            if (notice.Release is { } release)
+            {
+                Session.Notify(NotificationSeverity.Informational, notice.Title, notice.Detail,
+                    new NotificationAction(text.Get("ReleaseNotes"), () => OpenReleasePage(release)),
+                    new NotificationAction(text.Get("Later"), () => UpdateChecker.Dismiss(settings, release)));
+            }
+            else
+            {
+                NotificationSeverity severity = notice.Status == UpdateCheckStatus.UpToDate
+                    ? NotificationSeverity.Success : NotificationSeverity.Warning;
+                Session.Notify(severity, notice.Title, notice.Detail);
             }
         }
         finally
@@ -85,7 +86,8 @@ internal sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            Session.Notify(NotificationSeverity.Warning, "No se pudo abrir el navegador", $"La página es {release.Url.AbsoluteUri} ({ex.Message}).");
+            UpdateDisplayText text = UpdateDisplayText.Current;
+            Session.Notify(NotificationSeverity.Warning, text.Get("BrowserFailed"), text.BrowserFailure(release, ex.Message));
         }
     }
 }
