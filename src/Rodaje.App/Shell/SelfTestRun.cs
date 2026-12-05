@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Rodaje.App.Diagnostics;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Inspector;
@@ -607,11 +608,12 @@ internal static partial class SelfTestRun
         await Task.Delay(200);
         (bool stabilize, string stabilizeTip) = window.QuickTools.Describe("analysis.stabilize");
         (bool subtitles, string tip) = window.QuickTools.Describe(Views.Analysis.QuickTools.AutoSubtitles);
+        var labels = new Views.Subtitles.AutoSubtitlesText(UiText.Current);
         // El exe se puede autoprobar sin el medio opcional de TestResults\media-cache. En ese caso la barra debe
         // explicar por qué no aplica, pero no se pueden probar sus acciones sobre un clip inexistente.
         if (!stabilize && stabilizeTip.Contains("Selecciona un clip de video", StringComparison.Ordinal))
         {
-            if (subtitles || !tip.Contains("Selecciona un clip con voz", StringComparison.Ordinal))
+            if (subtitles || !tip.Contains(labels.Get("ChooseVoiceClip"), StringComparison.Ordinal))
             {
                 throw new InvalidOperationException($"La barra no explica que falta un clip compatible (estabilizar {stabilize}, subtítulos {subtitles}).");
             }
@@ -620,7 +622,7 @@ internal static partial class SelfTestRun
             return;
         }
 
-        if (!stabilize || tip.Contains("Próximamente", StringComparison.Ordinal) || (!subtitles && !tip.Contains("módulo", StringComparison.Ordinal)))
+        if (!stabilize || tip.Contains("Próximamente", StringComparison.Ordinal) || (!subtitles && !tip.Contains(labels.Get("NeedsModule"), StringComparison.Ordinal)))
         {
             throw new InvalidOperationException($"La barra de herramientas no sigue a la selección (estabilizar {stabilize}, subtítulos {subtitles}).");
         }

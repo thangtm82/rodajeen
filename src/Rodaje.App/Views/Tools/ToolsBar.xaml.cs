@@ -9,6 +9,7 @@ using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.App.Views.Analysis;
 using Rodaje.App.Views.Inspector;
+using Rodaje.App.Views.Subtitles;
 
 namespace Rodaje.App.Views.Tools;
 
@@ -21,6 +22,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
     private readonly Dictionary<string, Button> _buttons = [];
     private readonly Dictionary<string, (FontIcon Icon, ProgressRing Ring, TextBlock Label)> _parts = [];
     private EditorServices? _services;
+    private readonly AutoSubtitlesText _subtitlesText = new(UiText.Current);
 
     public ToolsBar()
     {
@@ -48,7 +50,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
                 });
             }
 
-            var label = new TextBlock { Text = tool.Label, Style = (Style)Application.Current.Resources["BodyTextStyle"], VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { Text = _subtitlesText.QuickLabel(tool), Style = (Style)Application.Current.Resources["BodyTextStyle"], VerticalAlignment = VerticalAlignment.Center };
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             var icon = new FontIcon { Glyph = tool.Glyph, FontSize = ThemeResources.Size("IconFontSize") };
             // Mientras la acción corre, el ícono pasa a un giro (con el avance si se conoce) y el botón no se vuelve a pulsar.
@@ -58,7 +60,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             content.Children.Add(label);
             _parts[tool.ActionId] = (icon, ring, label);
             var button = new Button { Content = content, Tag = tool.ActionId, Style = (Style)Resources["QuickToolButtonStyle"] };
-            AutomationProperties.SetName(button, tool.Label);
+            AutomationProperties.SetName(button, _subtitlesText.QuickLabel(tool));
             button.Click += OnToolClick;
             Buttons.Children.Add(button);
             _buttons[tool.ActionId] = button;
@@ -102,9 +104,11 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             ring.IsActive = busy;
             ring.IsIndeterminate = status?.LiveProgress is null;
             ring.Value = status?.LiveProgress ?? 0;
-            label.Text = status is { ProgressText.Length: > 0 } ? $"{tool.Label} · {status.ProgressText}" : tool.Label;
+            string title = _subtitlesText.QuickLabel(tool);
+            label.Text = status is { ProgressText.Length: > 0 } ? $"{title} · {status.ProgressText}" : title;
             _buttons[tool.ActionId].IsEnabled = !busy;
-            AutomationProperties.SetItemStatus(_buttons[tool.ActionId], busy ? "En marcha " + status!.ProgressText : "");
+            AutomationProperties.SetItemStatus(_buttons[tool.ActionId], !busy ? "" : tool.ActionId == QuickTools.AutoSubtitles
+                ? _subtitlesText.Format("QuickRunning", status!.ProgressText) : "En marcha " + status!.ProgressText);
         }
 
         MenuIcon.Visibility = anyBusy ? Visibility.Collapsed : Visibility.Visible;
@@ -139,10 +143,13 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             // Atenuado pero pulsable: un botón desactivado no muestra su ayuda, y aquí la ayuda es el porqué.
             button.Opacity = state.Available ? 1 : 0.45;
             string keys = _services.ShortcutRegistry.GetKeyText(tool.ActionId, KeyNames.Display);
-            string title = keys.Length == 0 ? tool.Label : $"{tool.Label} ({keys})";
-            string tip = state.Available ? $"{title}: {tool.Help}" : $"{title}: {tool.Help}\n{state.Reason}";
+            string label = _subtitlesText.QuickLabel(tool);
+            string help = _subtitlesText.QuickHelp(tool);
+            string? reason = _subtitlesText.QuickReason(state);
+            string title = keys.Length == 0 ? label : $"{label} ({keys})";
+            string tip = state.Available ? $"{title}: {help}" : $"{title}: {help}\n{reason}";
             ToolTipService.SetToolTip(button, tip);
-            AutomationProperties.SetHelpText(button, state.Reason ?? tool.Help);
+            AutomationProperties.SetHelpText(button, reason ?? help);
         }
     }
 
@@ -158,7 +165,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
         QuickToolState state = State(id);
         if (!state.Available)
         {
-            _services.Session.Notify(NotificationSeverity.Informational, tool.Label, state.Reason ?? "");
+            _services.Session.Notify(NotificationSeverity.Informational, _subtitlesText.QuickLabel(tool), _subtitlesText.QuickReason(state) ?? "");
             return;
         }
 

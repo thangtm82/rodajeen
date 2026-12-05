@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -144,7 +145,7 @@ internal static class AutoSubtitles
     /// búfer de salida (<c>value</c> = <c>{"bytes": n}</c>) o, si el módulo lo devuelve en línea, en <c>value</c>.
     /// </summary>
     public static Task<Transcript> RunAsync(ModuleManager modules, ModuleDescriptor module, string sourcePath, (Time Start, Time End) window, string language,
-        string title, CancellationToken cancellationToken, Action<ModuleJob>? started = null)
+        string title, CancellationToken cancellationToken, Action<ModuleJob>? started = null, string? progressText = null)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(module);
@@ -158,7 +159,7 @@ internal static class AutoSubtitles
             long capacity = ResultCapacity(window.End - window.Start);
             SharedBufferRef output = call.CreateRegion(capacity).Describe(0, capacity);
             using JsonDocument parameters = plan is null ? Parameters(language) : AiParameters.Subtitles(language, plan, m => ModelPath(module, m));
-            call.Report(0.1, "Transcribiendo");
+            call.Report(0.1, progressText ?? "Transcribiendo");
             ModuleResult result = await call.InvokeAsync(Function, parameters.RootElement, [audio, output], 0.1, 1).ConfigureAwait(false);
             Transcript transcript = result.Buffers.Count > 0 ? FromResult(result.Value, call.Map(result.Buffers[0])) : FromResult(result.Value, []);
             // Solo cuenta si corrió donde decía el plan (si la GPU falló y siguió en la CPU, la medida no es de la GPU).
@@ -368,7 +369,7 @@ internal static class AutoSubtitles
         List<SpeechSegment> copy = [.. segments];
         ClipGenerator style = template.Clone();
         style.Words = null;
-        return new SequenceEditCommand(Description, sequenceId, ctx => Apply(ctx, copy, style), ids);
+        return new SequenceEditCommand(Description, sequenceId, ctx => Apply(ctx, copy, style), ids) { HistoryLabelId = "AutoSubtitles" };
     }
 
     /// <summary>
@@ -407,13 +408,18 @@ internal static class AutoSubtitles
     /// <summary>«0:01,2–0:03,4», con coma decimal.</summary>
     public static string Range(Time start, Time end) => $"{Clock(start)}–{Clock(end)}";
 
+    internal static string Range(Time start, Time end, NumberFormatInfo format) => $"{Clock(start, format)}–{Clock(end, format)}";
+
     /// <summary>«0:01,2», en décimas, con coma decimal.</summary>
-    public static string Clock(Time t)
+    public static string Clock(Time t) => Clock(t, SpanishNumbers.Format);
+
+    private static string Clock(Time t, NumberFormatInfo format)
     {
         // En décimas enteras para que 59,96 s no salga «0:60,0».
         long tenths = (long)Math.Round(Math.Max(0, t.ToSeconds()) * 10, MidpointRounding.AwayFromZero);
         long minutes = tenths / 600;
-        return string.Create(SpanishNumbers.Format, $"{minutes}:{(tenths - (minutes * 600)) / 10.0:00.0}");
+        double seconds = (tenths - (minutes * 600)) / 10.0;
+        return minutes.ToString(format) + ":" + seconds.ToString("00.0", format);
     }
 
     /// <summary>Un segmento sin palabras: su texto repartido por largo en su tramo.</summary>

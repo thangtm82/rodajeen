@@ -9,7 +9,10 @@ namespace Rodaje.App.Views.Analysis;
 public sealed record QuickTool(string ActionId, string Label, string Glyph, string Help, string Group);
 
 /// <summary>Si la herramienta aplica a lo seleccionado y, si no, por qué (se dice en la ayuda y al pulsarla).</summary>
-public readonly record struct QuickToolState(bool Available, string? Reason);
+public readonly record struct QuickToolState(bool Available, string? Reason)
+{
+    internal string? ReasonKey { get; init; }
+}
 
 /// <summary>
 /// Las herramientas que se usan a cada rato (silencios, ritmo, voz, ruido, estabilizar, color, subtítulos, texto), sin
@@ -106,8 +109,8 @@ public static class QuickTools
             RemoveBackground when VideoTargets(project, sequence, selection, vision: true) is { Clips.Count: 0, Skipped: [var why, ..] } => No(why),
             Reframe when Locked(sequence, video!) is { } locked => No(locked),
             AutoSubtitles when Subtitles.AutoSubtitles.TargetClip(sequence, selection, HasAudio) is null =>
-                No("Selecciona un clip con voz (un video con sonido o un clip de audio)."),
-            AutoSubtitles when !subtitleModule => No("Hace falta el módulo «Subtítulos automáticos». Instálalo desde Complementos › Módulos de IA."),
+                No("Selecciona un clip con voz (un video con sonido o un clip de audio).") with { ReasonKey = "ChooseVoiceClip" },
+            AutoSubtitles when !subtitleModule => No("Hace falta el módulo «Subtítulos automáticos». Instálalo desde Complementos › Módulos de IA.") with { ReasonKey = "NeedsModule" },
             _ => Yes,
         };
     }
