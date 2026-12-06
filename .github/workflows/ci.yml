@@ -293,6 +293,14 @@ jobs:
       # Rodaje.App.Tests (el más grande, win-x64) no llegó a conectarse con vstest.console en los 90 s por omisión con los
       # otros tres ya corriendo (13-oct): «Test Run Aborted» sin ejecutar ni una prueba de ese proyecto. No es el
       # --blame-hang (10 min, mide pruebas ya en marcha); con 300 s un arranque lento espera en lugar de abortar.
+      - name: Windows portable preview (EN/ES and Unicode media)
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          RODAJE_FORZAR_WARP: '1'
+        run: |
+          & build/probar-preview-windows.ps1 -BuildDirectory dist/Rodaje -ReportDirectory TestResults/preview-win
+
       - name: Pruebas
         shell: pwsh
         env:
@@ -313,6 +321,7 @@ jobs:
             TestResults/app-*.log
             TestResults/app-arranque.txt
             TestResults/autoprueba-ci/**
+            TestResults/preview-win/*.txt
             TestResults/maquetacion/**
             dist/Rodaje/app/rodaje-error.txt
           if-no-files-found: ignore
