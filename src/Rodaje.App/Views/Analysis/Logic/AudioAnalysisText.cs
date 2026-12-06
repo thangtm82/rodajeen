@@ -26,5 +26,18 @@ internal sealed class AudioAnalysisText(UiText locale)
 
     internal string AudioReadError(string detail) => locale.Format("Analysis.Audio.ReadError", detail);
 
+    internal string VoiceTrack(string name) => locale.Format("Analysis.Audio.Ducking.TrackChoice", name);
+
+    internal string DuckingResult(int regions, double offsetDb, string method)
+    {
+        if (regions == 0)
+        {
+            return locale.Format("Analysis.Audio.Ducking.NoVoice", method);
+        }
+
+        return locale.Format("Analysis.Audio.Ducking." + (regions == 1 ? "OneRegion" : "Regions"),
+            regions, (-offsetDb).ToString("0", locale.NumberFormat), method);
+    }
+
     internal string SileroMethod(string moduleName) => locale.Format("Analysis.Audio.Silence.Silero", moduleName);
 }

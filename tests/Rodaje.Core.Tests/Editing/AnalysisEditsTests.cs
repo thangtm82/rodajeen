@@ -123,6 +123,42 @@ public sealed class AnalysisEditsTests
     }
 
     [Fact]
+    public void Repeated_ducking_adds_the_reduction_only_to_music_and_each_apply_is_undoable()
+    {
+        TrimFixture f = new TrimFixture().Add("a2", "music", "m2", 0, 200, 0).Add("a1", "voice", "m3", 0, 40, 25);
+        f.Sequence.AudioTracks.Add(new Track { Id = "revealTrack", Kind = TrackKind.Audio, Name = "Âm thanh" });
+        f.Add("revealTrack", "reveal", "m3", 0, 10, 35);
+        f.Clip("music").Effects.Add(new EffectInstance
+        {
+            Id = "fx",
+            Type = BuiltInEffects.Audio,
+            Parameters = new() { [BuiltInEffects.AudioParameters.GainDb] = new Parameter { Value = -3 } },
+        });
+        var undo = new UndoStack(f.Project);
+        SequenceSnapshot before = SequenceSnapshot.Capture(f.Sequence);
+        (Time, double)[] envelope = [(F(20), 0), (F(25), -12), (F(50), -12), (F(60), 0)];
+        double MusicAtReveal() => f.Clip("music").Effects[0].Parameters[BuiltInEffects.AudioParameters.GainDb].Evaluate(F(35));
+
+        Assert.Equal(-3, MusicAtReveal());
+        undo.Execute(Edits.Duck("seq", ["music"], envelope));
+        Assert.Equal(-15, MusicAtReveal());
+        SequenceSnapshot once = SequenceSnapshot.Capture(f.Sequence);
+        undo.Execute(Edits.Duck("seq", ["music"], envelope));
+        Assert.Equal(-27, MusicAtReveal());
+        Assert.Empty(f.Clip("voice").Effects);
+        Assert.Empty(f.Clip("reveal").Effects);
+        f.AssertClip("voice", 0, 40, 25);
+        f.AssertClip("reveal", 0, 10, 35);
+
+        Assert.True(undo.Undo());
+        Assert.Equal(-15, MusicAtReveal());
+        Assert.True(once.Matches(f.Sequence));
+        Assert.True(undo.Undo());
+        Assert.Equal(-3, MusicAtReveal());
+        Assert.True(before.Matches(f.Sequence));
+    }
+
+    [Fact]
     public void Ducking_creates_the_audio_effect_and_keeps_a_clip_edge_that_starts_ducked()
     {
         TrimFixture f = new TrimFixture().Add("a2", "music", "m2", 50, 150, 10);

@@ -67,6 +67,6 @@ public static partial class Edits
             {
                 AnalysisEdits.ApplyGainOffsets(ctx, clip, copy);
             }
-        }, ids);
+        }, ids) { HistoryLabelId = "AnalysisDucking" };
     }
 }
