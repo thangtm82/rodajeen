@@ -466,10 +466,10 @@ internal sealed partial class TitleBar : UserControl
         link.Click += (_, _) => OpenUpstream();
         string? version = typeof(TitleBar).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var name = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        name.Children.Add(new TextBlock { Text = "Rodaje", Style = ThemeResources.Style("SubtitleTextStyle") });
-        name.Children.Add(new TextBlock { Text = $"Editor de video para Windows · versión {version}", Style = ThemeResources.Style("LabelTextStyle"), IsTextSelectionEnabled = true });
+        name.Children.Add(new TextBlock { Text = "RodajeEN", Style = ThemeResources.Style("SubtitleTextStyle") });
+        name.Children.Add(new TextBlock { Text = UiText.Current.Format("Shell.About.Version", version ?? ""), Style = ThemeResources.Style("LabelTextStyle"), IsTextSelectionEnabled = true });
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
-        header.Children.Add(new AppLogo { Detailed = true, Width = 64, Height = 64 });
+        header.Children.Add(new AppLogo { Width = 64, Height = 64 });
         header.Children.Add(name);
         var body = new StackPanel { Spacing = 12, MaxWidth = 460 };
         body.Children.Add(header);

@@ -16,7 +16,7 @@
     xmlns:mixer="using:Rodaje.App.Views.Mixer"
     xmlns:history="using:Rodaje.App.Views.Inspector.History"
     xmlns:jobs="using:Rodaje.App.Views.Inspector.Jobs"
-    Title="Rodaje">
+    Title="RodajeEN">
 
     <Grid x:Name="Root" Background="{StaticResource BackgroundBrush}" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
         <Grid.RowDefinitions>

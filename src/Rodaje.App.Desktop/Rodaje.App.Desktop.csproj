@@ -14,11 +14,13 @@
     <UnoSingleProject>true</UnoSingleProject>
     <RootNamespace>Rodaje.App</RootNamespace>
     <AssemblyName>rodaje</AssemblyName>
-    <ApplicationTitle>Rodaje</ApplicationTitle>
-    <ApplicationId>io.github.dathinel.rodaje</ApplicationId>
+    <ApplicationTitle>RodajeEN</ApplicationTitle>
+    <Product>RodajeEN</Product>
+    <AssemblyTitle>RodajeEN editor</AssemblyTitle>
+    <ApplicationId>io.github.thangtm82.rodajeen</ApplicationId>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationPublisher>Dathinel</ApplicationPublisher>
+    <ApplicationPublisher>thangtm82</ApplicationPublisher>
     <UnoFeatures>Skia;</UnoFeatures>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
