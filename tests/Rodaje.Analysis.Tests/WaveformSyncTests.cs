@@ -44,6 +44,7 @@ public sealed class WaveformSyncTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(0, 48_000 * 2, 12, 8)] // recorte de la misma toma, dos segundos después
     [InlineData(48_000 * 3, 48_000 * 10, 30, 25)] // la otra empezó 7 s después
     [InlineData(48_000 * 20, 48_000 * 2 + 37, 40, 30)] // la otra empezó antes, con un desfase que no es múltiplo del bloque
     [InlineData(48_000 * 5, 48_000 * 5 + 1, 20, 20)] // una sola muestra

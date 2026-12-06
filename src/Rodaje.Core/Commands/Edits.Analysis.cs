@@ -49,7 +49,8 @@ public static partial class Edits
         IIdGenerator? ids = null)
     {
         (string, Time)[] copy = [.. offsets];
-        return new("Sincronizar por el sonido", sequenceId, ctx => AnalysisEdits.AlignByAudio(ctx, referenceClipId, copy), ids);
+        return new("Sincronizar por el sonido", sequenceId, ctx => AnalysisEdits.AlignByAudio(ctx, referenceClipId, copy), ids)
+            { HistoryLabelId = "AnalysisSyncAudio" };
     }
 
     /// <summary>Bajar música bajo la voz (ducking): la misma envolvente en cada clip de música, en un solo paso.</summary>
