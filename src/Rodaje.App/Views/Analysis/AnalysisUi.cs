@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Rodaje.Analysis;
@@ -13,13 +14,14 @@ internal static class AnalysisUi
 {
     public const double PreviewWidth = 460;
 
-    public static ContentDialog Dialog(XamlRoot root, string title, string primary, UIElement content, AnalysisApplyPhase initialPhase = AnalysisApplyPhase.Blocked) => new()
+    public static ContentDialog Dialog(XamlRoot root, string title, string primary, UIElement content, AnalysisApplyPhase initialPhase = AnalysisApplyPhase.Blocked,
+        string closeText = "Cancelar") => new()
     {
         XamlRoot = root,
         Title = title,
         Content = content,
         PrimaryButtonText = primary,
-        CloseButtonText = "Cancelar",
+        CloseButtonText = closeText,
         DefaultButton = ContentDialogButton.Primary,
         IsPrimaryButtonEnabled = AnalysisApplyState.IsEnabled(initialPhase),
     };
@@ -29,6 +31,7 @@ internal static class AnalysisUi
     {
         var text = new TextBlock { Text = $"{label}: {format(value)}" };
         var slider = new Slider { Minimum = min, Maximum = max, Value = value, StepFrequency = step, IsThumbToolTipEnabled = false, Width = PreviewWidth };
+        AutomationProperties.SetName(slider, label);
         slider.ValueChanged += (_, e) =>
         {
             text.Text = $"{label}: {format(e.NewValue)}";

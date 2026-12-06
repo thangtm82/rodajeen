@@ -1,10 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Rodaje.Analysis;
 using Rodaje.Analysis.Rhythm;
 using Rodaje.App.Services;
 using Rodaje.App.Services.LongActions;
-using Rodaje.App.Services.Format;
+using Rodaje.App.Localization;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.Core.Commands;
@@ -22,27 +23,31 @@ internal static class RhythmDialog
 {
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
+        UiText locale = UiText.Current;
+        var text = new AudioAnalysisText(locale);
+        string title = QuickTools.AnalysisLabel(locale, "analysis.beats");
         EditorSession session = services.Session;
         if (ClipAudioSource.SelectedAudioClip(session) is not { } clip || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, "Detectar ritmo", "Selecciona el clip de música.");
+            session.Notify(NotificationSeverity.Informational, title, locale.Get("Analysis.Quick.ChooseMusic"));
             return;
         }
 
         var panel = new StackPanel { Spacing = 8, Width = AnalysisUi.PreviewWidth };
-        var status = new TextBlock { Text = "Analizando el audio…", TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = text.Get("Working"), TextWrapping = TextWrapping.Wrap };
         var progress = new ProgressBar { Maximum = 1, Width = AnalysisUi.PreviewWidth };
         Canvas preview = AnalysisUi.Preview();
-        var markers = new CheckBox { Content = "Poner un marcador en cada pulso", IsChecked = true };
-        var cut = new CheckBox { Content = "Cortar el clip al ritmo" };
+        var markers = new CheckBox { Content = text.Get("Rhythm.Markers"), IsChecked = true };
+        var cut = new CheckBox { Content = text.Get("Rhythm.Cut") };
         IReadOnlyList<string> others = RhythmClips.Montage(session.Sequence, session.SelectedClipIds, clip);
         var fit = new CheckBox
         {
-            Content = others.Count == 1 ? "Ajustar al ritmo el otro clip seleccionado" : $"Ajustar al ritmo los otros {others.Count} clips seleccionados",
+            Content = text.FitLabel(others.Count),
             Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed,
         };
-        ToolTipService.SetToolTip(fit, "Cada clip termina en el pulso que toca y lo que sigue se corre, así los cortes caen en la música. Un clip no crece más allá de su material. Los clips de audio sueltos (otra música, la voz) no se ajustan.");
-        var every = new ComboBox { ItemsSource = new[] { "cada pulso", "cada 2 pulsos", "cada 4 pulsos (compás)", "cada 8 pulsos" }, SelectedIndex = 2 };
+        ToolTipService.SetToolTip(fit, text.Get("Rhythm.FitHelp"));
+        var every = new ComboBox { ItemsSource = new[] { text.Get("Rhythm.EveryBeat"), text.Get("Rhythm.EveryTwo"), text.Get("Rhythm.EveryFour"), text.Get("Rhythm.EveryEight") }, SelectedIndex = 2 };
+        AutomationProperties.SetName(every, text.Get("Rhythm.Interval"));
         panel.Children.Add(status);
         panel.Children.Add(progress);
         panel.Children.Add(preview);
@@ -51,7 +56,7 @@ internal static class RhythmDialog
         panel.Children.Add(fit);
         panel.Children.Add(every);
 
-        ContentDialog dialog = AnalysisUi.Dialog(root, "Detectar ritmo", "Aplicar", panel);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, text.Get("Apply"), panel, closeText: text.Get("Cancel"));
         var envelope = new OnsetEnvelope(ClipAudioSource.SampleRate, ClipAudioSource.Channels);
         BeatAnalysis? result = null;
         using var cancel = new CancellationTokenSource();
@@ -74,7 +79,7 @@ internal static class RhythmDialog
 
         List<Time> beats = [.. result.Beats.Select(b => ClipAudioMap.ToTimeline(clip, b))];
         int step = 1 << Math.Max(0, every.SelectedIndex);
-        session.BeginGesture("Ritmo");
+        session.BeginGesture("Ritmo", "AnalysisRhythm");
         try
         {
             if (markers.IsChecked == true)
@@ -99,28 +104,25 @@ internal static class RhythmDialog
 
         if (fit.IsChecked == true && others.Count > 0)
         {
-            session.Notify(NotificationSeverity.Success, "Montaje al ritmo",
-                others.Count == 1 ? "El clip termina en el pulso que le toca." : $"{others.Count} clips terminan en el pulso que les toca; Ctrl+Z deshace todo.");
+            session.Notify(NotificationSeverity.Success, text.Get("Rhythm.Montage"), text.FitResult(others.Count));
         }
 
         async Task Analyze()
         {
             try
             {
-                await ClipAudioSource.AnalyzeAsync(session, clip, envelope, new Progress<double>(p => scope?.Report(progress.Value = p, "Analizando el audio…")), cancel.Token);
+                await ClipAudioSource.AnalyzeAsync(session, clip, envelope, new Progress<double>(p => scope?.Report(progress.Value = p, text.Get("Working"))), cancel.Token);
                 result = await Task.Run(() => BeatTracker.Track(envelope), cancel.Token);
                 progress.Visibility = Visibility.Collapsed;
-                scope?.Report(1, "Análisis listo");
+                scope?.Report(1, text.Get("Ready"));
                 double width = Math.Max(0.02, result.Duration / AnalysisUi.PreviewWidth);
                 AnalysisUi.DrawRanges(preview, result.Duration, result.Beats.Select(b => new TimeRange(b, b + width)), ThemeResources.Color("BeatMarkColor"));
-                status.Text = result.Beats.Count == 0
-                    ? "No se encontró un pulso regular en este clip."
-                    : string.Create(SpanishNumbers.Format, $"Tempo: {result.Bpm:0.0} BPM · {result.Beats.Count} pulsos.");
+                status.Text = text.BeatResult(result);
                 dialog.IsPrimaryButtonEnabled = result.Beats.Count > 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                status.Text = $"No se pudo leer el audio: {ex.Message}";
+                status.Text = text.AudioReadError(ex.Message);
                 progress.Visibility = Visibility.Collapsed;
             }
         }

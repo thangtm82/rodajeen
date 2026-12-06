@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Rodaje.Analysis;
 using Rodaje.Analysis.Ducking;
+using Rodaje.App.Views.Analysis;
 using Rodaje.Modules.Protocol;
 
 namespace Rodaje.App.Services.Modules;
@@ -52,6 +53,11 @@ public sealed class ModuleVoiceDetector : IVoiceActivityDetector
             : baseline;
     }
 
+    internal string DisplayMethod(IVoiceActivitySession result, AudioAnalysisText text) =>
+        result is Session { UsedModel: true } session ? text.SileroMethod(session.ModuleName)
+        : _fallback is EnergyVoiceDetector ? text.Get("Silence.VoiceBand")
+        : result.MethodName;
+
     private sealed class Session(ModuleVoiceDetector owner, ModuleDescriptor module, IVoiceActivitySession baseline, int sampleRate, int channels)
         : IVoiceActivitySession
     {
@@ -65,7 +71,11 @@ public sealed class ModuleVoiceDetector : IVoiceActivityDetector
 
         public int Channels => channels;
 
-        public string MethodName { get; private set; } = $"{module.Name}: voz con Silero VAD";
+        public string ModuleName => module.Name;
+
+        public bool UsedModel { get; private set; } = true;
+
+        public string MethodName => UsedModel ? $"{module.Name}: voz con Silero VAD" : owner._fallback.Name;
 
         private long Samples => ((long)(_blocks.Count - 1) * BlockSamples) + _filled;
 
@@ -105,7 +115,7 @@ public sealed class ModuleVoiceDetector : IVoiceActivityDetector
             long samples = _blocks.Count == 0 ? 0 : Samples;
             if (samples < WindowSamples)
             {
-                MethodName = owner._fallback.Name;
+                UsedModel = false;
                 return await baseline.FinishAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -117,7 +127,7 @@ public sealed class ModuleVoiceDetector : IVoiceActivityDetector
             {
                 // El aviso lo da el ModuleManager; el análisis sigue con el detector de energía.
                 cancellationToken.ThrowIfCancellationRequested();
-                MethodName = owner._fallback.Name;
+                UsedModel = false;
                 return await baseline.FinishAsync(cancellationToken).ConfigureAwait(false);
             }
         }

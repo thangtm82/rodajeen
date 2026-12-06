@@ -6,7 +6,7 @@ using Rodaje.Analysis.Silence;
 using Rodaje.App.Services;
 using Rodaje.App.Services.LongActions;
 using Rodaje.App.Services.Modules;
-using Rodaje.App.Services.Format;
+using Rodaje.App.Localization;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.Core.Commands;
@@ -25,23 +25,27 @@ internal static class SilenceDialog
 
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
+        UiText locale = UiText.Current;
+        var text = new AudioAnalysisText(locale);
+        string title = QuickTools.AnalysisLabel(locale, "analysis.silences");
         EditorSession session = services.Session;
         if (ClipAudioSource.SelectedAudioClip(session) is not { } clip || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, "Quitar silencios", "Selecciona un clip con sonido.");
+            session.Notify(NotificationSeverity.Informational, title, locale.Get("Analysis.Quick.ChooseAudio"));
             return;
         }
 
         var panel = new StackPanel { Spacing = 2, Width = AnalysisUi.PreviewWidth };
-        var status = new TextBlock { Text = "Analizando el audio…", TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = text.Get("Working"), TextWrapping = TextWrapping.Wrap };
         var progress = new ProgressBar { Maximum = 1, Width = AnalysisUi.PreviewWidth };
         Canvas preview = AnalysisUi.Preview();
         panel.Children.Add(status);
         panel.Children.Add(progress);
         panel.Children.Add(preview);
 
-        bool useVad = Detector is ModuleVoiceDetector moduleDetector && moduleDetector.UsesModuleAt(ClipAudioSource.SampleRate);
-        string method = useVad ? ((ModuleVoiceDetector)Detector).MethodName(ClipAudioSource.SampleRate) : "Energía del nivel de audio";
+        ModuleVoiceDetector? moduleDetector = Detector as ModuleVoiceDetector;
+        bool useVad = moduleDetector?.UsesModuleAt(ClipAudioSource.SampleRate) == true;
+        string method = text.Get("Silence.AudioLevel");
         (Time sourceIn, Time sourceOut) = ClipAudioMap.SourceWindow(clip);
         double duration = (sourceOut - sourceIn).ToSeconds();
         var envelope = new LevelEnvelope(ClipAudioSource.SampleRate, ClipAudioSource.Channels);
@@ -50,7 +54,7 @@ internal static class SilenceDialog
         bool ready = false;
         var options = new SilenceOptions();
         Slider? threshold = null, minimum = null, margin = null;
-        ContentDialog dialog = AnalysisUi.Dialog(root, "Quitar silencios", "Quitar", panel);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, text.Get("Silence.Remove"), panel, closeText: text.Get("Cancel"));
         void Refresh()
         {
             if (!ready || (!useVad && threshold is null) || minimum is null || margin is null)
@@ -69,18 +73,17 @@ internal static class SilenceDialog
                 ? SilenceDetector.Detect(envelope, options)
                 : SilenceDetector.DetectFromVoice(voice, duration, options);
             AnalysisUi.DrawRanges(preview, result.Duration, result.Cuts, ThemeResources.Color("CutMarkColor"));
-            status.Text = string.Create(SpanishNumbers.Format,
-                $"{result.Cuts.Count} {(result.Cuts.Count == 1 ? "tramo" : "tramos")}; el clip pasa de {AnalysisUi.Sec(result.Duration)} a {AnalysisUi.Sec(result.Duration - result.CutSeconds)}. Detección: {method}.");
+            status.Text = text.SilenceResult(result, method);
             dialog.IsPrimaryButtonEnabled = result.Cuts.Count > 0;
         }
 
         if (!useVad)
         {
-            threshold = AnalysisUi.Slider(panel, "Umbral bajo el nivel de la voz", -60, -10, options.ThresholdDb, 1, AnalysisUi.Db, Refresh);
+            threshold = AnalysisUi.Slider(panel, text.Get("Silence.Threshold"), -60, -10, options.ThresholdDb, 1, AnalysisUi.Db, Refresh);
         }
-        minimum = AnalysisUi.Slider(panel, "Silencio más corto que se quita", 0.1, 3, options.MinimumSilence, 0.05, AnalysisUi.Sec, Refresh);
-        margin = AnalysisUi.Slider(panel, "Margen que se deja a cada lado", 0, 0.5, options.PaddingBefore, 0.01, AnalysisUi.Ms, Refresh);
-        var ripple = new CheckBox { Content = "Cerrar los huecos (ripple)", IsChecked = true };
+        minimum = AnalysisUi.Slider(panel, text.Get("Silence.Minimum"), 0.1, 3, options.MinimumSilence, 0.05, text.Seconds, Refresh);
+        margin = AnalysisUi.Slider(panel, text.Get("Silence.Padding"), 0, 0.5, options.PaddingBefore, 0.01, AnalysisUi.Ms, Refresh);
+        var ripple = new CheckBox { Content = text.Get("Silence.Ripple"), IsChecked = true };
         panel.Children.Add(ripple);
 
         using var cancel = new CancellationTokenSource();
@@ -108,25 +111,25 @@ internal static class SilenceDialog
         {
             try
             {
-                if (useVad)
+                if (useVad && moduleDetector is not null)
                 {
-                    IVoiceActivitySession detection = Detector.Begin(ClipAudioSource.SampleRate, ClipAudioSource.Channels);
-                    await ClipAudioSource.AnalyzeAsync(session, clip, detection, new Progress<double>(p => scope?.Report(progress.Value = p, "Analizando el audio…")), cancel.Token);
+                    IVoiceActivitySession detection = moduleDetector.Begin(ClipAudioSource.SampleRate, ClipAudioSource.Channels);
+                    await ClipAudioSource.AnalyzeAsync(session, clip, detection, new Progress<double>(p => scope?.Report(progress.Value = p, text.Get("Working"))), cancel.Token);
                     voice = await detection.FinishAsync(cancel.Token);
-                    method = detection.MethodName;
+                    method = moduleDetector.DisplayMethod(detection, text);
                 }
                 else
                 {
-                    await ClipAudioSource.AnalyzeAsync(session, clip, envelope, new Progress<double>(p => scope?.Report(progress.Value = p, "Analizando el audio…")), cancel.Token);
+                    await ClipAudioSource.AnalyzeAsync(session, clip, envelope, new Progress<double>(p => scope?.Report(progress.Value = p, text.Get("Working"))), cancel.Token);
                 }
                 progress.Visibility = Visibility.Collapsed;
-                scope?.Report(1, "Análisis listo");
+                scope?.Report(1, text.Get("Ready"));
                 ready = true;
                 Refresh();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                status.Text = $"No se pudo leer el audio: {ex.Message}";
+                status.Text = text.AudioReadError(ex.Message);
                 progress.Visibility = Visibility.Collapsed;
             }
         }

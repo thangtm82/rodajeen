@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.LongActions;
@@ -35,8 +36,8 @@ internal static partial class AnalysisCommands
         ArgumentNullException.ThrowIfNull(services);
         IDisposable[] bindings =
         [
-            router.Bind(RemoveSilences, () => Run(services, RemoveSilences, "Quitar silencios", scope => SilenceDialog.ShowAsync(services, scope))),
-            router.Bind(DetectBeats, () => Run(services, DetectBeats, "Detectar ritmo", scope => RhythmDialog.ShowAsync(services, scope))),
+            router.Bind(RemoveSilences, () => Run(services, RemoveSilences, QuickTools.AnalysisLabel(UiText.Current, RemoveSilences), scope => SilenceDialog.ShowAsync(services, scope))),
+            router.Bind(DetectBeats, () => Run(services, DetectBeats, QuickTools.AnalysisLabel(UiText.Current, DetectBeats), scope => RhythmDialog.ShowAsync(services, scope))),
             router.Bind(Ducking, () => Run(services, Ducking, DuckingDialog.Title, scope => DuckingDialog.ShowAsync(services, scope))),
             router.Bind(SyncAudio, () => Run(services, SyncAudio, AudioSyncAction.Title, scope => AudioSyncAction.RunAsync(services, scope))),
             router.Bind(Stabilize, () => Run(services, Stabilize, "Estabilizar", scope => StabilizeDialog.ShowAsync(services, scope))),

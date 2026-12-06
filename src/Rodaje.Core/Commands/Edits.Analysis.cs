@@ -16,7 +16,8 @@ public static partial class Edits
         IIdGenerator? ids = null)
     {
         (Time, Time)[] copy = [.. spans];
-        return new("Quitar silencios", sequenceId, ctx => AnalysisEdits.RemoveSpans(ctx, clipId, copy, ripple, scope), ids);
+        return new("Quitar silencios", sequenceId, ctx => AnalysisEdits.RemoveSpans(ctx, clipId, copy, ripple, scope), ids)
+            { HistoryLabelId = "AnalysisRemoveSilences" };
     }
 
     /// <summary>Marcadores en los pulsos detectados.</summary>
