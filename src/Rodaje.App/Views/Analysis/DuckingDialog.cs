@@ -1,10 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Rodaje.Analysis;
 using Rodaje.Analysis.Ducking;
 using Rodaje.App.Services;
 using Rodaje.App.Services.LongActions;
-using Rodaje.App.Services.Format;
+using Rodaje.App.Localization;
+using Rodaje.App.Services.Modules;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 using Rodaje.Core.Commands;
@@ -19,17 +21,18 @@ namespace Rodaje.App.Views.Analysis;
 /// </summary>
 internal static class DuckingDialog
 {
-    public const string Title = "Bajar música bajo la voz";
-
     /// <summary>El detector; cuando exista el módulo VAD se elige aquí sin tocar el resto.</summary>
     internal static IVoiceActivityDetector Detector { get; set; } = new EnergyVoiceDetector();
 
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
+        UiText locale = UiText.Current;
+        var text = new AudioAnalysisText(locale);
+        string title = QuickTools.AnalysisLabel(locale, AnalysisCommands.Ducking);
         EditorSession session = services.Session;
         if (ClipAudioSource.SelectedAudioClip(session) is not { } music || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, Title, "Selecciona el clip de música.");
+            session.Notify(NotificationSeverity.Informational, title, locale.Get("Analysis.Quick.ChooseMusic"));
             return;
         }
 
@@ -37,16 +40,18 @@ internal static class DuckingDialog
         List<Track> voiceTracks = [.. session.Sequence.AllTracks.Where(t => t != musicTrack && VoiceClips(session, t, music).Count > 0)];
         if (voiceTracks.Count == 0)
         {
-            session.Notify(NotificationSeverity.Informational, Title, "No hay otra pista con sonido debajo de la música.");
+            session.Notify(NotificationSeverity.Informational, title, locale.Get("Analysis.Quick.NeedsOverlappingVoice"));
             return;
         }
 
         var panel = new StackPanel { Spacing = 2, Width = AnalysisUi.PreviewWidth };
-        var trackBox = new ComboBox { ItemsSource = voiceTracks.Select(t => $"Voz en «{t.Name}»").ToList(), SelectedIndex = 0, Width = AnalysisUi.PreviewWidth };
-        var status = new TextBlock { Text = "Analizando la voz…", TextWrapping = TextWrapping.Wrap };
+        var trackBox = new ComboBox { ItemsSource = voiceTracks.Select(t => text.VoiceTrack(t.Name)).ToList(), SelectedIndex = 0, Width = AnalysisUi.PreviewWidth };
+        var status = new TextBlock { Text = text.Get("Ducking.Working"), TextWrapping = TextWrapping.Wrap };
         var progress = new ProgressBar { Maximum = 1, Width = AnalysisUi.PreviewWidth };
         Canvas preview = AnalysisUi.Preview();
+        AutomationProperties.SetName(trackBox, text.Get("Ducking.VoiceTrack"));
         panel.Children.Add(trackBox);
+        panel.Children.Add(new TextBlock { Text = text.Get("Ducking.AdditiveHelp"), TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(status);
         panel.Children.Add(progress);
         panel.Children.Add(preview);
@@ -70,14 +75,14 @@ internal static class DuckingDialog
             plan = DuckingPlanner.Plan(voice, options);
             IEnumerable<TimeRange> ducked = plan.Chunk(4).Where(c => c.Length == 4).Select(c => new TimeRange(c[0].Time - origin, c[3].Time - origin));
             AnalysisUi.DrawRanges(preview, length, ducked, ThemeResources.Color("VoiceMarkColor"));
-            status.Text = string.Create(SpanishNumbers.Format, $"{voice.Count} tramos de voz; la música baja {-options.ReductionDb:0} dB en cada uno. Detección: {method}.");
+            status.Text = text.DuckingResult(voice.Count, options.ReductionDb, method);
         }
 
-        reduction = AnalysisUi.Slider(panel, "Cuánto baja la música", -30, -3, options.ReductionDb, 1, AnalysisUi.Db, Refresh);
-        anticipation = AnalysisUi.Slider(panel, "Baja antes de la voz", DuckingOptions.MinimumAnticipation, 0.5, options.Anticipation, 0.01, AnalysisUi.Ms, Refresh);
-        release = AnalysisUi.Slider(panel, "Vuelve a subir en", 0.1, 2, options.Release, 0.05, AnalysisUi.Sec, Refresh);
+        reduction = AnalysisUi.Slider(panel, text.Get("Ducking.Reduction"), -30, -3, options.ReductionDb, 1, AnalysisUi.Db, Refresh);
+        anticipation = AnalysisUi.Slider(panel, text.Get("Ducking.Anticipation"), DuckingOptions.MinimumAnticipation, 0.5, options.Anticipation, 0.01, AnalysisUi.Ms, Refresh);
+        release = AnalysisUi.Slider(panel, text.Get("Ducking.Release"), 0.1, 2, options.Release, 0.05, text.Seconds, Refresh);
 
-        ContentDialog dialog = AnalysisUi.Dialog(root, Title, "Aplicar", panel);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, text.Get("Apply"), panel, closeText: text.Get("Cancel"));
         CancellationTokenSource cancel = new();
         Task analysis = Analyze(voiceTracks[0], cancel.Token);
         trackBox.SelectionChanged += (_, _) =>
@@ -94,7 +99,7 @@ internal static class DuckingDialog
         await cancel.CancelAsync();
         try
         {
-            await services.LongActions.ShowCancellingAsync(Title, analysis, scope);
+            await services.LongActions.ShowCancellingAsync(title, analysis, scope);
         }
         catch (OperationCanceledException)
         {
@@ -118,19 +123,25 @@ internal static class DuckingDialog
             try
             {
                 progress.Visibility = Visibility.Visible;
-                status.Text = "Analizando la voz…";
+                status.Text = text.Get("Ducking.Working");
                 List<Clip> clips = VoiceClips(session, track, music);
                 var found = new List<TimeRange>();
                 for (int i = 0; i < clips.Count; i++)
                 {
                     Clip clip = clips[i];
-                    IVoiceActivitySession detection = Detector.Begin(ClipAudioSource.SampleRate, ClipAudioSource.Channels);
+                    IVoiceActivityDetector detector = Detector;
+                    IVoiceActivitySession detection = detector.Begin(ClipAudioSource.SampleRate, ClipAudioSource.Channels);
                     int index = i;
-                    await ClipAudioSource.AnalyzeAsync(session, clip, detection, new Progress<double>(p => scope?.Report(progress.Value = (index + p) / clips.Count, "Buscando la voz…")), token);
+                    await ClipAudioSource.AnalyzeAsync(session, clip, detection, new Progress<double>(p => scope?.Report(progress.Value = (index + p) / clips.Count, text.Get("Ducking.FindingVoice"))), token);
                     // Con el módulo de IA, aquí puede arrancar (hasta 30 s en frío): la barra se mueve sin porcentaje.
                     progress.IsIndeterminate = true;
                     IReadOnlyList<TimeRange> ranges = await detection.FinishAsync(token);
-                    method = detection.MethodName;
+                    method = detector switch
+                    {
+                        ModuleVoiceDetector module => module.DisplayMethod(detection, text),
+                        EnergyVoiceDetector => text.Get("Silence.VoiceBand"),
+                        _ => detection.MethodName,
+                    };
                     progress.IsIndeterminate = false;
                     foreach (TimeRange r in ranges)
                     {
@@ -142,14 +153,14 @@ internal static class DuckingDialog
                 token.ThrowIfCancellationRequested();
                 voice = TimeRange.Merge(found);
                 progress.Visibility = Visibility.Collapsed;
-                scope?.Report(1, "Análisis listo");
+                scope?.Report(1, text.Get("Ready"));
                 ready = true;
                 Refresh();
                 dialog.IsPrimaryButtonEnabled = plan.Count > 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                status.Text = $"No se pudo leer el audio: {ex.Message}";
+                status.Text = text.AudioReadError(ex.Message);
                 progress.Visibility = Visibility.Collapsed;
             }
         }

@@ -47,4 +47,19 @@ public sealed class AudioAnalysisLocalizationTests
         Assert.Equal(history, HistoryText.CommandCaption(command).Display(ui, command.Description));
     }
 
+    [Theory]
+    [InlineData("en", "Voice on “Giọng đọc”", "1 speech region; lower the music by 12 dB. Detection: VAD.", "Duck music under voice")]
+    [InlineData("es", "Voz en «Giọng đọc»", "1 tramo de voz; la música baja 12 dB. Detección: VAD.", "Bajar música bajo la voz")]
+    public void DuckingLocalizesTheReductionAndTrackLabelButKeepsTheCommandDescription(
+        string locale, string track, string result, string history)
+    {
+        var ui = new UiText(locale);
+        var text = new AudioAnalysisText(ui);
+        Assert.Equal(track, text.VoiceTrack("Giọng đọc"));
+        Assert.Equal(result, text.DuckingResult(1, -12, "VAD"));
+        Assert.Contains("VAD", text.DuckingResult(0, -12, "VAD"), StringComparison.Ordinal);
+        SequenceEditCommand command = Edits.Duck("seq", ["music"], [(Time.Zero, -12d)]);
+        Assert.Equal("Bajar música bajo la voz", command.Description);
+        Assert.Equal(history, HistoryText.CommandCaption(command).Display(ui, command.Description));
+    }
 }
