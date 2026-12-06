@@ -92,8 +92,6 @@ internal sealed partial class PreferencesView : UserControl
 
     public string PrefCacheFolder => _pageDisplay.Get("CacheFolder");
 
-    public string PrefCacheFolderHint => Rodaje.Media.RenderCache.RenderCacheStore.DefaultDirectory;
-
     public string PrefCacheLimit => _pageDisplay.Get("CacheLimit");
 
     public string PrefClearCache => _pageDisplay.Get("ClearCache");
@@ -235,6 +233,7 @@ internal sealed partial class PreferencesView : UserControl
         _profileDisplay = new PersonalProfileText(_uiText);
         _collabDisplay = new CollabPreferencesText(_uiText);
         InitializeComponent();
+        RenderCacheFolderBox.PlaceholderText = Rodaje.Media.RenderCache.RenderCacheStore.DefaultDirectory;
         StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
         RenderCacheCapBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
