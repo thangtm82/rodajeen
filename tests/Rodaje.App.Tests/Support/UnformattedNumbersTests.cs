@@ -143,10 +143,13 @@ public class UnformattedNumbersTests
     [Fact]
     public void LaVigilanciaLeeLasVistasYLosServicios()
     {
-        // Si la ruta cambiara y no leyera nada, la vigilancia pasaría siempre: el diálogo de estabilizar tiene P0 y 0.0.
-        string stabilize = Path.Combine(RepositoryRoot(), "src", "Rodaje.App", "Views", "Analysis", "StabilizeDialog.cs");
+        // Los porcentajes de estabilización se formatean en la proyección de texto del diálogo.
+        const string file = "StabilizeText.cs";
+        string stabilize = Path.Combine(RepositoryRoot(), "src", "Rodaje.App", "Views", "Analysis", "Logic", file);
         string[] lines = File.ReadAllLines(stabilize);
-        Assert.Contains(lines, l => NumericHole.IsMatch(l));
+        string percent = Assert.Single(lines, line => line.Contains(".ToString(\"P0\", locale.NumberFormat)", StringComparison.Ordinal));
+        Assert.False(IsOffending(file, [percent], 0));
+        Assert.True(IsOffending(file, [percent.Replace(", locale.NumberFormat", "", StringComparison.Ordinal)], 0));
         Assert.True(Directory.Exists(Path.Combine(RepositoryRoot(), "src", "Rodaje.App", "Services")));
     }
 

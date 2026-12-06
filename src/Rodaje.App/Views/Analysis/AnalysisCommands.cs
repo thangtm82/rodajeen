@@ -40,7 +40,7 @@ internal static partial class AnalysisCommands
             router.Bind(DetectBeats, () => Run(services, DetectBeats, QuickTools.AnalysisLabel(UiText.Current, DetectBeats), scope => RhythmDialog.ShowAsync(services, scope))),
             router.Bind(Ducking, () => Run(services, Ducking, QuickTools.AnalysisLabel(UiText.Current, Ducking), scope => DuckingDialog.ShowAsync(services, scope))),
             router.Bind(SyncAudio, () => Run(services, SyncAudio, QuickTools.AnalysisLabel(UiText.Current, SyncAudio), scope => AudioSyncAction.RunAsync(services, scope))),
-            router.Bind(Stabilize, () => Run(services, Stabilize, "Estabilizar", scope => StabilizeDialog.ShowAsync(services, scope))),
+            router.Bind(Stabilize, () => Run(services, Stabilize, new StabilizeText(UiText.Current).Get("Title"), scope => StabilizeDialog.ShowAsync(services, scope))),
             router.Bind(AutoColor, () => Run(services, AutoColor, "Color automático", scope => AutoColorAction.RunAsync(services.Session, levels: true, scope), canCancel: true)),
             router.Bind(WhiteBalance, () => Run(services, WhiteBalance, "Balance de blancos automático",
                 scope => AutoColorAction.RunAsync(services.Session, levels: false, scope), canCancel: true)),
