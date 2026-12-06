@@ -388,20 +388,69 @@ public sealed class ThemeStore
         }
 
         Directory.CreateDirectory(Folder);
-        AppDataPaths.WriteAllTextAtomic(Path.Combine(Folder, Themes.FileName(theme.Name)), Themes.Serialize(theme));
+        string[] entries = ThemeEntries();
+        string path = StoredPath(theme.Name, entries) ?? FreePath(theme.Name, entries);
+        AppDataPaths.WriteAllTextAtomic(path, Themes.Serialize(theme));
         Own.RemoveAll(t => string.Equals(t.Name, theme.Name, StringComparison.OrdinalIgnoreCase));
         Own.Add(theme);
     }
 
     public bool Delete(string name)
     {
-        string path = Path.Combine(Folder, Themes.FileName(name));
-        if (File.Exists(path))
+        if (StoredPath(name, ThemeEntries()) is { } path)
         {
             File.Delete(path);
         }
 
         return Own.RemoveAll(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) > 0;
+    }
+
+    private string[] ThemeEntries() => Directory.Exists(Folder)
+        ? Directory.EnumerateFileSystemEntries(Folder, "*" + Themes.Extension)
+            .Order(StringComparer.OrdinalIgnoreCase).ThenBy(path => path, StringComparer.Ordinal).ToArray()
+        : [];
+
+    // The name inside the file owns the path; a sanitized filename alone cannot identify the palette.
+    // Leave unreadable files and folders reserved rather than overwrite or delete them.
+    private static string? StoredPath(string name, IEnumerable<string> entries)
+    {
+        string owner = Themes.CleanName(name) ?? name;
+        foreach (string path in entries)
+        {
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            try
+            {
+                ThemeDefinition? stored = Themes.Parse(SafeText.ReadAllTextStrict(path));
+                if (stored is not null && string.Equals(stored.Name, owner, StringComparison.OrdinalIgnoreCase))
+                {
+                    return path;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
+            {
+                // No ownership can be established; do not use this file.
+            }
+        }
+
+        return null;
+    }
+
+    private string FreePath(string themeName, IEnumerable<string> entries)
+    {
+        var occupied = entries.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string fileName = Themes.FileName(themeName);
+        string path = Path.Combine(Folder, fileName);
+        string stem = Path.GetFileNameWithoutExtension(fileName);
+        for (int suffix = 2; occupied.Contains(path); ++suffix)
+        {
+            path = Path.Combine(Folder, stem + " (" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")" + Themes.Extension);
+        }
+
+        return path;
     }
 
     /// <summary>Un nombre libre a partir del pedido: «Grafito (copia)», «Grafito (copia 2)»…</summary>
