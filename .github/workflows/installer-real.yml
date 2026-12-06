@@ -1,0 +1,55 @@
+name: Real Windows installer coexistence
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/installer-real.yml'
+      - 'build/probar-instalacion-real.ps1'
+      - 'build/instalador.ps1'
+      - 'build/instalador/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-real-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real:
+    name: Windows installer coexistence (real apps)
+    if: github.repository == 'thangtm82/rodajeen'
+    runs-on: windows-latest
+    timeout-minutes: 42
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}\.entorno\nuget
+      DOTNET_ROOT: ${{ github.workspace }}\.entorno\dotnet
+      DOTNET_CLI_HOME: ${{ github.workspace }}\.entorno
+      DOTNET_MULTILEVEL_LOOKUP: '0'
+      DOTNET_CLI_FORCE_UTF8_ENCODING: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: ./.github/actions/preparar-windows
+      - name: Build the self-contained unsigned preview
+        shell: powershell
+        run: ./build/app.ps1 -SoloPublicar
+      - name: Install and run both apps in the runner account
+        shell: powershell
+        run: ./build/probar-instalacion-real.ps1
+      - name: Collect text results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-installer-logs
+          path: |
+            TestResults/installer-real/*.log
+            TestResults/installer-real/*.txt
+            TestResults/app-publicar.log
+            TestResults/app-lanzador.log
+          if-no-files-found: ignore
+          retention-days: 7

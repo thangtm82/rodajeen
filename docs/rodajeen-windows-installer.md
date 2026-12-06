@@ -7,3 +7,20 @@ Uninstall normally keeps both programs' data. The opt-in `/BORRARDATOS` switch f
 If you previously used a fork build with the old shared location, do not copy the whole old data directory. Export the personal profile from that build, import it into RodajeEN and choose **Save**. The profile includes the active custom theme; export any other themes you want to keep individually. Open existing projects explicitly. A profile is not an autosave or media backup.
 
 The installer coexistence workflow compiles the real installer with an inert payload on a disposable Windows runner and seeds an upstream-shaped registry/filesystem fixture. It does not install or launch upstream Rodaje, and it doesn't verify Explorer launch or the actual editor after installation. A separate full Windows smoke with two real application builds is required before distribution. This document does not authorize a public release or signing.
+
+## Real applications on a disposable Windows runner
+
+The **Real Windows installer coexistence** workflow builds the unsigned
+RodajeEN payload and tests it alongside the official Rodaje 1.0.5 installer.
+The upstream release asset is pinned by its SHA-256 digest. The workflow
+refuses pre-existing app, profile or association state and never runs against a
+workstation. See [test script](../build/probar-instalacion-real.ps1).
+
+The runner checks both application windows reached usable UI, Start menu
+shortcuts remain distinct, the original default association and both Open with
+registrations work at the registry level, and that ordinary and opt-in
+uninstalls preserve the appropriate data. It hashes original files and a
+detached Unicode project sentinel before and after. The in-place upgrade
+uses two installer metadata versions of the **same** current payload: it is
+not a migration test from an older fork binary. The check verifies association
+targets, not an Explorer UI click. CI keeps only text logs, never installers.
