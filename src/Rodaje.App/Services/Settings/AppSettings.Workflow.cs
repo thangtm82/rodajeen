@@ -33,7 +33,7 @@ public sealed partial class AppSettings
     /// <summary>Qué calcula el render en caché por su cuenta (Preferencias › Rendimiento, D-060).</summary>
     public RenderCache.RenderCacheMode RenderCacheMode { get; set; } = RenderCache.RenderCacheMode.Smart;
 
-    /// <summary>Carpeta del render en caché; nula, la de siempre (<c>RODAJE_RENDER</c> o <c>%LOCALAPPDATA%\Rodaje\render</c>).</summary>
+    /// <summary>Carpeta del render en caché; nula, la de siempre (<c>RODAJE_RENDER</c> o <c>%LOCALAPPDATA%\RodajeEN\render</c>).</summary>
     public string? RenderCacheFolder { get; set; }
 
     /// <summary>Tope del render en caché en GB; nulo, el automático (el menor entre 50 GB y el 10 % del disco libre, mínimo 5).</summary>

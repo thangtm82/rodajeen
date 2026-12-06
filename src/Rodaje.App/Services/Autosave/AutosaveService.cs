@@ -6,7 +6,7 @@ using Rodaje.Core.Serialization;
 namespace Rodaje.App.Services.Autosave;
 
 /// <summary>
-/// Autoguardado del proyecto abierto en <c>%LOCALAPPDATA%\Rodaje\Autoguardado</c> y oferta de recuperarlo tras un cierre
+/// Autoguardado del proyecto abierto en <c>%LOCALAPPDATA%\RodajeEN\Autoguardado</c> y oferta de recuperarlo tras un cierre
 /// inesperado.
 /// </summary>
 /// <remarks>
@@ -51,7 +51,7 @@ public sealed partial class AutosaveService : IDisposable
         _clock = clock ?? TimeProvider.System;
     }
 
-    /// <summary><c>%LOCALAPPDATA%\Rodaje\Autoguardado</c> (o la carpeta de datos de <see cref="AppDataPaths.OverrideVariable"/>).</summary>
+    /// <summary><c>%LOCALAPPDATA%\RodajeEN\Autoguardado</c> (o la carpeta de datos de <see cref="AppDataPaths.OverrideVariable"/>).</summary>
     public static string DefaultRoot => Path.Combine(AppDataPaths.Root, AutosaveSession.DefaultFolderName);
 
     /// <summary>Carpeta de autoguardado.</summary>

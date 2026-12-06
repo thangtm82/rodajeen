@@ -17,7 +17,7 @@ public sealed partial class InstanceRegistry : IDisposable
         _lock = lockFile;
     }
 
-    /// <summary><c>%LOCALAPPDATA%\Rodaje\instancias</c>.</summary>
+    /// <summary><c>%LOCALAPPDATA%\RodajeEN\instancias</c>.</summary>
     public static string DefaultDirectory => Path.Combine(AppDataPaths.Root, "instancias");
 
     public string Directory { get; }

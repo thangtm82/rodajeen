@@ -4,7 +4,7 @@ using Rodaje.App.Tests.Support;
 namespace Rodaje.App.Tests.Crashes;
 
 /// <summary>
-/// Tarea 239: el aviso de un error inesperado es un texto fijo en español con la ruta del informe; el mensaje de la
+/// Tarea 239: el aviso de un error inesperado es un texto localizado con la ruta del informe; el mensaje de la
 /// excepción (en inglés y técnico) solo va al informe.
 /// </summary>
 public class UnexpectedErrorNoticeTests

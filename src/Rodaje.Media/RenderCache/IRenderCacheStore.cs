@@ -43,7 +43,7 @@ public sealed record RenderCacheCleanupReport(int TemporaryFiles, int Orphans, i
 
 /// <summary>
 /// El almacén del render en caché: fragmentos <c>.mov</c> con su <c>.json</c> en una carpeta desechable
-/// (<see cref="EnvironmentVariables.Render"/> o <c>%LOCALAPPDATA%\Rodaje\render</c>) y un índice en memoria huella →
+/// (<see cref="EnvironmentVariables.Render"/> o <c>%LOCALAPPDATA%\RodajeEN\render</c>) y un índice en memoria huella →
 /// cuadro. Escribe de forma atómica: un fragmento a medias nunca acierta.
 /// </summary>
 public interface IRenderCacheStore

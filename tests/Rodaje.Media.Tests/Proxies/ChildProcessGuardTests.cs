@@ -12,6 +12,16 @@ public sealed class ChildProcessGuardTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "Rodaje-hijos-" + Guid.NewGuid().ToString("N"));
     private readonly List<Process> _started = [];
 
+    [Fact]
+    public void RuntimeRegistryIsNotSharedWithUpstreamRodaje()
+    {
+        string? runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        string parent = string.IsNullOrEmpty(runtime) || !Directory.Exists(runtime)
+            ? Path.Combine(Path.GetTempPath(), "rodajeen-" + Environment.UserName)
+            : Path.Combine(runtime, "rodajeen");
+        Assert.Equal(Path.Combine(parent, "hijos"), ChildProcessGuard.RegistryDirectory());
+    }
+
     public void Dispose()
     {
         foreach (Process process in _started)

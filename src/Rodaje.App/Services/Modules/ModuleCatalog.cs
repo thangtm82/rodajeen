@@ -53,7 +53,7 @@ public static class ModuleCatalog
     }
 
     /// <summary>
-    /// Instalados (<c>%LOCALAPPDATA%\Rodaje\complementos\modulos</c>), los que trae la distribución completa
+    /// Instalados (<c>%LOCALAPPDATA%\RodajeEN\complementos\modulos</c>), los que trae la distribución completa
     /// (<c>modulos\</c> junto al exe) y, si Rodaje corre desde el repositorio, su carpeta <c>modules\</c>.
     /// </summary>
     public static IReadOnlyList<ModuleRoot> DefaultRoots(string? baseDirectory = null)

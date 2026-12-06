@@ -98,7 +98,7 @@ internal sealed class Transcriber : IDisposable
     private static string? TryFindShared(string file)
     {
         List<string> candidates = [];
-        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje", "complementos", "modelos", file));
+        candidates.Add(Path.Combine(Rodaje.Media.RuntimeDataPaths.Root, "complementos", "modelos", file));
         if (Environment.GetEnvironmentVariable("RODAJE_ENTORNO") is { Length: > 0 } entorno)
         {
             candidates.Add(Path.Combine(entorno, "modelos", file));

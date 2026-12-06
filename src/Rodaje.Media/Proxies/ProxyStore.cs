@@ -54,17 +54,8 @@ public sealed class ProxyStore
         _time = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary><c>RODAJE_PROXIES</c> si está definida; si no, <c>%LOCALAPPDATA%\Rodaje\proxies</c>.</summary>
-    public static string DefaultDirectory
-    {
-        get
-        {
-            string? configured = EnvironmentVariables.Read(DirectoryEnvironmentVariable);
-            return !string.IsNullOrWhiteSpace(configured)
-                ? configured
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje", "proxies");
-        }
-    }
+    /// <summary><c>RODAJE_PROXIES</c> si está definida; si no, <c>%LOCALAPPDATA%\RodajeEN\proxies</c>.</summary>
+    public static string DefaultDirectory => RuntimeDataPaths.CacheDirectory(DirectoryEnvironmentVariable, "proxies");
 
     public string Directory { get; }
 

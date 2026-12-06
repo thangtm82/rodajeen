@@ -8,7 +8,7 @@ using Rodaje.Core.Model;
 namespace Rodaje.App.Tests.Session;
 
 /// <summary>
-/// Una acción larga que falla (tarea 281): el aviso es el texto fijo en español de <see cref="UnexpectedErrorNotice"/>, con
+/// Una acción larga que falla (tarea 281): el aviso es el texto localizado de <see cref="UnexpectedErrorNotice"/>, con
 /// el título de la acción; el mensaje de la excepción no llega a la ventana, sino al informe.
 /// </summary>
 public class LongActionFailureNoticeTests

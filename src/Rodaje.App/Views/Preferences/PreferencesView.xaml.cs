@@ -92,6 +92,8 @@ internal sealed partial class PreferencesView : UserControl
 
     public string PrefCacheFolder => _pageDisplay.Get("CacheFolder");
 
+    public string PrefCacheFolderHint => Rodaje.Media.RenderCache.RenderCacheStore.DefaultDirectory;
+
     public string PrefCacheLimit => _pageDisplay.Get("CacheLimit");
 
     public string PrefClearCache => _pageDisplay.Get("ClearCache");
@@ -198,7 +200,7 @@ internal sealed partial class PreferencesView : UserControl
 
     public string PrefCollabRoomsFolder => _collabDisplay.Get("RoomsFolder");
 
-    public string PrefCollabRoomsFolderHint => _collabDisplay.Get("RoomsFolderHint");
+    public string PrefCollabRoomsFolderHint => _uiText.Format("Preferences.Collab.RoomsFolderHint", CollabNetwork.DefaultRoomsFolder(null));
 
     public string PrefCollabBrowse => _collabDisplay.Get("Browse");
 

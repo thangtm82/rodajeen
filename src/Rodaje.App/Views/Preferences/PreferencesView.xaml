@@ -43,7 +43,7 @@
             <TextBlock Text="{x:Bind PrefGpuHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind PrefCacheTitle}" FontWeight="SemiBold" />
             <ComboBox x:Name="RenderCacheModeBox" Header="{x:Bind PrefCacheMode}" />
-            <TextBox x:Name="RenderCacheFolderBox" Header="{x:Bind PrefCacheFolder}" PlaceholderText="%LOCALAPPDATA%\Rodaje\render" />
+            <TextBox x:Name="RenderCacheFolderBox" Header="{x:Bind PrefCacheFolder}" PlaceholderText="{x:Bind PrefCacheFolderHint}" />
             <NumberBox x:Name="RenderCacheCapBox" Header="{x:Bind PrefCacheLimit}" Minimum="1" Maximum="100000" SpinButtonPlacementMode="Inline" />
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="RenderCacheClearButton" Content="{x:Bind PrefClearCache}" Click="OnClearRenderCacheClick" />

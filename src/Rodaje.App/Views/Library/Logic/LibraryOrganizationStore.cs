@@ -13,7 +13,7 @@ namespace Rodaje.App.Views.Library;
 /// </summary>
 public sealed class LibraryOrganizationStore
 {
-    /// <summary>Subcarpeta de <c>%LOCALAPPDATA%\Rodaje</c> donde quedan los archivos.</summary>
+    /// <summary>Subcarpeta de <c>%LOCALAPPDATA%\RodajeEN</c> donde quedan los archivos.</summary>
     public const string FolderName = "biblioteca";
 
     /// <summary>2: valoración, rechazados, etiquetas, subclips, colecciones inteligentes y multicámaras (opcionales).</summary>

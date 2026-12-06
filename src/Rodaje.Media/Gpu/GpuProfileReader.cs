@@ -60,13 +60,8 @@ public static unsafe class GpuProfileReader
         return profile with { Decode = decode };
     }
 
-    /// <summary><c>%LOCALAPPDATA%\Rodaje\gpu-perfil.json</c>, o el de <c>RODAJE_DATOS</c>.</summary>
-    public static string DefaultCachePath()
-    {
-        string folder = EnvironmentVariables.Read(EnvironmentVariables.Datos)
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje");
-        return Path.Combine(folder, CacheFileName);
-    }
+    /// <summary><c>%LOCALAPPDATA%\RodajeEN\gpu-perfil.json</c>, o el de <c>RODAJE_DATOS</c>.</summary>
+    public static string DefaultCachePath() => Path.Combine(RuntimeDataPaths.Root, CacheFileName);
 
     /// <summary>Los perfiles de decodificación que declara un dispositivo con soporte de video, comprobando el formato de salida.</summary>
     internal static HardwareDecodeProfiles ReadDecodeProfiles(ID3D11Device* device)

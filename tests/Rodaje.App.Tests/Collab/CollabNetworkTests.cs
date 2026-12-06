@@ -98,12 +98,15 @@ public sealed class CollabNetworkTests
     [Fact]
     public void La_carpeta_de_las_copias_usa_la_de_preferencias_si_es_absoluta()
     {
-        string documents = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Rodaje", "Salas");
-        Assert.Equal(documents, CollabNetwork.DefaultRoomsFolder(null));
-        Assert.Equal(documents, CollabNetwork.DefaultRoomsFolder(new AppSettings()));
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
+        string expected = string.IsNullOrEmpty(documents) || Rodaje.Media.EnvironmentVariables.Read(Rodaje.App.Services.AppDataPaths.OverrideVariable) is not null
+            ? Path.Combine(Rodaje.App.Services.AppDataPaths.Root, "Salas")
+            : Path.Combine(documents, "RodajeEN", "Salas");
+        Assert.Equal(expected, CollabNetwork.DefaultRoomsFolder(null));
+        Assert.Equal(expected, CollabNetwork.DefaultRoomsFolder(new AppSettings()));
         string own = Path.Combine(Path.GetTempPath(), "salas-propias");
         Assert.Equal(own, CollabNetwork.DefaultRoomsFolder(new AppSettings { CollabRoomsFolder = own }));
-        Assert.Equal(documents, CollabNetwork.DefaultRoomsFolder(new AppSettings { CollabRoomsFolder = "relativa\\salas" }));
+        Assert.Equal(expected, CollabNetwork.DefaultRoomsFolder(new AppSettings { CollabRoomsFolder = "relativa\\salas" }));
     }
 
     [Fact]

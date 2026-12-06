@@ -84,17 +84,8 @@ public sealed class RenderCacheStore : IRenderCacheStore
         Load();
     }
 
-    /// <summary><c>RODAJE_RENDER</c> si está definida; si no, <c>%LOCALAPPDATA%\Rodaje\render</c>.</summary>
-    public static string DefaultDirectory
-    {
-        get
-        {
-            string? configured = EnvironmentVariables.Read(DirectoryEnvironmentVariable);
-            return !string.IsNullOrWhiteSpace(configured)
-                ? configured
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje", "render");
-        }
-    }
+    /// <summary><c>RODAJE_RENDER</c> si está definida; si no, <c>%LOCALAPPDATA%\RodajeEN\render</c>.</summary>
+    public static string DefaultDirectory => RuntimeDataPaths.CacheDirectory(DirectoryEnvironmentVariable, "render");
 
     /// <summary>Para las pruebas: corre entre enumerar la carpeta y reconciliar el índice en <see cref="Cleanup"/>.</summary>
     internal Action? AfterEnumerate { get; set; }
