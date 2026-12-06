@@ -208,20 +208,22 @@ internal sealed partial class MainWindow
             return;
         }
 
-        var name = new TextBox { PlaceholderText = "Por ejemplo, «Subtítulos»", MaxLength = 40 };
+        UiText text = UiText.Current;
+        var name = new TextBox { PlaceholderText = WorkspaceDisplay.Get(text, "Example"), MaxLength = 40 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(name, WorkspaceDisplay.Get(text, "Name"));
         var dialog = new ContentDialog
         {
-            XamlRoot = xamlRoot, Title = "Guardar espacio de trabajo",
+            XamlRoot = xamlRoot, Title = WorkspaceDisplay.Get(text, "SaveTitle"),
             Content = new StackPanel
             {
                 Spacing = 8,
                 Children =
                 {
-                    new TextBlock { Text = "Guarda los anchos de los paneles, el alto de la línea de tiempo y las pestañas visibles.", TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = WorkspaceDisplay.Get(text, "SaveBody"), TextWrapping = TextWrapping.Wrap },
                     name,
                 },
             },
-            PrimaryButtonText = "Guardar", CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Primary,
+            PrimaryButtonText = WorkspaceDisplay.Get(text, "Save"), CloseButtonText = WorkspaceDisplay.Get(text, "Cancel"), DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog).ConfigureAwait(true) != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(name.Text))
         {
@@ -237,7 +239,7 @@ internal sealed partial class MainWindow
         };
         WorkspaceProfile saved = WorkspaceProfiles.SaveCurrent(s, name.Text, current);
         TitleBar.RefreshWorkspaces();
-        Session.Notify(NotificationSeverity.Success, "Espacio de trabajo guardado", $"«{saved.Name}» está en Ver › Espacio de trabajo.");
+        Session.Notify(NotificationSeverity.Success, WorkspaceDisplay.Get(text, "SavedTitle"), WorkspaceDisplay.Format(text, "SavedBody", saved.Name));
     }
 
     /// <summary>Si al cerrar (o en un apagón) quedaron exportaciones en la cola, pregunta si se reanudan.</summary>
