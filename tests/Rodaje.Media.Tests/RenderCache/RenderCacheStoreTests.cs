@@ -22,12 +22,13 @@ public sealed class RenderCacheStoreTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Fact]
-    public void Carpeta_por_omision_es_local_app_data_render_salvo_variable_de_entorno()
+    public void Carpeta_render_usa_la_raiz_efectiva_salvo_una_ruta_explicita()
     {
-        string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje", "render");
-        Assert.Equal(
-            Environment.GetEnvironmentVariable(RenderCacheStore.DirectoryEnvironmentVariable) is { Length: > 0 } configured ? configured : expected,
-            RenderCacheStore.DefaultDirectory);
+        string? configured = Environment.GetEnvironmentVariable(RenderCacheStore.DirectoryEnvironmentVariable);
+        string expected = string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(RuntimeDataPaths.Root, "render")
+            : Path.GetFullPath(configured);
+        Assert.Equal(expected, RenderCacheStore.DefaultDirectory);
     }
 
     [Fact]

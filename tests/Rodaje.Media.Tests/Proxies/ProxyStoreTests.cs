@@ -19,13 +19,13 @@ public sealed class ProxyStoreTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Fact]
-    public void Default_directory_is_local_app_data_unless_overridden()
+    public void Default_proxy_directory_uses_the_effective_data_root_unless_explicitly_overridden()
     {
-        string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje", "proxies");
-
-        Assert.Equal(
-            Environment.GetEnvironmentVariable(ProxyStore.DirectoryEnvironmentVariable) is { Length: > 0 } configured ? configured : expected,
-            ProxyStore.DefaultDirectory);
+        string? configured = Environment.GetEnvironmentVariable(ProxyStore.DirectoryEnvironmentVariable);
+        string expected = string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(RuntimeDataPaths.Root, "proxies")
+            : Path.GetFullPath(configured);
+        Assert.Equal(expected, ProxyStore.DefaultDirectory);
     }
 
     [Fact]
