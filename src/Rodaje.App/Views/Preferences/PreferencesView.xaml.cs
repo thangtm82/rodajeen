@@ -105,6 +105,38 @@ internal sealed partial class PreferencesView : UserControl
 
     public string PrefKeyboardStyle => _pageDisplay.Get("KeyboardStyle");
 
+    private readonly PreferencesAppearanceText _appearanceDisplay;
+
+    public string PrefAppearancePersonalization => _appearanceDisplay.Get("Personalization");
+
+    public string PrefAppearanceAppearance => _appearanceDisplay.Get("Appearance");
+
+    public string PrefAppearanceTheme => _appearanceDisplay.Get("Theme");
+
+    public string PrefAppearanceCreamCredit => _appearanceDisplay.Get("CreamCredit");
+
+    public string PrefAppearanceAccent => _appearanceDisplay.Get("Accent");
+
+    public string PrefAppearanceScale => _appearanceDisplay.Get("Scale");
+
+    public string PrefAppearanceTimelineFont => _appearanceDisplay.Get("TimelineFont");
+
+    public string PrefAppearanceNewProject => _appearanceDisplay.Get("NewProject");
+
+    public string PrefAppearanceVideoTracks => _appearanceDisplay.Get("VideoTracks");
+
+    public string PrefAppearanceAudioTracks => _appearanceDisplay.Get("AudioTracks");
+
+    public string PrefAppearanceAspect => _appearanceDisplay.Get("Aspect");
+
+    public string PrefAppearanceResolution => _appearanceDisplay.Get("Resolution");
+
+    public string PrefAppearanceFrameRate => _appearanceDisplay.Get("FrameRate");
+
+    public string PrefAppearanceProjectFolder => _appearanceDisplay.Get("ProjectFolder");
+
+    public string PrefAppearanceLastFolder => _appearanceDisplay.Get("LastFolder");
+
     public string WorkspaceSectionLabel => _uiText.Get("Shell.Menu.Node.WorkspaceMenu");
 
     public string WorkspaceLayoutLabel => WorkspaceDisplay.Get(_uiText, "Layout");
@@ -125,12 +157,13 @@ internal sealed partial class PreferencesView : UserControl
     public PreferencesView()
     {
         _pageDisplay = new PreferencesPageText(_uiText);
+        _appearanceDisplay = new PreferencesAppearanceText(_uiText);
         InitializeComponent();
         StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
         RenderCacheCapBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
-        VideoTracksBox.NumberFormatter = new TypedNumberFormatter(0);
-        AudioTracksBox.NumberFormatter = new TypedNumberFormatter(0);
+        VideoTracksBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
+        AudioTracksBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
         CollabOriginalCapBox.NumberFormatter = new TypedNumberFormatter(1);
         PreferencesPageText display = _pageDisplay;
         ProxyUsageBox.ItemsSource = display.ProxyModes();
@@ -141,28 +174,11 @@ internal sealed partial class PreferencesView : UserControl
         ShortcutPresetBox.ItemsSource = display.KeyboardStyles();
         CollabRelayBox.Items.Add("Relé de pruebas de n0 (por defecto)");
         CollabRelayBox.Items.Add("Relé propio");
-        foreach (int scale in Personalization.Scales)
-        {
-            ScaleBox.Items.Add($"{scale} %");
-        }
-
-        TimelineFontBox.Items.Add("Pequeño");
-        TimelineFontBox.Items.Add("Normal");
-        TimelineFontBox.Items.Add("Grande");
-        foreach (AspectChoice aspect in ProjectFormats.Aspects.Where(a => !a.Custom))
-        {
-            AspectBox.Items.Add($"{aspect.Label} · {aspect.Use}");
-        }
-
-        foreach ((_, string label) in ProjectFormats.Resolutions)
-        {
-            ResolutionBox.Items.Add(label);
-        }
-
-        foreach ((_, string label) in ProjectFormats.FrameRates)
-        {
-            FrameRateBox.Items.Add(label);
-        }
+        ScaleBox.ItemsSource = _appearanceDisplay.Scales();
+        TimelineFontBox.ItemsSource = _appearanceDisplay.TimelineFonts();
+        AspectBox.ItemsSource = _appearanceDisplay.Aspects();
+        ResolutionBox.ItemsSource = ProjectFormats.Resolutions.Select(value => value.Label).ToArray();
+        FrameRateBox.ItemsSource = _appearanceDisplay.FrameRates();
 
         Loaded += (_, _) =>
         {
@@ -458,7 +474,7 @@ internal sealed partial class PreferencesView : UserControl
         _accent = s.Accent;
         FillThemeBoxes(s.Theme);
         AccentPanel.Children.Clear();
-        foreach ((string name, uint argb) in Personalization.AccentPalette)
+        foreach ((string fallback, uint argb) in Personalization.AccentPalette)
         {
             uint color = argb;
             var swatch = new Button
@@ -466,17 +482,19 @@ internal sealed partial class PreferencesView : UserControl
                 Width = 28, Height = 28, Padding = new Thickness(0), Background = new SolidColorBrush(ThemeResources.ToColor(color)),
                 BorderBrush = ThemeResources.Brush("ControlBorderBrush"), BorderThickness = new Thickness(1),
             };
+            string name = _appearanceDisplay.Swatch(argb, fallback);
             ToolTipService.SetToolTip(swatch, name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(swatch, name);
             swatch.Click += (_, _) => SetAccent(color);
             AccentPanel.Children.Add(swatch);
         }
 
-        var custom = new Button { Content = "Personalizado…" };
+        var custom = new Button { Content = _appearanceDisplay.Get("CustomAccent") };
         var picker = new ColorPicker { IsAlphaEnabled = false, IsMoreButtonVisible = false, IsColorPreviewVisible = false, Color = ThemeResources.ToColor(_accent ?? ThemeResources.Current.Color("AccentBrush")) };
         picker.ColorChanged += (_, e) => SetAccent(ThemeResources.ToArgb(e.NewColor));
         custom.Flyout = new Flyout { Content = picker };
         AccentPanel.Children.Add(custom);
-        var fromTheme = new Button { Content = "Del tema" };
+        var fromTheme = new Button { Content = _appearanceDisplay.Get("ThemeAccent") };
         fromTheme.Click += (_, _) => SetAccent(null);
         AccentPanel.Children.Add(fromTheme);
         UpdateAccentNote();
@@ -498,11 +516,11 @@ internal sealed partial class PreferencesView : UserControl
         EditThemeBox.Items.Clear();
         foreach (ThemeDefinition theme in Themes.BuiltIn.Concat(ThemeResources.Store.Own))
         {
-            ThemeBox.Items.Add(new ThemeChoice(theme.Name, theme.Name + (Themes.IsBuiltIn(theme.Name) ? "" : " (propio)")));
+            ThemeBox.Items.Add(new ThemeChoice(theme.Name, _appearanceDisplay.Theme(theme)));
             EditThemeBox.Items.Add(theme.Name);
         }
 
-        ThemeBox.Items.Add(new ThemeChoice(Personalization.FollowWindowsTheme, "Seguir a Windows"));
+        ThemeBox.Items.Add(new ThemeChoice(Personalization.FollowWindowsTheme, _appearanceDisplay.Get("FollowWindows")));
         ThemeBox.SelectedIndex = Math.Max(0, ThemeBox.Items.Cast<ThemeChoice>().ToList().FindIndex(c => string.Equals(c.Setting, selected, StringComparison.OrdinalIgnoreCase)));
         string edit = selected is null || selected == Personalization.FollowWindowsTheme ? Themes.GraphiteName : selected;
         EditThemeBox.SelectedIndex = Math.Max(0, EditThemeBox.Items.Cast<string>().ToList().FindIndex(n => string.Equals(n, edit, StringComparison.OrdinalIgnoreCase)));
@@ -538,7 +556,7 @@ internal sealed partial class PreferencesView : UserControl
     {
         if (_accent is { } accent && Themes.FitAccent(PreviewTheme(), accent) is (uint fitted, true))
         {
-            AccentNote.Text = $"El acento no llega a 3:1 sobre los paneles; se usa {Personalization.ToHex(fitted)}.";
+            AccentNote.Text = _appearanceDisplay.AccentAdjusted(fitted);
             AccentNote.Visibility = Visibility.Visible;
         }
         else

@@ -52,17 +52,17 @@
             <TextBlock Text="{x:Bind PrefCacheHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
         </StackPanel></ScrollViewer></TabViewItem>
         <TabViewItem Header="{x:Bind PrefKeyboardTab}" IsClosable="False"><StackPanel Padding="12"><ComboBox x:Name="ShortcutPresetBox" Header="{x:Bind PrefKeyboardStyle}" /></StackPanel></TabViewItem>
-        <TabViewItem Header="Personalización" IsClosable="False">
+        <TabViewItem Header="{x:Bind PrefAppearancePersonalization}" IsClosable="False">
             <ScrollViewer><StackPanel Spacing="12" Padding="12">
-                <TextBlock Text="Apariencia" FontWeight="SemiBold" />
-                <ComboBox x:Name="ThemeBox" Header="Tema" MinWidth="240" SelectionChanged="OnThemeChanged" />
-                <TextBlock Text="«Crema» está inspirado en CreamUI de @sammwyy; gracias por compartirla." FontSize="10" Foreground="{ThemeResource TextMutedBrush}" TextWrapping="Wrap" />
-                <TextBlock Text="Color de acento" Style="{StaticResource LabelTextStyle}" />
+                <TextBlock Text="{x:Bind PrefAppearanceAppearance}" FontWeight="SemiBold" />
+                <ComboBox x:Name="ThemeBox" Header="{x:Bind PrefAppearanceTheme}" MinWidth="240" SelectionChanged="OnThemeChanged" />
+                <TextBlock Text="{x:Bind PrefAppearanceCreamCredit}" FontSize="10" Foreground="{ThemeResource TextMutedBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind PrefAppearanceAccent}" Style="{StaticResource LabelTextStyle}" />
                 <StackPanel x:Name="AccentPanel" Orientation="Horizontal" Spacing="6" />
                 <TextBlock x:Name="AccentNote" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
                 <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <ComboBox x:Name="ScaleBox" Header="Escala de la interfaz (al guardar)" HorizontalAlignment="Stretch" />
-                    <ComboBox x:Name="TimelineFontBox" Grid.Column="1" Header="Texto de la línea de tiempo" HorizontalAlignment="Stretch" />
+                    <ComboBox x:Name="ScaleBox" Header="{x:Bind PrefAppearanceScale}" HorizontalAlignment="Stretch" />
+                    <ComboBox x:Name="TimelineFontBox" Grid.Column="1" Header="{x:Bind PrefAppearanceTimelineFont}" HorizontalAlignment="Stretch" />
                 </Grid>
                 <TextBlock Text="{x:Bind WorkspaceSectionLabel}" FontWeight="SemiBold" Margin="0,8,0,0" />
                 <ComboBox x:Name="WorkspaceBox" Header="{x:Bind WorkspaceLayoutLabel}" MinWidth="240" />
@@ -71,17 +71,17 @@
                     <Button x:Name="SaveWorkspaceButton" Content="{x:Bind WorkspaceSaveCurrentLabel}" Click="OnSaveWorkspaceClick" VerticalAlignment="Bottom" />
                     <Button Content="{x:Bind WorkspaceResetLabel}" Click="OnResetWorkspaceClick" VerticalAlignment="Bottom" ToolTipService.ToolTip="{x:Bind WorkspaceResetHint}" />
                 </StackPanel>
-                <TextBlock Text="Proyecto nuevo" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <TextBlock Text="{x:Bind PrefAppearanceNewProject}" FontWeight="SemiBold" Margin="0,8,0,0" />
                 <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <NumberBox x:Name="VideoTracksBox" Header="Pistas de video" Minimum="1" Maximum="8" SpinButtonPlacementMode="Inline" />
-                    <NumberBox x:Name="AudioTracksBox" Grid.Column="1" Header="Pistas de audio" Minimum="1" Maximum="8" SpinButtonPlacementMode="Inline" />
+                    <NumberBox x:Name="VideoTracksBox" Header="{x:Bind PrefAppearanceVideoTracks}" Minimum="1" Maximum="8" SpinButtonPlacementMode="Inline" />
+                    <NumberBox x:Name="AudioTracksBox" Grid.Column="1" Header="{x:Bind PrefAppearanceAudioTracks}" Minimum="1" Maximum="8" SpinButtonPlacementMode="Inline" />
                 </Grid>
                 <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <ComboBox x:Name="AspectBox" Header="Proporción" HorizontalAlignment="Stretch" />
-                    <ComboBox x:Name="ResolutionBox" Grid.Column="1" Header="Resolución" HorizontalAlignment="Stretch" />
-                    <ComboBox x:Name="FrameRateBox" Grid.Column="2" Header="Cuadros por segundo" HorizontalAlignment="Stretch" />
+                    <ComboBox x:Name="AspectBox" Header="{x:Bind PrefAppearanceAspect}" HorizontalAlignment="Stretch" />
+                    <ComboBox x:Name="ResolutionBox" Grid.Column="1" Header="{x:Bind PrefAppearanceResolution}" HorizontalAlignment="Stretch" />
+                    <ComboBox x:Name="FrameRateBox" Grid.Column="2" Header="{x:Bind PrefAppearanceFrameRate}" HorizontalAlignment="Stretch" />
                 </Grid>
-                <TextBox x:Name="ProjectFolderBox" Header="Carpeta de proyectos" PlaceholderText="La última usada" />
+                <TextBox x:Name="ProjectFolderBox" Header="{x:Bind PrefAppearanceProjectFolder}" PlaceholderText="{x:Bind PrefAppearanceLastFolder}" />
                 <TextBlock Text="Perfil" FontWeight="SemiBold" Margin="0,8,0,0" />
                 <TextBlock Text="Apariencia, tema propio, espacios, proyecto nuevo, atajos y ratón en un archivo .rodaje-perfil." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
