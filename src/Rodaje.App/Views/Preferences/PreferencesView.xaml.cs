@@ -174,6 +174,40 @@ internal sealed partial class PreferencesView : UserControl
 
     public string ProfileReset => _profileDisplay.Get("Reset");
 
+    private readonly CollabPreferencesText _collabDisplay;
+
+    public string PrefCollabTab => _collabDisplay.Get("Tab");
+
+    public string PrefCollabRelayTitle => _collabDisplay.Get("RelayTitle");
+
+    public string PrefCollabRelayRoute => _collabDisplay.Get("RelayRoute");
+
+    public string PrefCollabRelayAddress => _collabDisplay.Get("RelayAddress");
+
+    public string PrefCollabProbe => _collabDisplay.Get("Probe");
+
+    public string PrefCollabRelayOnly => _collabDisplay.Get("RelayOnly");
+
+    public string PrefCollabRelayOnlyHelp => _collabDisplay.Get("RelayOnlyHelp");
+
+    public string PrefCollabIdentity => _collabDisplay.Get("Identity");
+
+    public string PrefCollabAlias => _collabDisplay.Get("Alias");
+
+    public string PrefCollabAliasHint => _collabDisplay.Get("AliasHint");
+
+    public string PrefCollabRoomsFolder => _collabDisplay.Get("RoomsFolder");
+
+    public string PrefCollabRoomsFolderHint => _collabDisplay.Get("RoomsFolderHint");
+
+    public string PrefCollabBrowse => _collabDisplay.Get("Browse");
+
+    public string PrefCollabOriginals => _collabDisplay.Get("Originals");
+
+    public string PrefCollabCap => _collabDisplay.Get("Cap");
+
+    public string PrefCollabOriginalsHelp => _collabDisplay.Get("OriginalsHelp");
+
     public string WorkspaceSectionLabel => _uiText.Get("Shell.Menu.Node.WorkspaceMenu");
 
     public string WorkspaceLayoutLabel => WorkspaceDisplay.Get(_uiText, "Layout");
@@ -197,13 +231,14 @@ internal sealed partial class PreferencesView : UserControl
         _appearanceDisplay = new PreferencesAppearanceText(_uiText);
         _themeEditorDisplay = new ThemeEditorText(_uiText);
         _profileDisplay = new PersonalProfileText(_uiText);
+        _collabDisplay = new CollabPreferencesText(_uiText);
         InitializeComponent();
         StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
         RenderCacheCapBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         VideoTracksBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
         AudioTracksBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
-        CollabOriginalCapBox.NumberFormatter = new TypedNumberFormatter(1);
+        CollabOriginalCapBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         PreferencesPageText display = _pageDisplay;
         ProxyUsageBox.ItemsSource = display.ProxyModes();
         PreviewQualityBox.ItemsSource = display.PreviewQualities();
@@ -211,8 +246,8 @@ internal sealed partial class PreferencesView : UserControl
         HdrViewerBox.ItemsSource = display.HdrModes();
         RenderCacheModeBox.ItemsSource = display.CacheModes();
         ShortcutPresetBox.ItemsSource = display.KeyboardStyles();
-        CollabRelayBox.Items.Add("Relé de pruebas de n0 (por defecto)");
-        CollabRelayBox.Items.Add("Relé propio");
+        CollabRelayBox.Items.Add(_collabDisplay.Get("DefaultRelay"));
+        CollabRelayBox.Items.Add(_collabDisplay.Get("CustomRelay"));
         ScaleBox.ItemsSource = _appearanceDisplay.Scales();
         TimelineFontBox.ItemsSource = _appearanceDisplay.TimelineFonts();
         AspectBox.ItemsSource = _appearanceDisplay.Aspects();
@@ -334,13 +369,13 @@ internal sealed partial class PreferencesView : UserControl
 
     private void UpdateCollabRelayHint()
     {
-        if (CollabRelayBox.SelectedIndex != 1 || CollabNetwork.TryNormalizeRelayUrl(CollabRelayUrlBox.Text, out _, out string? problem))
+        if (CollabRelayBox.SelectedIndex != 1 || CollabNetwork.TryNormalizeRelayAddress(CollabRelayUrlBox.Text, out _, out RelayAddressIssue? problem))
         {
             CollabRelayUrlHint.Visibility = Visibility.Collapsed;
         }
         else
         {
-            CollabRelayUrlHint.Text = problem ?? "";
+            CollabRelayUrlHint.Text = _collabDisplay.AddressProblem(problem);
             CollabRelayUrlHint.Visibility = Visibility.Visible;
         }
     }
@@ -353,16 +388,16 @@ internal sealed partial class PreferencesView : UserControl
             return;
         }
 
-        if (!CollabNetwork.TryNormalizeRelayUrl(CollabRelayUrlBox.Text, out string? url, out string? problem) || url is null)
+        if (!CollabNetwork.TryNormalizeRelayAddress(CollabRelayUrlBox.Text, out string? url, out RelayAddressIssue? problem) || url is null)
         {
-            CollabRelayProbeText.Text = problem ?? "";
+            CollabRelayProbeText.Text = _collabDisplay.AddressProblem(problem);
             return;
         }
 
         var cancel = new CancellationTokenSource();
         _relayProbe = cancel;
-        CollabRelayProbeButton.Content = "Cancelar";
-        CollabRelayProbeText.Text = "Probando…";
+        CollabRelayProbeButton.Content = _collabDisplay.Get("Cancel");
+        CollabRelayProbeText.Text = _collabDisplay.Get("Testing");
         UiTask.Run(ProbeCollabRelayAsync(url, cancel));
     }
 
@@ -372,11 +407,11 @@ internal sealed partial class PreferencesView : UserControl
         string text;
         try
         {
-            text = (await CollabNetwork.ProbeAsync(new Uri(url), cancel.Token)).Text;
+            text = _collabDisplay.Probe(await CollabNetwork.ProbeOutcomeAsync(new Uri(url), cancel.Token));
         }
         catch (OperationCanceledException)
         {
-            text = "Prueba cancelada.";
+            text = _collabDisplay.Get("Canceled");
         }
         finally
         {
@@ -385,7 +420,7 @@ internal sealed partial class PreferencesView : UserControl
                 _relayProbe = null;
             }
 
-            CollabRelayProbeButton.Content = "Probar conexión";
+            CollabRelayProbeButton.Content = PrefCollabProbe;
             cancel.Dispose();
         }
 
@@ -394,7 +429,7 @@ internal sealed partial class PreferencesView : UserControl
 
     private void OnCollabRoomsFolderClick(object sender, RoutedEventArgs e)
     {
-        if (FolderDialog.Pick(Owner(), "Carpeta para las copias de sala", Directory.Exists(CollabRoomsFolderBox.Text) ? CollabRoomsFolderBox.Text : null) is { } picked)
+        if (FolderDialog.Pick(Owner(), _collabDisplay.Get("FolderPicker"), Directory.Exists(CollabRoomsFolderBox.Text) ? CollabRoomsFolderBox.Text : null) is { } picked)
         {
             CollabRoomsFolderBox.Text = picked;
         }
