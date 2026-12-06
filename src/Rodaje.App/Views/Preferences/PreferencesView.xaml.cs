@@ -49,6 +49,62 @@ internal sealed partial class PreferencesView : UserControl
 
     public string AutomaticProxyHelp => _uiText.Get("Preferences.Proxy.AutomaticHelp");
 
+    private readonly PreferencesPageText _pageDisplay;
+
+    public string PrefGeneralTab => _pageDisplay.Get("GeneralTab");
+
+    public string PrefLinkedAudio => _pageDisplay.Get("LinkedAudio");
+
+    public string PrefStillDuration => _pageDisplay.Get("StillDuration");
+
+    public string PrefSeconds => _pageDisplay.Get("Seconds");
+
+    public string PrefAutosaveTitle => _pageDisplay.Get("AutosaveTitle");
+
+    public string PrefAutosaveInterval => _pageDisplay.Get("AutosaveInterval");
+
+    public string PrefAutosaveHelp => _pageDisplay.Get("AutosaveHelp");
+
+    public string PrefGeneratedFolder => _pageDisplay.Get("GeneratedFolder");
+
+    public string PrefBesideProject => _pageDisplay.Get("BesideProject");
+
+    public string PrefPathMapping => _pageDisplay.Get("PathMapping");
+
+    public string PrefPathMappingHelp => _pageDisplay.Get("PathMappingHelp");
+
+    public string PrefPerformanceTab => _pageDisplay.Get("PerformanceTab");
+
+    public string PrefPreviewProxy => _pageDisplay.Get("PreviewProxy");
+
+    public string PrefGenerateProxies => _pageDisplay.Get("GenerateProxies");
+
+    public string PrefPreviewQuality => _pageDisplay.Get("PreviewQuality");
+
+    public string PrefTenBit => _pageDisplay.Get("TenBit");
+
+    public string PrefHdr => _pageDisplay.Get("Hdr");
+
+    public string PrefGpu => _pageDisplay.Get("Gpu");
+
+    public string PrefGpuHelp => _pageDisplay.Get("GpuHelp");
+
+    public string PrefCacheTitle => _pageDisplay.Get("CacheTitle");
+
+    public string PrefCacheMode => _pageDisplay.Get("CacheMode");
+
+    public string PrefCacheFolder => _pageDisplay.Get("CacheFolder");
+
+    public string PrefCacheLimit => _pageDisplay.Get("CacheLimit");
+
+    public string PrefClearCache => _pageDisplay.Get("ClearCache");
+
+    public string PrefCacheHelp => _pageDisplay.Get("CacheHelp");
+
+    public string PrefKeyboardTab => _pageDisplay.Get("KeyboardTab");
+
+    public string PrefKeyboardStyle => _pageDisplay.Get("KeyboardStyle");
+
     public string WorkspaceSectionLabel => _uiText.Get("Shell.Menu.Node.WorkspaceMenu");
 
     public string WorkspaceLayoutLabel => WorkspaceDisplay.Get(_uiText, "Layout");
@@ -68,32 +124,21 @@ internal sealed partial class PreferencesView : UserControl
 
     public PreferencesView()
     {
+        _pageDisplay = new PreferencesPageText(_uiText);
         InitializeComponent();
-        StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1);
-        AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0);
-        RenderCacheCapBox.NumberFormatter = new TypedNumberFormatter(1);
+        StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
+        AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
+        RenderCacheCapBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         VideoTracksBox.NumberFormatter = new TypedNumberFormatter(0);
         AudioTracksBox.NumberFormatter = new TypedNumberFormatter(0);
         CollabOriginalCapBox.NumberFormatter = new TypedNumberFormatter(1);
-        ProxyUsageBox.Items.Add(_uiText.Get("Preferences.Proxy.Automatic"));
-        ProxyUsageBox.Items.Add(_uiText.Get("Preferences.Proxy.Always"));
-        ProxyUsageBox.Items.Add(_uiText.Get("Preferences.Proxy.Never"));
-        PreviewQualityBox.Items.Add("Automática");
-        PreviewQualityBox.Items.Add("Completa");
-        PreviewQualityBox.Items.Add("Mitad");
-        PreviewQualityBox.Items.Add("Cuarto");
-        TenBitViewerBox.Items.Add("Automático (si el monitor es de 10 bits)");
-        TenBitViewerBox.Items.Add("Siempre");
-        TenBitViewerBox.Items.Add("Nunca (8 bits)");
-        HdrViewerBox.Items.Add("Automático (si el monitor de la ventana está en HDR)");
-        HdrViewerBox.Items.Add("Siempre (salvo en un monitor SDR)");
-        HdrViewerBox.Items.Add("Nunca (SDR)");
-        RenderCacheModeBox.Items.Add("Inteligente (lo rojo y luego lo amarillo, en reposo)");
-        RenderCacheModeBox.Items.Add("Manual (solo Secuencia › Calcular de entrada a salida)");
-        RenderCacheModeBox.Items.Add("Apagado");
-        ShortcutPresetBox.Items.Add("Estilo Rodaje");
-        ShortcutPresetBox.Items.Add("Estilo Ágil");
-        ShortcutPresetBox.Items.Add("Estilo Clásico");
+        PreferencesPageText display = _pageDisplay;
+        ProxyUsageBox.ItemsSource = display.ProxyModes();
+        PreviewQualityBox.ItemsSource = display.PreviewQualities();
+        TenBitViewerBox.ItemsSource = display.TenBitModes();
+        HdrViewerBox.ItemsSource = display.HdrModes();
+        RenderCacheModeBox.ItemsSource = display.CacheModes();
+        ShortcutPresetBox.ItemsSource = display.KeyboardStyles();
         CollabRelayBox.Items.Add("Relé de pruebas de n0 (por defecto)");
         CollabRelayBox.Items.Add("Relé propio");
         foreach (int scale in Personalization.Scales)
@@ -162,7 +207,7 @@ internal sealed partial class PreferencesView : UserControl
         {
             LinkedAudioTracksPanel.Children.Add(new CheckBox
             {
-                Content = $"Video {number}",
+                Content = _pageDisplay.VideoTrack(number),
                 Tag = number,
                 IsChecked = _model.LinkedAudioVideoTracks.Contains(number),
             });
@@ -181,9 +226,10 @@ internal sealed partial class PreferencesView : UserControl
         GpuAdapterBox.Items.Clear();
         IReadOnlyList<string> gpus = PreferencesViewModel.GpuAdapterOptions(OperatingSystem.IsWindowsVersionAtLeast(7)
             ? Rodaje.Media.Gpu.GpuProfileReader.Current.Adapters.Where(a => !a.IsSoftware).Select(a => a.Name) : Enumerable.Empty<string>(), _model.GpuAdapter);
-        foreach (string gpu in gpus)
+        PreferencesPageText display = _pageDisplay;
+        for (int i = 0; i < gpus.Count; i++)
         {
-            GpuAdapterBox.Items.Add(gpu);
+            GpuAdapterBox.Items.Add(display.GpuLabel(i, gpus[i]));
         }
 
         GpuAdapterBox.SelectedIndex = Math.Max(0, gpus.Skip(1).ToList().FindIndex(n => string.Equals(n, _model.GpuAdapter, StringComparison.OrdinalIgnoreCase)) + 1);
@@ -213,7 +259,7 @@ internal sealed partial class PreferencesView : UserControl
 
         RenderCacheClearButton.IsEnabled = false;
         long freed = clear();
-        RenderCacheClearText.Text = string.Create(SpanishNumbers.Format, $"Liberados {freed / (1024.0 * 1024 * 1024):0.##} GB.");
+        RenderCacheClearText.Text = _pageDisplay.Freed(freed);
         RenderCacheClearButton.IsEnabled = true;
     }
 

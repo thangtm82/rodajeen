@@ -22,7 +22,14 @@ public sealed class PreferencesTabsScrollTests
             Assert.True(scrolls || controls <= 4, $"La pestaña «{header}» tiene {controls} controles y no se desplaza: en una ventana baja quedan fuera de vista.");
         }
 
-        Assert.Contains(tabs, t => (string?)t.Attribute("Header") == "Rendimiento" && t.Elements().First().Name == ui + "ScrollViewer");
+        // The labels are localized. Identify the performance tab by the cache controls that must stay in reach.
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement performance = Assert.Single(tabs, tab => tab.Descendants(ui + "NumberBox")
+            .Any(e => (string?)e.Attribute(xaml + "Name") == "RenderCacheCapBox"));
+        XElement scroller = Assert.Single(performance.Elements());
+        Assert.Equal(ui + "ScrollViewer", scroller.Name);
+        Assert.Single(scroller.Descendants(ui + "NumberBox"), e => (string?)e.Attribute(xaml + "Name") == "RenderCacheCapBox");
+        Assert.Single(scroller.Descendants(ui + "Button"), e => (string?)e.Attribute(xaml + "Name") == "RenderCacheClearButton");
     }
 
     private static string RepositoryRoot()
