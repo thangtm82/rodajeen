@@ -41,10 +41,9 @@ function Require([bool]$ok, [string]$message) {
     if (-not $ok) { throw $message }
 }
 function Write-Reg([string]$path, [string]$name, [string]$value) {
-    if (-not (Test-Path -LiteralPath $path)) { New-Item -Path $path -Force | Out-Null }
-    $key = Get-Item -LiteralPath $path
-    $key.SetValue($name, $value, [Microsoft.Win32.RegistryValueKind]::String)
-    $key.Close()
+    if (-not $path.StartsWith('HKCU:\', [StringComparison]::OrdinalIgnoreCase)) { throw "Not a per-user fixture path: $path" }
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($path.Substring(6))
+    try { $key.SetValue($name, $value, [Microsoft.Win32.RegistryValueKind]::String) } finally { $key.Close() }
 }
 function Read-Reg([string]$path, [string]$name) {
     $key = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
