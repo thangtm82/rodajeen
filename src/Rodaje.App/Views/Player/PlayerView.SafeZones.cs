@@ -31,11 +31,11 @@ internal sealed partial class PlayerView
 
     private IReadOnlyList<SafeZoneChoice> _safeZoneChoices = SafeZoneCatalog.BuiltIn;
     private SafeZoneEditor? _zoneEditor;
-    private SafeZoneText ZoneText => new(_viewerText);
+    private SafeZoneText SafeZoneUiText => new(_viewerText);
 
     private void ApplySafeZoneText()
     {
-        SafeZoneText text = ZoneText;
+        SafeZoneText text = SafeZoneUiText;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SafeAreasButton, text.Get("Title"));
         SafeZoneSetName.PlaceholderText = text.Get("NamePlaceholder");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SafeZoneSetName, text.Get("NameAccessible"));
@@ -96,7 +96,7 @@ internal sealed partial class PlayerView
         _safeZoneChoices = SafeZoneCatalog.All(_services.Packages.Installed, problems);
         foreach (string problem in problems)
         {
-            Session?.Notify(NotificationSeverity.Warning, ZoneText.Get("Title"), problem);
+            Session?.Notify(NotificationSeverity.Warning, SafeZoneUiText.Get("Title"), problem);
         }
     }
 
@@ -131,8 +131,8 @@ internal sealed partial class PlayerView
     private Services.Settings.AppSettings AppSettingsCurrent() => _services!.Settings.Current;
 
     private string SafeZonesToolTip() => ShownSafeZones is { } shown
-        ? ZoneText.Format("SelectedTip", ZoneText.Name(shown))
-        : ZoneText.Get("ToolTip");
+        ? SafeZoneUiText.Format("SelectedTip", SafeZoneUiText.Name(shown))
+        : SafeZoneUiText.Get("ToolTip");
 
     private void OnSafeZonesMenuOpening(object sender, object e)
     {
@@ -144,7 +144,7 @@ internal sealed partial class PlayerView
         RefreshSafeZoneChoices();
         SafeZonesMenu.Items.Clear();
         SafeZoneChoice? shown = ShownSafeZones;
-        SafeZoneText text = ZoneText;
+        SafeZoneText text = SafeZoneUiText;
         AddZoneItem(text.Get("None"), SafeZonesNone, shown is null, null);
         foreach (SafeZoneChoice choice in _safeZoneChoices)
         {
@@ -206,7 +206,7 @@ internal sealed partial class PlayerView
 
         ViewerPlacement p = placement!.Value;
         double line = p.Hairline;
-        SafeZoneText text = ZoneText;
+        SafeZoneText text = SafeZoneUiText;
         for (int i = 0; i < preset!.Zones.Count; i++)
         {
             SafeZone zone = preset.Zones[i];
@@ -328,7 +328,7 @@ internal sealed partial class PlayerView
 
         SafeZoneChoice? from = own ?? ShownSafeZones;
         SafeZonePreset draft = SafeZoneEditing.CopyForEdit(own, from, Session.Sequence.Width, Session.Sequence.Height);
-        string suggestion = ZoneText.EditorName(own, from);
+        string suggestion = SafeZoneUiText.EditorName(own, from);
         SafeZoneSetName.Text = suggestion;
         _zoneEditor = new SafeZoneEditor(own?.Reference, draft, suggestion);
         SafeZoneEditBar.Visibility = Visibility.Visible;
@@ -473,7 +473,7 @@ internal sealed partial class PlayerView
         }
 
         string name = SafeZoneText.SavedName(SafeZoneSetName.Text.Trim(), editor.Suggestion, editor.Draft.Name);
-        SafeZoneText text = ZoneText;
+        SafeZoneText text = SafeZoneUiText;
         if (name.Length == 0 || editor.Zones.Count == 0)
         {
             Session.Notify(NotificationSeverity.Informational, text.Get("Title"), text.Get(name.Length == 0 ? "MissingName" : "MissingZone"));
