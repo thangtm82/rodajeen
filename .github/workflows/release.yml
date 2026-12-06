@@ -1,4 +1,4 @@
-# Solo Daniel publica el borrador con «Publish» en GitHub.
+# Upstream only. RodajeEN does not publish a release from this workflow.
 name: Preparar release en borrador
 
 on:
@@ -73,6 +73,7 @@ jobs:
           if-no-files-found: ignore
 
   borrador:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Dathinel/rodaje'
     needs: armar
     runs-on: ubuntu-latest
     timeout-minutes: 15

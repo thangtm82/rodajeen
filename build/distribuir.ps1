@@ -6,7 +6,7 @@
 #             .paquete (dist\modulos, de build\empaquetar-modulo.ps1, o ..\Complementos\<repo>\dist); los de modules\
 #             que no tienen .paquete se publican aquí. Al descomprimir se ve solo Rodaje.exe y la carpeta app, que el
 #             lanzador oculta la primera vez.
-#   SHA256SUMS.txt y Rodaje-<v>-notas.md (de build\instalador\notas-version.md), lo que sube build\publicar-release.ps1.
+#   SHA256SUMS.txt y Rodaje-<v>-notas.md (de build\instalador\notas-version.md), artefactos locales para revisión.
 #   indice.json  lo que el gestor de complementos puede descargar (paquetes, módulos y modelos) con URL, SHA-256 y
 #             tamaño; se firma después con build\firmar-indice.ps1. Lista todas las versiones de cada dist\ (cada
 #             índice nuevo reemplaza al anterior, así que nombra todo lo publicado). El gestor y este script usan los
@@ -283,7 +283,7 @@ if (-not $SinInstalador) {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo armar el instalador.' }
 }
 
-# SHA256SUMS y las notas cubren lo que sube publicar-release.ps1: instalador, portable y completo.
+# SHA256SUMS y las notas cubren el instalador, el portable y el completo.
 $artefactos = @(foreach ($n in "RodajeEN-$Version-instalador.exe", "Rodaje-$Version-portable.zip", "Rodaje-$Version-completo.zip") {
     $ruta = Join-Path $Salida $n
     if (Test-Path -LiteralPath $ruta) { Get-Item -LiteralPath $ruta }
@@ -313,7 +313,5 @@ if (-not $SinInstalador -and -not $SinComprobar) {
     if ($LASTEXITCODE -ne 0) { throw 'El instalador no pasó su prueba.' }
 }
 
-Titulo 'Listo. Siguiente paso:'
-Nota "1. Firmar el índice: build\firmar-indice.ps1 -Indice `"$rutaIndice`""
-Nota '2. Subir cada .paquete a la release v<versión> de su repo, y indice.json + indice.json.sig a la release nueva de Dathinel/rodaje-catalogo.'
-Nota "3. Publicar la release de Rodaje: build\publicar-release.ps1 (v$Version, artefactos, SHA256SUMS.txt y notas)."
+Titulo 'Artefactos locales listos'
+Nota 'RodajeEN: publicación de la aplicación deshabilitada; revisar los artefactos localmente.'

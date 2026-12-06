@@ -20,8 +20,6 @@
                 <NumberBox x:Name="AutosaveMinutesBox" Header="{x:Bind PrefAutosaveInterval}" Minimum="1" Maximum="30" SpinButtonPlacementMode="Inline" />
                 <TextBlock Text="{x:Bind PrefAutosaveHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                 <TextBlock Text="{x:Bind UpdateSettingsTitle}" FontWeight="SemiBold" />
-                <CheckBox x:Name="CheckUpdatesBox" Content="{x:Bind UpdateSettingsToggle}"
-                          AutomationProperties.Name="{x:Bind UpdateSettingsToggle}" />
                 <TextBlock Text="{x:Bind UpdateSettingsHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                 <TextBlock Text="{x:Bind PrefGeneratedFolder}" FontWeight="SemiBold" />
                 <TextBox x:Name="GeneratedFolderBox" AutomationProperties.Name="{x:Bind PrefGeneratedFolder}" PlaceholderText="{x:Bind PrefBesideProject}" />

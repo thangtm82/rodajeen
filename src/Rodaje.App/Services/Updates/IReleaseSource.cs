@@ -2,7 +2,7 @@ namespace Rodaje.App.Services.Updates;
 
 /// <summary>
 /// De dónde sale la última versión publicada: el JSON de la release más reciente del repositorio. Lo real es
-/// <see cref="GitHubReleaseSource"/>; las pruebas dan uno de mentira. Puede lanzar cualquier error de red o de lectura:
+/// una fuente inyectada; RodajeEN no conecta el comprobador a ningún servicio. Una fuente puede fallar:
 /// <see cref="UpdateChecker"/> lo trata como «no se pudo comprobar».
 /// </summary>
 public interface IReleaseSource
