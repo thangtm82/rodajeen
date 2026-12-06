@@ -35,7 +35,7 @@ $resumen = New-Object System.Collections.Generic.List[string]
 function Comprobar([bool]$ok, [string]$texto) { if ($ok) { Bien $texto } else { Mal $texto; $fallos.Add($texto) }; $resumen.Add("- $(if ($ok) { 'bien' } else { '**FALLA**' }): $texto") }
 function Anotar([string]$texto) { Nota $texto; $resumen.Add("- $texto") }
 
-$instalador = Get-ChildItem -LiteralPath $Distribucion -Filter 'Rodaje-*-instalador.exe' | Select-Object -First 1
+$instalador = Get-ChildItem -LiteralPath $Distribucion -Filter 'RodajeEN-*-instalador.exe' | Select-Object -First 1
 $portable = Get-ChildItem -LiteralPath $Distribucion -Filter 'Rodaje-*-portable.zip' | Select-Object -First 1
 if (-not $instalador -or -not $portable) { throw "En $Distribucion faltan el instalador o el portable." }
 
@@ -141,7 +141,7 @@ Comprobar ((Test-Path -LiteralPath $lanzador) -and (Test-Path -LiteralPath $appP
 if ($Variante -eq 'hostil') {
     # El instalador elige {userpf}: la carpeta Programs bajo la LocalAppData nueva o, si Windows no la sigue, la de siempre.
     $exes = @($lanzador, $appPortable)
-    foreach ($instalado in (Join-Path $env:LOCALAPPDATA 'Programs\Rodaje'), (Join-Path $localOriginal 'Programs\Rodaje')) { $exes += (Join-Path $instalado 'Rodaje.exe'), (Join-Path $instalado 'app\Rodaje.exe') }
+    foreach ($instalado in (Join-Path $env:LOCALAPPDATA 'Programs\RodajeEN'), (Join-Path $localOriginal 'Programs\RodajeEN')) { $exes += (Join-Path $instalado 'Rodaje.exe'), (Join-Path $instalado 'app\Rodaje.exe') }
     foreach ($exe in $exes) {
         New-NetFirewallRule -DisplayName "Rodaje sin red $([guid]::NewGuid().ToString('N').Substring(0, 6))" -Direction Outbound -Action Block -Program $exe -Profile Any | Out-Null
     }
@@ -183,7 +183,7 @@ $reloj = [System.Diagnostics.Stopwatch]::StartNew()
 & powershell @argumentos
 Comprobar ($LASTEXITCODE -eq 0) ("Instalador, autoprueba del exe instalado y desinstalación ({0:0} s; detalle en el registro del paso)" -f $reloj.Elapsed.TotalSeconds)
 Remove-Item Env:RODAJE_AUTOPRUEBA_CAPTURAS
-Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\Rodaje'), (Join-Path ([System.IO.Path]::GetTempPath()) 'Rodaje prueba*') -Recurse -Filter 'rodaje-error.txt' -ErrorAction SilentlyContinue |
+Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs\RodajeEN'), (Join-Path ([System.IO.Path]::GetTempPath()) 'RodajeEN prueba*') -Recurse -Filter 'rodaje-error.txt' -ErrorAction SilentlyContinue |
     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Salida 'rodaje-error-instalado.txt') -Force }
 
 # --- Portable: el lanzador abre la app, oculta app\ y la app responde ---
@@ -232,8 +232,8 @@ foreach ($modo in 'caliente', 'frio') {
     Comprobar ($codigo -eq 0) "Arranque en $modo, $Veces vueltas (mediana mín máx, ms): $($cifras -join '; ')"
 }
 
-# --- Lo que dejó la app en %LOCALAPPDATA%\Rodaje (ajustes, avisos) ---
-$datos = Join-Path $env:LOCALAPPDATA 'Rodaje'
+# --- Lo que dejó la app en %LOCALAPPDATA%\RodajeEN (ajustes, avisos) ---
+$datos = Join-Path $env:LOCALAPPDATA 'RodajeEN'
 if (Test-Path -LiteralPath $datos) {
     $copia = Join-Path $Salida 'datos-usuario'
     New-Item -ItemType Directory -Force -Path $copia | Out-Null

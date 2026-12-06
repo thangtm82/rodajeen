@@ -1,5 +1,5 @@
 ﻿# Arma la distribución de Rodaje en dist\distribucion\ (la versión sale de Directory.Build.props):
-#   Rodaje-<v>-instalador.exe  build\instalador.ps1 (Inno Setup, por usuario, sin administrador).
+#   RodajeEN-<v>-instalador.exe  build\instalador.ps1 (Inno Setup, por usuario, sin administrador).
 #   Rodaje-<v>-portable.zip    dist\Rodaje tal cual: Rodaje.exe (el lanzador) y app\ con el programa y FFmpeg LGPL.
 #   Rodaje-<v>-completo.zip    portable + en app\: paquetes en paquetes\<id> y módulos en modulos\<id> con sus modelos
 #             en modulos\<id>\<file>, donde el módulo los busca (menos los de más de 2 GiB). Los módulos salen de su
@@ -277,23 +277,23 @@ try {
     if (Test-Path -LiteralPath $temporal) { Remove-Item -LiteralPath $temporal -Recurse -Force }
 }
 
-$instalador = Join-Path $Salida "Rodaje-$Version-instalador.exe"
+$instalador = Join-Path $Salida "RodajeEN-$Version-instalador.exe"
 if (-not $SinInstalador) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'instalador.ps1') -Version $Version -Origen $App -Salida $Salida
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo armar el instalador.' }
 }
 
 # SHA256SUMS y las notas cubren lo que sube publicar-release.ps1: instalador, portable y completo.
-$artefactos = @(foreach ($n in "Rodaje-$Version-instalador.exe", "Rodaje-$Version-portable.zip", "Rodaje-$Version-completo.zip") {
+$artefactos = @(foreach ($n in "RodajeEN-$Version-instalador.exe", "Rodaje-$Version-portable.zip", "Rodaje-$Version-completo.zip") {
     $ruta = Join-Path $Salida $n
     if (Test-Path -LiteralPath $ruta) { Get-Item -LiteralPath $ruta }
 })
 $sumas = @($artefactos | ForEach-Object { "$(Sha256 $_.FullName)  $($_.Name)" })
 [System.IO.File]::WriteAllLines((Join-Path $Salida 'SHA256SUMS.txt'), [string[]]$sumas, $Utf8)
 
-$para = @{ instalador = 'Recomendado: instala y asocia los proyectos'; portable = 'Sin instalar: descomprime y abre'; completo = 'Portable con complementos y modelos de IA' }
+$para = @{ instalador = 'Instala RodajeEN sin cambiar la aplicación predeterminada'; portable = 'Sin instalar: descomprime y abre'; completo = 'Portable con complementos y modelos de IA' }
 $filas = @($artefactos | ForEach-Object {
-    $tipo = ($_.BaseName -replace "^Rodaje-$([regex]::Escape($Version))-", '')
+    $tipo = ($_.BaseName -replace "^Rodaje(?:EN)?-$([regex]::Escape($Version))-", '')
     $tam = if ($_.Length -ge 1GB) { '{0:0.00} GB' -f ($_.Length / 1GB) } else { '{0:0} MB' -f ($_.Length / 1MB) }
     "| ``$($_.Name)`` | $($para[$tipo]) | $tam |"
 })
