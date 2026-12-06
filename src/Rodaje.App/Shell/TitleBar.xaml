@@ -165,7 +165,7 @@
                 <MenuFlyoutItem Text="Recorrido inicial" Tag="help.tour" Click="OnActionClick" />
                 <MenuFlyoutItem Text="Volver a mostrar las pistas" Tag="help.resetHints" Click="OnActionClick" />
                 <MenuFlyoutItem Text="Hoja de atajos (imprimible)..." Tag="help.shortcutSheet" Click="OnActionClick" />
-                <MenuFlyoutItem Text="Buscar actualizaciones..." Tag="help.checkUpdates" Click="OnActionClick" />
+                <MenuFlyoutItem Text="Actualizaciones de la aplicación…" Tag="help.checkUpdates" Click="OnActionClick" />
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem x:Name="ShellMenuAbout" Text="Acerca de Rodaje..." Click="OnAboutClick" />
                 <MenuFlyoutItem x:Name="ShellMenuUpstream" Text="Repositorio oficial" Click="OnUpstreamClick" />

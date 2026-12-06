@@ -24,12 +24,8 @@ public enum UpdateCheckStatus
     Unavailable,
 }
 
-/// <summary>Una versión publicada: la etiqueta tal cual (<c>v1.1.0</c>), su versión y la página de la release.</summary>
-public sealed record PublishedRelease(string Tag, PackageVersion Version)
-{
-    /// <summary>La página de la release en GitHub, armada desde la etiqueta (no se confía en la URL de la respuesta).</summary>
-    public Uri Url => new(UpdateChecker.ReleasePageBase + Uri.EscapeDataString(Tag));
-}
+/// <summary>Una versión publicada: conserva la etiqueta y la versión, nunca enlaces de la respuesta.</summary>
+public sealed record PublishedRelease(string Tag, PackageVersion Version);
 
 /// <summary>El resultado: el estado y, si hay versión nueva (avisada o descartada), cuál.</summary>
 public sealed record UpdateCheckResult(UpdateCheckStatus Status, PublishedRelease? Release = null);
@@ -43,9 +39,6 @@ public sealed class UpdateChecker(IReleaseSource source, PackageVersion current,
 {
     /// <summary>Cuánto se espera entre dos consultas automáticas al arrancar.</summary>
     public static TimeSpan MinimumInterval { get; } = TimeSpan.FromHours(24);
-
-    /// <summary>Delante de la etiqueta va la página de esa release.</summary>
-    public const string ReleasePageBase = "https://github.com/Dathinel/rodaje/releases/tag/";
 
     private readonly IReleaseSource _source = source ?? throw new ArgumentNullException(nameof(source));
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;

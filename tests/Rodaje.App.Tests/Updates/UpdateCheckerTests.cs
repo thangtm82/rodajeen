@@ -46,7 +46,7 @@ public class UpdateCheckerTests
     }
 
     [Fact]
-    public async Task UnaVersionMayorSeAvisaConSuEtiquetaYSuPagina()
+    public async Task UnaVersionMayorSeIdentificaPorSuEtiquetaYVersion()
     {
         (UpdateChecker checker, FakeSource source, _) = Make(Release("v1.1.0"));
         var settings = new AppSettings();
@@ -57,7 +57,6 @@ public class UpdateCheckerTests
         PublishedRelease release = Assert.IsType<PublishedRelease>(result.Release);
         Assert.Equal("v1.1.0", release.Tag);
         Assert.Equal("1.1.0", release.Version.ToString());
-        Assert.Equal("https://github.com/Dathinel/rodaje/releases/tag/v1.1.0", release.Url.AbsoluteUri);
         Assert.Equal(1, source.Calls);
     }
 
@@ -228,22 +227,35 @@ public class UpdateCheckerTests
         Assert.Null(settings.DismissedUpdateVersion);
     }
 
-    [Fact]
-    public void LasPreferenciasLeenYEscribenElInterruptor()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SavingOtherSettingsPreservesLegacyUpdateValues(bool checkForUpdates)
     {
-        var settings = new AppSettings();
-        var model = new Rodaje.App.Views.Preferences.PreferencesViewModel(settings);
+        string folder = Directory.CreateTempSubdirectory("RodajeEN ajustes ").FullName;
+        try
+        {
+            var store = new SettingsStore(Path.Combine(folder, "ajustes.json"));
+            store.Current.CheckForUpdates = checkForUpdates;
+            store.Current.LastUpdateCheck = new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
+            store.Current.DismissedUpdateVersion = "v1.2.0";
+            store.Save();
 
-        model.CheckForUpdates = false;
+            var edited = new SettingsStore(store.Path);
+            Assert.Null(edited.Load());
+            edited.Current.AutosaveMinutes = 3;
+            edited.Save();
 
-        Assert.False(settings.CheckForUpdates);
-        Assert.False(model.CheckForUpdates);
-    }
-
-    [Fact]
-    public void ElOrigenRealPideLaReleaseDelRepositorioConPlazoCorto()
-    {
-        Assert.Equal("https://api.github.com/repos/Dathinel/rodaje/releases/latest", GitHubReleaseSource.LatestReleaseUrl.AbsoluteUri);
-        Assert.Equal(TimeSpan.FromSeconds(5), GitHubReleaseSource.Timeout);
+            var reloaded = new SettingsStore(store.Path);
+            Assert.Null(reloaded.Load());
+            Assert.Equal(3, reloaded.Current.AutosaveMinutes);
+            Assert.Equal(checkForUpdates, reloaded.Current.CheckForUpdates);
+            Assert.Equal(store.Current.LastUpdateCheck, reloaded.Current.LastUpdateCheck);
+            Assert.Equal("v1.2.0", reloaded.Current.DismissedUpdateVersion);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

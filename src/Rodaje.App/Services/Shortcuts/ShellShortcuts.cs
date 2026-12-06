@@ -25,7 +25,7 @@ public static class ShellShortcuts
         new(Tour, "Recorrido inicial", ShortcutGroups.View, []) { ShortLabel = "Recorrido" },
         new(ResetHints, "Volver a mostrar las pistas", ShortcutGroups.View, []) { ShortLabel = "Pistas" },
         new(ShortcutSheet, "Hoja de atajos (imprimible)…", ShortcutGroups.View, []) { ShortLabel = "Hoja", Description = "Pregunta dónde guardar una página con todos los atajos del estilo actual, lista para imprimir." },
-        new(CheckUpdates, "Buscar actualizaciones…", ShortcutGroups.View, []) { ShortLabel = "Actualizar", Description = "Consulta ahora mismo si hay una versión nueva de Rodaje en GitHub." },
+        new(CheckUpdates, "Actualizaciones de la aplicación…", ShortcutGroups.View, []) { ShortLabel = "Actualizaciones", Description = "Muestra el estado de las actualizaciones de RodajeEN sin consultar Internet." },
         .. WorkspaceProfiles.Factory.Select(profile => new ShortcutAction(Workspace(profile), $"Espacio de trabajo «{profile.Name}»", ShortcutGroups.View, []) { ShortLabel = profile.Name }),
         new(WatchedFolders, "Carpetas vigiladas…", ShortcutGroups.File, []) { ShortLabel = "Vigiladas" },
     ];

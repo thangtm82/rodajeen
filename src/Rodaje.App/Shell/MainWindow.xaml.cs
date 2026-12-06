@@ -450,7 +450,6 @@ internal sealed partial class MainWindow : Window, IShellHost
         UiTask.Run(_visuals.TrimDiskCacheAsync());
         UiTask.Run(OfferExportQueueAsync(Task.Run(() => Rodaje.Export.Running.ExportRunner.CleanupStale())));
         UiTask.Run(OfferTourAsync());
-        StartUpdateCheck();
         if (_options.StartupProbe)
         {
             string? probeFailure = VerifyLocalizationProbe();

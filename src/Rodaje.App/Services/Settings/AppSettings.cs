@@ -60,7 +60,7 @@ public sealed partial class AppSettings
     /// <summary>Cada cuántos minutos, como mucho, el autoguardado hace una copia mientras se edita (1 a 30).</summary>
     public int AutosaveMinutes { get; set; } = Rodaje.Core.Serialization.AutosaveSchedule.DefaultIntervalMinutes;
 
-    /// <summary>Al arrancar, como mucho una vez al día, consulta si hay una versión nueva en GitHub y avisa (<see cref="Updates.UpdateChecker"/>).</summary>
+    /// <summary>Preferencia heredada, conservada al guardar. No habilita las comprobaciones de RodajeEN.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
     /// <summary>Cuándo se consultó por última vez la versión publicada (UTC); <c>null</c>, nunca.</summary>

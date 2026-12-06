@@ -1,5 +1,7 @@
 # Publicar la 1.0.4: pasos que quedan
 
+> Historical instructions for the upstream Rodaje 1.0.4 release. Do not run these publishing steps from RodajeEN. See the [fork policy](rodajeen-update-policy.md).
+
 Nada de esto está hecho: publicar es irreversible y lo decide Daniel. Orden de la 1.0.3 (`CLAUDE.md`, «v1.0.3 publicada»; `docs/arranque-y-distribucion.md`). Las cifras de la verificación van en la sección final cuando se corran.
 
 ## Antes (sin clave)

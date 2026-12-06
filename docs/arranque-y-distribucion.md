@@ -80,7 +80,7 @@ Margen que queda: el XAML de las vistas (91 ms) se podría partir con `x:Load` e
 - **Firma de código:** con `RODAJE_CERTIFICADO` (ruta a un `.pfx` y `RODAJE_CERTIFICADO_CLAVE`, o la huella de un certificado del almacén) se firman los dos `Rodaje.exe`, los módulos de la completa, el instalador y su desinstalador con `signtool`. Sin certificado todo sale sin firmar y SmartScreen avisa la primera vez.
 - **Artefactos** (`build\distribuir.ps1`, en `dist\distribucion\`): `Rodaje-<v>-instalador.exe`, `Rodaje-<v>-portable.zip`, `Rodaje-<v>-completo.zip` (con complementos, módulos de `modules\` publicados y modelos de menos de 2 GiB), `SHA256SUMS.txt` y `Rodaje-<v>-notas.md` (de `build\instalador\notas-version.md`).
 - **Comprobación** (`build\probar-instalador.ps1`, la corre `distribuir.ps1`): instala en silencio en una carpeta temporal con espacios y tildes, revisa archivos, accesos y asociaciones, abre el exe instalado con `--autoprueba` y el lanzador con `--arranque`, desinstala y comprueba que no queda nada.
-- **Publicar** (`build\publicar-release.ps1`): verifica los hashes, que la etiqueta no exista y que el commit del exe esté en `origin/main`, y crea la release `v<v>` con `gh` (`-Borrador` para dejarla en borrador).
+- **RodajeEN:** la distribución genera artefactos locales; publicar desde el fork está deshabilitado. Consulta la [política de actualizaciones y publicación](rodajeen-update-policy.md).
 
 ## Pruebas en máquinas limpias
 

@@ -38,11 +38,9 @@ internal sealed partial class PreferencesView : UserControl
 
     public string StillCaptureFolderHint => _uiText.Format("Export.Still.CaptureFolderHint", Export.Logic.StillCaptureNaming.DefaultSubfolder);
 
-    public string UpdateSettingsTitle => _uiText.Get("Updates.SettingsTitle");
+    public string UpdateSettingsTitle => new UpdateDisplayText(_uiText).Title;
 
-    public string UpdateSettingsToggle => _uiText.Get("Updates.SettingsToggle");
-
-    public string UpdateSettingsHelp => new UpdateDisplayText(_uiText).SettingsHelp;
+    public string UpdateSettingsHelp => new UpdateDisplayText(_uiText).Help;
 
     public string AutomaticProxyHelp => _uiText.Get("Preferences.Proxy.AutomaticHelp");
 
@@ -309,7 +307,6 @@ internal sealed partial class PreferencesView : UserControl
         StillCaptureFolderBox.Text = _model.StillCaptureFolder;
         PathMappingsBox.Text = _model.PathMappings;
         AutosaveMinutesBox.Value = _model.AutosaveMinutes;
-        CheckUpdatesBox.IsChecked = _model.CheckForUpdates;
         ProxyUsageBox.SelectedIndex = (int)_model.ProxyUsage;
         PreviewQualityBox.SelectedIndex = (int)_model.PreviewQuality;
         TenBitViewerBox.SelectedIndex = (int)_model.TenBitViewer;
@@ -446,7 +443,6 @@ internal sealed partial class PreferencesView : UserControl
         model.StillCaptureFolder = StillCaptureFolderBox.Text;
         model.PathMappings = PathMappingsBox.Text;
         model.AutosaveMinutes = double.IsFinite(AutosaveMinutesBox.Value) ? (int)Math.Round(AutosaveMinutesBox.Value) : Rodaje.Core.Serialization.AutosaveSchedule.DefaultIntervalMinutes;
-        model.CheckForUpdates = CheckUpdatesBox.IsChecked == true;
         model.GenerateProxies = AutoProxiesBox.IsChecked == true;
         model.GeneratedMediaFolder = GeneratedFolderBox.Text;
         model.ProxyUsage = (ProxyUsage)Math.Max(0, ProxyUsageBox.SelectedIndex);
