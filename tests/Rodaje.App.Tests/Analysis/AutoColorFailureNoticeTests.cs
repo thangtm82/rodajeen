@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.LongActions;
@@ -16,9 +17,11 @@ namespace Rodaje.App.Tests.Analysis;
 public class AutoColorFailureNoticeTests
 {
     [Theory]
-    [InlineData(true, "Color automático")]
-    [InlineData(false, "Balance de blancos automático")]
-    public void SinElArchivoDelClipAvisaConSuTextoYNoVaAlInforme(bool levels, string title) => UiThread.Run(async () =>
+    [InlineData(true, "es", "Color automático", "No existe el archivo de medio")]
+    [InlineData(false, "es", "Balance de blancos automático", "No existe el archivo de medio")]
+    [InlineData(true, "en", "Auto color", "The media file doesn’t exist:")]
+    [InlineData(false, "en", "Auto white balance", "The media file doesn’t exist:")]
+    public void SinElArchivoDelClipAvisaConSuTextoYNoVaAlInforme(bool levels, string locale, string title, string message) => UiThread.Run(async () =>
     {
         string path = Path.Combine(Path.GetTempPath(), "rodaje-falta-" + Guid.NewGuid().ToString("N") + ".mp4");
         var session = new EditorSession(new FakePlayback(), new FakeProber().Video(path, 10), new FakeDialogs(), new SequentialIdGenerator());
@@ -30,12 +33,13 @@ public class AutoColorFailureNoticeTests
         var reported = new List<Exception>();
         var service = new LongActionService(session, reported.Add);
 
-        Assert.True(await service.RunAsync("color", title, scope => AutoColorAction.RunAsync(session, levels, scope), canCancel: true));
+        Assert.True(await service.RunAsync("color", title, scope => AutoColorAction.RunAsync(session, levels, scope, new UiText(locale)), canCancel: true));
 
         EditorNotification notice = Assert.Single(notices);
         Assert.Equal(NotificationSeverity.Warning, notice.Severity);
         Assert.Equal(title, notice.Title);
-        Assert.StartsWith("No existe el archivo de medio", notice.Message, StringComparison.Ordinal);
+        Assert.StartsWith(message, notice.Message, StringComparison.Ordinal);
+        Assert.Contains(path, notice.Message, StringComparison.Ordinal);
         Assert.NotEqual(UnexpectedErrorNotice.Describe(null), notice.Message);
         Assert.Empty(reported);
         Assert.Equal(steps, session.History.Count);
