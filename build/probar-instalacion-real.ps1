@@ -74,8 +74,22 @@ function Invoke-Editor([string]$Directory, [string]$DataDirectory, [string]$Name
     } finally { $p.Dispose() }
 }
 function Wait-ForRemoval([string]$Path) {
-    for ($i = 0; $i -lt 90 -and (Test-Path -LiteralPath $Path); $i++) { Start-Sleep -Milliseconds 250 }
-    Require (-not (Test-Path -LiteralPath $Path)) "Uninstaller did not remove $Path."
+    # Inno can exit before its temporary copy removes the original uninstaller.
+    # Windows may deny metadata reads while deletion is pending; that is not proof of absence.
+    $lastState = 'still present'
+    for ($i = 0; $i -le 90; $i++) {
+        try {
+            $null = [IO.File]::GetAttributes($Path)
+            $lastState = 'still present'
+        } catch {
+            $cause = $_.Exception.GetBaseException()
+            if ($cause -is [IO.FileNotFoundException] -or $cause -is [IO.DirectoryNotFoundException]) { return }
+            if ($cause -isnot [UnauthorizedAccessException]) { throw }
+            $lastState = $cause.Message
+        }
+        if ($i -lt 90) { Start-Sleep -Milliseconds 250 }
+    }
+    throw "Uninstaller did not remove ${Path}: $lastState"
 }
 
 # Byte pin from the official GitHub release asset metadata, not a floating “latest”.
