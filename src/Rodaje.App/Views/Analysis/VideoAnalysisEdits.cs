@@ -11,6 +11,21 @@ namespace Rodaje.App.Views.Analysis;
 /// <summary>Las ediciones de «Estabilizar», «Color automático» y «Balance de blancos automático»: cada una, un paso del historial.</summary>
 internal static class VideoAnalysisEdits
 {
+    private const string StabilizeHistoryId = "AnalysisStabilize";
+
+    internal static (ICommand? Step, int Count) StabilizeBatch(Sequence sequence,
+        IReadOnlyList<(string ClipId, string Key, MotionTrack Track)> analyses, double intensity, bool autoCrop)
+    {
+        List<ICommand> commands = [.. analyses.Where(a => sequence.FindClip(a.ClipId) is not null)
+            .Select(a => (ICommand)Stabilize(sequence.Id, a.ClipId, a.Key, intensity, autoCrop))];
+        return (commands.Count switch
+        {
+            0 => null,
+            1 => commands[0],
+            _ => new CompositeCommand(commands[0].Description, commands) { HistoryLabelId = StabilizeHistoryId },
+        }, commands.Count);
+    }
+
     /// <summary>
     /// Pone el análisis, la intensidad y el recorte en el primer «Estabilizar» del clip (lo crea si no hay, al principio
     /// de la pila: la corrección va antes que todo).
@@ -33,7 +48,7 @@ internal static class VideoAnalysisEdits
             effect.Options[S.StabilizeOptions.Crop] = autoCrop ? "auto" : "off";
             effect.Options[S.StabilizeOptions.Analysis] = analysis;
             return created;
-        });
+        }) { HistoryLabelId = StabilizeHistoryId };
 
     /// <summary>
     /// Lleva los valores al primer efecto de color activo del clip (lo crea si no hay). <paramref name="levels"/> también

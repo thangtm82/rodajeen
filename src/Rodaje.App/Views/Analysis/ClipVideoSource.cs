@@ -23,18 +23,18 @@ internal static class ClipVideoSource
     /// en la CPU (D3D11VA no hace falta y no gasta la memoria de video de la vista previa). Devuelve la clave y el análisis.
     /// </summary>
     public static Task<(string Key, MotionTrack Track)> AnalyzeMotionAsync(
-        EditorSession session, Clip clip, StabilizationStore store, IProgress<double>? progress, CancellationToken cancellationToken)
+        EditorSession session, Clip clip, StabilizationStore store, IProgress<double>? progress, CancellationToken cancellationToken, StabilizeText? text = null)
     {
         MediaRef media = session.Project.FindMedia(clip.MediaId)
-            ?? throw new InvalidOperationException("El clip usa un medio que ya no está en el proyecto.");
+            ?? throw new InvalidOperationException(text?.Get("MissingMedia") ?? "El clip usa un medio que ya no está en el proyecto.");
         if (media.IsStillImage)
         {
-            throw new NotSupportedException("El seguimiento necesita un video; esta es una imagen fija");
+            throw new NotSupportedException(text?.Get("StillImage") ?? "El seguimiento necesita un video; esta es una imagen fija");
         }
 
         string path = media.Path;
         (Time sourceIn, Time sourceOut) = ClipAudioMap.SourceWindow(clip);
-        return Task.Run(() => Motion(path, sourceIn, sourceOut, store, progress, cancellationToken), cancellationToken);
+        return Task.Run(() => Motion(path, sourceIn, sourceOut, store, progress, cancellationToken, text), cancellationToken);
     }
 
     /// <summary>La estadística de color de <see cref="ColorSamples"/> cuadros repartidos por el clip, en miniaturas de 270 px.</summary>
@@ -71,12 +71,12 @@ internal static class ClipVideoSource
     }
 
     internal static (string Key, MotionTrack Track) Motion(string path, Time sourceIn, Time sourceOut, StabilizationStore store,
-        IProgress<double>? progress, CancellationToken cancellationToken)
+        IProgress<double>? progress, CancellationToken cancellationToken, StabilizeText? text = null)
     {
         using VideoDecoder decoder = VideoDecoder.Open(path, new VideoDecoderOptions { AllowHardwareDecoding = false });
         if (decoder.Info.IsStillImage)
         {
-            throw new NotSupportedException("El seguimiento necesita un video; esta es una imagen fija");
+            throw new NotSupportedException(text?.Get("StillImage") ?? "El seguimiento necesita un video; esta es una imagen fija");
         }
 
         VideoStreamInfo stream = decoder.Stream;
@@ -112,7 +112,7 @@ internal static class ClipVideoSource
             }
 
             ReadOnlySpan<byte> luma = payload.GetPlane(0, out int stride);
-            LumaFormat format = LumaFormatOf(payload);
+            LumaFormat format = LumaFormatOf(payload, text);
             estimator ??= new MotionEstimator(payload.Width, payload.Height);
             if (payload.Width != estimator.SourceWidth || payload.Height != estimator.SourceHeight)
             {
@@ -130,7 +130,7 @@ internal static class ClipVideoSource
 
         if (estimator is null || estimator.Motions.Count == 0)
         {
-            throw new InvalidOperationException("El clip no tiene fotogramas que se puedan analizar.");
+            throw new InvalidOperationException(text?.Get("NoFrames") ?? "El clip no tiene fotogramas que se puedan analizar.");
         }
 
         (int width, int height, FrameMotion[] motions) = ToDisplay(stream, estimator);
@@ -140,7 +140,7 @@ internal static class ClipVideoSource
     }
 
     /// <summary>La luma de cualquier YUV plano: 4:2:0, y también 4:2:2, 4:4:4 y con alfa (ProRes, DNxHR, lo que sale de CinemaDNG).</summary>
-    internal static LumaFormat LumaFormatOf(CpuFramePayload payload) => payload.PixelFormat switch
+    internal static LumaFormat LumaFormatOf(CpuFramePayload payload, StabilizeText? text = null) => payload.PixelFormat switch
     {
         FramePixelFormat.P010 => LumaFormat.Gray16High,
         FramePixelFormat.Yuv420P10 => LumaFormat.Gray16Low10,
@@ -151,9 +151,9 @@ internal static class ClipVideoSource
             (10, 2) => LumaFormat.Gray16Low10,
             (12, 2) => LumaFormat.Gray16Low12,
             (16, 2) => LumaFormat.Gray16High,
-            _ => throw new NotSupportedException($"No se puede analizar el formato {payload.FfmpegPixelFormat}."),
+            _ => throw new NotSupportedException(text?.Format("UnsupportedFormat", payload.FfmpegPixelFormat) ?? $"No se puede analizar el formato {payload.FfmpegPixelFormat}."),
         },
-        _ => throw new NotSupportedException($"No se puede analizar el formato {payload.FfmpegPixelFormat}."),
+        _ => throw new NotSupportedException(text?.Format("UnsupportedFormat", payload.FfmpegPixelFormat) ?? $"No se puede analizar el formato {payload.FfmpegPixelFormat}."),
     };
 
     /// <summary>

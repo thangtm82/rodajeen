@@ -2,11 +2,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Rodaje.Analysis.Video;
 using Rodaje.App.Services;
-using Rodaje.App.Services.Inspector;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.LongActions;
-using Rodaje.App.Services.Format;
 using Rodaje.App.Shell;
-using Rodaje.Core.Commands;
 using Rodaje.Core.Model;
 
 namespace Rodaje.App.Views.Analysis;
@@ -20,10 +18,13 @@ internal static class StabilizeDialog
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
         EditorSession session = services.Session;
-        (IReadOnlyList<Clip> clips, IReadOnlyList<string> locked) = QuickTools.VideoTargets(session.Project, session.Sequence, session.SelectedClipIds);
+        UiText locale = UiText.Current;
+        var text = new StabilizeText(locale);
+        string title = text.Get("Title");
+        (IReadOnlyList<Clip> clips, IReadOnlyList<string> locked) = QuickTools.VideoTargets(session.Project, session.Sequence, session.SelectedClipIds, vision: false, visionText: locale);
         if (clips.Count == 0 || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, "Estabilizar", locked is [var why, ..] ? why : "Selecciona un clip de video.");
+            session.Notify(NotificationSeverity.Informational, title, locked is [var why, ..] ? why : locale.Get("Analysis.Quick.ChooseVideo"));
             return;
         }
 
@@ -34,7 +35,7 @@ internal static class StabilizeDialog
         bool cropValue = existing?.Options.GetValueOrDefault(BuiltInEffects.StabilizeOptions.Crop) != "off";
 
         var panel = new StackPanel { Spacing = 2, Width = AnalysisUi.PreviewWidth };
-        var status = new TextBlock { Text = "Analizando el movimiento…", TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = text.Get("Analyzing"), TextWrapping = TextWrapping.Wrap };
         var progress = new ProgressBar { Maximum = 1, Width = AnalysisUi.PreviewWidth };
         panel.Children.Add(status);
         panel.Children.Add(progress);
@@ -50,26 +51,16 @@ internal static class StabilizeDialog
                 return;
             }
 
-            var a = analyses[0];
-
-            StabilizationResult result = a.Track.Stabilize(new StabilizeOptions(intensity.Value, crop.IsChecked == true));
-            double pixels = a.Track.Height;
-            double reliable = a.Track.Motions.Count(m => m.Inliers > 0) / (double)Math.Max(1, a.Track.Motions.Count - 1);
-            status.Text = string.Create(SpanishNumbers.Format,
-                $"Temblor: {result.ShakeBefore * pixels:0.0} → {result.ShakeAfter * pixels:0.00} px por fotograma² " +
-                $"({(result.ShakeBefore > 0 ? 1 - (result.ShakeAfter / result.ShakeBefore) : 0):P0} menos). " +
-                $"Acercamiento: {result.Zoom - 1:P0}. Fotogramas con movimiento medido: {Math.Min(1, reliable):P0}.")
-                + (analyses.Count > 1 ? $" Son las cifras del primer clip; el ajuste vale para los {analyses.Count}." : "");
+            status.Text = text.Preview(analyses, intensity.Value, crop.IsChecked == true);
         }
 
-        intensity = AnalysisUi.Slider(panel, "Intensidad", 0, 1, intensityValue, 0.05,
-            v => string.Create(SpanishNumbers.Format, $"{v * 100:0} %"), Refresh);
-        crop = new CheckBox { Content = "Recortar el borde automáticamente", IsChecked = cropValue };
+        intensity = AnalysisUi.Slider(panel, text.Get("Intensity"), 0, 1, intensityValue, 0.05, text.Intensity, Refresh);
+        crop = new CheckBox { Content = text.Get("AutoCrop"), IsChecked = cropValue };
         crop.Checked += (_, _) => Refresh();
         crop.Unchecked += (_, _) => Refresh();
         panel.Children.Add(crop);
 
-        ContentDialog dialog = AnalysisUi.Dialog(root, "Estabilizar", "Aplicar", panel, AnalysisApplyPhase.NeedsAnalysis);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, text.Get("Apply"), panel, AnalysisApplyPhase.NeedsAnalysis, text.Get("Cancel"));
         using var cancel = new CancellationTokenSource();
         Task work = Analyze();
         dialog.PrimaryButtonClick += (_, args) => Rodaje.App.Services.Crashes.UiTask.Run(WaitForAnalysis(args));
@@ -97,12 +88,11 @@ internal static class StabilizeDialog
             return;
         }
 
-        List<ICommand> commands = [.. analyses.Where(a => session.Sequence.FindClip(a.ClipId) is not null)
-            .Select(a => (ICommand)VideoAnalysisEdits.Stabilize(session.SequenceId, a.ClipId, a.Key, intensity.Value, crop.IsChecked == true))];
-        if (InspectorTargets.AsOneStep(commands) is { } step && session.Execute(step) && clips.Count + locked.Count > 1)
+        var (step, count) = VideoAnalysisEdits.StabilizeBatch(session.Sequence, analyses, intensity.Value, crop.IsChecked == true);
+        if (step is not null && session.Execute(step) && clips.Count + locked.Count > 1)
         {
-            session.Notify(NotificationSeverity.Success, "Estabilizar", QuickTools.Summary(commands.Count, skipped),
-                new NotificationAction("Deshacer", () => session.Undo()));
+            session.Notify(NotificationSeverity.Success, title, text.Summary(count, skipped),
+                new NotificationAction(text.Get("Undo"), () => session.Undo()));
         }
 
         async Task Analyze()
@@ -111,12 +101,12 @@ internal static class StabilizeDialog
             for (int i = 0; i < clips.Count; i++)
             {
                 int index = i;
-                string message = clips.Count == 1 ? "Analizando el movimiento…" : $"Analizando el movimiento: clip {i + 1} de {clips.Count}…";
+                string message = text.Progress(i, clips.Count);
                 status.Text = message;
                 try
                 {
                     (string key, MotionTrack track) = await ClipVideoSource.AnalyzeMotionAsync(session, clips[i], store,
-                        new Progress<double>(p => scope?.Report(progress.Value = (index + p) / clips.Count, message)), cancel.Token);
+                        new Progress<double>(p => scope?.Report(progress.Value = (index + p) / clips.Count, message)), cancel.Token, text);
                     analyses.Add((clips[i].Id, key, track));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -130,11 +120,11 @@ internal static class StabilizeDialog
             progress.Visibility = Visibility.Collapsed;
             if (analyses.Count == 0)
             {
-                status.Text = $"No se pudo analizar el video: {failure}";
+                status.Text = text.Format("Failed", failure ?? "");
                 return;
             }
 
-            scope?.Report(1, "Análisis listo");
+            scope?.Report(1, text.Get("Ready"));
             Refresh();
             dialog.IsPrimaryButtonEnabled = true;
         }
