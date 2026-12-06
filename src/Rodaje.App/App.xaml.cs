@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Settings;
@@ -121,12 +122,13 @@ public partial class App : Application
     private async Task OfferAfterUncleanExitAsync(MainWindow window)
     {
         IReadOnlyList<string> pending = Program.Crashes.PendingReports();
+        var text = new ShellNoticeText(UiText.Current);
         NotificationAction? recover = null;
-        NotificationAction? copy = pending.Count > 0 ? new NotificationAction("Copiar informe", () => CopyReport(pending[^1], recover)) : null;
+        NotificationAction? copy = pending.Count > 0 ? new NotificationAction(text.CopyReportLabel, () => CopyReport(pending[^1], recover)) : null;
         recover = await window.OfferRecoveryAsync(copy);
         if (recover is null && copy is not null)
         {
-            window.Session.Notify(NotificationSeverity.Warning, "Rodaje no se cerró bien", CrashReporter.DescribePending(pending), copy);
+            window.Session.Notify(NotificationSeverity.Warning, text.UncleanExitTitle, CrashReporter.DescribePending(pending), copy);
         }
 
         if (copy is not null)
@@ -144,15 +146,8 @@ public partial class App : Application
             package.SetText(text);
             Rodaje.App.Shell.SystemAccess.SetClipboard(package);
         }, Program.Log);
-        if (copied)
-        {
-            _window?.Session.Notify(recover is null ? NotificationSeverity.Success : NotificationSeverity.Warning, "Informe copiado",
-                "Pégalo en un correo o en un reporte de GitHub." + (recover is null ? "" : " Los cambios sin guardar se pueden recuperar todavía."), recover);
-        }
-        else
-        {
-            _window?.Session.Notify(NotificationSeverity.Warning, "No se pudo copiar el informe", $"Está en {path}.", recover);
-        }
+        EditorNotification notice = new ShellNoticeText(UiText.Current).ReportCopied(copied, path, recover);
+        _window?.Session.Notify(notice.Severity, notice.Title, notice.Message, notice.Action);
     }
 
     // Red de seguridad: un error inesperado en un manejador (sobre todo los async void) se registra y se avisa en la

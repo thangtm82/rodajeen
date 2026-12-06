@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Rodaje.App.Localization;
 
 namespace Rodaje.App.Services.Crashes;
 
@@ -736,14 +737,15 @@ public sealed class CrashReporter
     }
 
     /// <summary>El texto del aviso para los informes pendientes (al menos uno).</summary>
-    public static string DescribePending(IReadOnlyList<string> pending)
+    public static string DescribePending(IReadOnlyList<string> pending) => DescribePending(pending, UiText.Current);
+
+    internal static string DescribePending(IReadOnlyList<string> pending, UiText ui)
     {
         ArgumentNullException.ThrowIfNull(pending);
         string latest = Path.Combine(FolderName, Path.GetFileName(pending[^1]));
         return pending.Count == 1
-            ? $"La última vez Rodaje no se cerró bien (un error, un cierre forzado o un apagón). El informe quedó en {latest}, dentro de la carpeta de datos de Rodaje; cópialo y envíalo para que se pueda arreglar."
-            : string.Create(CultureInfo.InvariantCulture,
-                $"Rodaje no se cerró bien {pending.Count} veces desde la última vez (un error, un cierre forzado o un apagón). El informe más reciente quedó en {latest}, dentro de la carpeta de datos de Rodaje; cópialo y envíalo para que se pueda arreglar.");
+            ? ui.Format("Shell.Notice.Crash.PendingOne", latest)
+            : ui.Format("Shell.Notice.Crash.PendingMany", pending.Count, latest);
     }
 
     // ---- Interno ----
