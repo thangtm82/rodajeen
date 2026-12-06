@@ -44,7 +44,7 @@ internal static partial class AnalysisCommands
             router.Bind(AutoColor, () => Run(services, AutoColor, "Color automático", scope => AutoColorAction.RunAsync(services.Session, levels: true, scope), canCancel: true)),
             router.Bind(WhiteBalance, () => Run(services, WhiteBalance, "Balance de blancos automático",
                 scope => AutoColorAction.RunAsync(services.Session, levels: false, scope), canCancel: true)),
-            router.Bind(ReduceNoise, () => Run(services, ReduceNoise, "Reducir ruido", scope => NoiseReductionDialog.ShowAsync(services, scope))),
+            router.Bind(ReduceNoise, () => Run(services, ReduceNoise, QuickTools.AnalysisLabel(UiText.Current, ReduceNoise), scope => NoiseReductionDialog.ShowAsync(services, scope))),
         ];
         if (services.Modules is { } modules)
         {
