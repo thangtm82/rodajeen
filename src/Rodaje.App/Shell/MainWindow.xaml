@@ -58,9 +58,7 @@
             <inspector:InspectorView x:Name="Inspector" Grid.Column="4" />
         </Grid>
 
-        <shell:PaneSplitter x:Name="TimelineSplitter" Grid.Row="3" ResizesColumn="False" ShowGrip="True" TargetIndex="4" GrowsTowardEnd="False" MaxSize="1400" ReserveForStar="240"
-                            ToolTipService.ToolTip="Arrastra para cambiar el alto de la línea de tiempo. Doble clic: más visor o más línea de tiempo"
-                            AutomationProperties.Name="Separador del visor y la línea de tiempo" />
+        <shell:PaneSplitter x:Name="TimelineSplitter" Grid.Row="3" ResizesColumn="False" ShowGrip="True" TargetIndex="4" GrowsTowardEnd="False" MaxSize="1400" ReserveForStar="240" />
 
         <Grid Grid.Row="4">
             <timeline:TimelineView x:Name="Timeline" />

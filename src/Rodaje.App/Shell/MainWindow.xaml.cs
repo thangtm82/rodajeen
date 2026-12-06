@@ -96,6 +96,8 @@ internal sealed partial class MainWindow : Window, IShellHost
         ToolTipService.SetToolTip(HistoryButton, inspectorText.Get("Inspector.History.Tip"));
         ToolTipService.SetToolTip(JobsButton, inspectorText.Get("Inspector.Jobs.Tip"));
         AutomationProperties.SetName(JobsProgress, inspectorText.Get("Inspector.Jobs.Progress"));
+        AutomationProperties.SetName(TimelineSplitter, inspectorText.Get("Shell.TimelineSplitter.Name"));
+        ToolTipService.SetToolTip(TimelineSplitter, inspectorText.Get("Shell.TimelineSplitter.Tip"));
         if (options.LocalizationProbe)
         {
             var probe = new Localization.LocalizationProbeView(settings.Current.UiLanguage);

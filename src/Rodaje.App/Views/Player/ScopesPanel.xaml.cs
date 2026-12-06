@@ -6,7 +6,9 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Theme;
+using Rodaje.App.Views.Player.Logic;
 using Rodaje.Render.Scopes;
 
 namespace Rodaje.App.Views.Player;
@@ -19,6 +21,7 @@ internal sealed partial class ScopesPanel : UserControl
 {
     private readonly DispatcherQueueTimer _timer;
     private readonly ToggleButton[] _buttons;
+    private readonly ScopeDisplayText _scopeText = new(UiText.Current);
     private PlayerEngine? _engine;
     private WriteableBitmap? _wide;
     private WriteableBitmap? _square;
@@ -29,6 +32,16 @@ internal sealed partial class ScopesPanel : UserControl
     {
         InitializeComponent();
         _buttons = [LumaButton, RgbButton, ParadeButton, VectorButton, HistogramButton];
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            ScopeKind kind = (ScopeKind)i;
+            _buttons[i].Content = _scopeText.Label(kind);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_buttons[i], _scopeText.Name(kind));
+            ToolTipService.SetToolTip(_buttons[i], _scopeText.Tip(kind));
+        }
+
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ScopeCloseButton, _scopeText.Close);
+        ToolTipService.SetToolTip(ScopeCloseButton, _scopeText.Close);
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(33);
         _timer.Tick += (_, _) => Poll();
@@ -72,15 +85,6 @@ internal sealed partial class ScopesPanel : UserControl
         }
     }
 
-    public static string DisplayName(ScopeKind kind) => kind switch
-    {
-        ScopeKind.WaveformRgb => "Forma de onda RGB",
-        ScopeKind.Parade => "Desfile RGB",
-        ScopeKind.Vectorscope => "Vectorscopio",
-        ScopeKind.Histogram => "Histograma",
-        _ => "Forma de onda (luma)",
-    };
-
     private void Apply()
     {
         for (int i = 0; i < _buttons.Length; i++)
@@ -90,13 +94,7 @@ internal sealed partial class ScopesPanel : UserControl
 
         bool square = _kind == ScopeKind.Vectorscope;
         ScopeImage.Source = square ? _square : _wide;
-        Caption.Text = _kind switch
-        {
-            ScopeKind.Vectorscope => "Los cuadros marcan los colores puros al 75 %; la línea, el tono de la piel.",
-            ScopeKind.Histogram => "Cuántos píxeles hay en cada nivel, de negro (izquierda) a blanco (derecha).",
-            ScopeKind.Parade => "Rojo, verde y azul por separado: en un gris neutro, las tres formas quedan a la misma altura.",
-            _ => "Cada columna del monitor es una columna de la imagen; la altura es el nivel, de 0 a 100 %.",
-        };
+        Caption.Text = _scopeText.Caption(_kind);
         LayoutFrame();
         _engine?.SetScope(_timer.IsRunning ? _kind : null);
     }
