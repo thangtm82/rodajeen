@@ -19,8 +19,6 @@ namespace Rodaje.App.Views.Preferences;
 
 internal sealed partial class PreferencesView : UserControl
 {
-    private static readonly (string Name, string Spec) ProfileFilter = ("Perfil de Rodaje", "*" + PersonalProfile.Extension);
-
     private PreferencesViewModel? _model;
     private ShortcutRegistry? _registry;
     private PersonalizationDraft? _draft;
@@ -158,6 +156,24 @@ internal sealed partial class PreferencesView : UserControl
 
     public string ThemeEditorExport => _themeEditorDisplay.Get("Export");
 
+    private readonly PersonalProfileText _profileDisplay;
+
+    private (string Name, string Spec) ProfileFilter => (_profileDisplay.Get("FileType"), "*" + PersonalProfile.Extension);
+
+    public string ProfileTitle => _profileDisplay.Get("Title");
+
+    public string ProfileHelp => _profileDisplay.Get("Help");
+
+    public string ProfileExport => _profileDisplay.Get("Export");
+
+    public string ProfileImport => _profileDisplay.Get("Import");
+
+    public string ProfileResetOpen => _profileDisplay.Get("ResetOpen");
+
+    public string ProfileResetConfirm => _profileDisplay.Get("ResetConfirm");
+
+    public string ProfileReset => _profileDisplay.Get("Reset");
+
     public string WorkspaceSectionLabel => _uiText.Get("Shell.Menu.Node.WorkspaceMenu");
 
     public string WorkspaceLayoutLabel => WorkspaceDisplay.Get(_uiText, "Layout");
@@ -180,6 +196,7 @@ internal sealed partial class PreferencesView : UserControl
         _pageDisplay = new PreferencesPageText(_uiText);
         _appearanceDisplay = new PreferencesAppearanceText(_uiText);
         _themeEditorDisplay = new ThemeEditorText(_uiText);
+        _profileDisplay = new PersonalProfileText(_uiText);
         InitializeComponent();
         StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
@@ -808,16 +825,16 @@ internal sealed partial class PreferencesView : UserControl
         profile.Normalize();
         try
         {
-            if (FileDialogs.Save(Owner(), "Exportar perfil", "rodaje" + PersonalProfile.Extension, PersonalProfile.Extension.TrimStart('.'),
+            if (FileDialogs.Save(Owner(), _profileDisplay.Get("ExportTitle"), "rodaje" + PersonalProfile.Extension, PersonalProfile.Extension.TrimStart('.'),
                 FileDialogFolderPolicy.SaveFolder(model.Settings, SaveDialogKind.Shortcuts), ProfileFilter) is { } path)
             {
                 PersonalProfile.Export(profile, draft.Registry, ThemeResources.Store.Find(profile.Theme), path);
-                Note(ProfileNote, $"Perfil exportado a {path}.");
+                Note(ProfileNote, _profileDisplay.Format("Exported", path));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            Note(ProfileNote, $"No se pudo exportar: {ex.Message}");
+            Note(ProfileNote, _profileDisplay.Format("ExportFailed", ex.Message));
         }
     }
 
@@ -826,22 +843,22 @@ internal sealed partial class PreferencesView : UserControl
         if (_model is not { } model || _draft is not { } draft) return;
         try
         {
-            IReadOnlyList<string> picked = FileDialogs.Open(Owner(), "Importar perfil", multiple: false, FileDialogFolderPolicy.OpenFolder(model.Settings), ProfileFilter, FileDialogs.AllFilter);
+            IReadOnlyList<string> picked = FileDialogs.Open(Owner(), _profileDisplay.Get("ImportTitle"), multiple: false, FileDialogFolderPolicy.OpenFolder(model.Settings), ProfileFilter, FileDialogs.AllFilter);
             if (picked.Count == 0) return;
-            if (draft.Import(picked[0], ThemeResources.Store) is { } error)
+            if (draft.ImportWithIssue(picked[0], ThemeResources.Store) is { } error)
             {
-                Note(ProfileNote, error);
+                Note(ProfileNote, _profileDisplay.ImportIssue(error));
                 return;
             }
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            Note(ProfileNote, $"No se pudo abrir el diálogo: {ex.Message}");
+            Note(ProfileNote, _profileDisplay.Format("DialogFailed", ex.Message));
             return;
         }
 
         ShowDraft(draft.Settings);
-        Note(ProfileNote, "Perfil importado; se aplica al pulsar Guardar (Cancelar lo descarta).");
+        Note(ProfileNote, _profileDisplay.Get("ImportPending"));
     }
 
     private void OnResetAllClick(object sender, RoutedEventArgs e)
@@ -849,7 +866,7 @@ internal sealed partial class PreferencesView : UserControl
         if (_draft is not { } draft) return;
         draft.ResetAll();
         ShowDraft(draft.Settings);
-        Note(ProfileNote, "Todo vuelve a fábrica al pulsar Guardar (Cancelar lo descarta).");
+        Note(ProfileNote, _profileDisplay.Get("ResetPending"));
     }
 
     private static void Note(TextBlock block, string text)

@@ -37,7 +37,14 @@ public sealed class PersonalizationDraft
     /// Lee un <c>.rodaje-perfil</c> y lo aplica a las copias; su tema propio pasa a <paramref name="themes"/> en memoria.
     /// Devuelve el motivo en español si no se pudo; entonces no cambia nada.
     /// </summary>
-    public string? Import(string path, ThemeStore? themes)
+    public string? Import(string path, ThemeStore? themes) => ImportWithIssue(path, themes) switch
+    {
+        { Reason: ProfileImportReason.Unreadable, FileName: var file, Detail: var detail } => $"No se pudo leer {file}: {detail}",
+        { FileName: var file } => $"{file} no es un perfil de Rodaje o es de una versión más nueva.",
+        _ => null,
+    };
+
+    internal ProfileImportIssue? ImportWithIssue(string path, ThemeStore? themes)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         string json;
@@ -47,12 +54,12 @@ public sealed class PersonalizationDraft
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
         {
-            return $"No se pudo leer {Path.GetFileName(path)}: {ex.Message}";
+            return new ProfileImportIssue(ProfileImportReason.Unreadable, Path.GetFileName(path), ex.Message);
         }
 
         if (!PersonalProfile.Apply(json, Settings, Registry, themes))
         {
-            return $"{Path.GetFileName(path)} no es un perfil de Rodaje o es de una versión más nueva.";
+            return new ProfileImportIssue(ProfileImportReason.Invalid, Path.GetFileName(path));
         }
 
         _steps.Add((settings, registry) => PersonalProfile.Apply(json, settings, registry, null));
@@ -113,3 +120,7 @@ public sealed class PersonalizationDraft
         _deletedThemes.Clear();
     }
 }
+
+internal enum ProfileImportReason { Unreadable, Invalid }
+
+internal sealed record ProfileImportIssue(ProfileImportReason Reason, string FileName, string? Detail = null);
