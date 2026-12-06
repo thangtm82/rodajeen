@@ -13,6 +13,13 @@ internal static partial class SelfTestRun
         int code = 1;
         try
         {
+            if (Environment.GetEnvironmentVariable(PreviewExportVariable) == "1")
+            {
+                await PreviewExportAsync(window, metrics);
+                code = 0;
+                return;
+            }
+
             await CaptureAsync(window, "inicio");
             SelectFirstClip(window);
             foreach (InspectorView.Tab tab in Enum.GetValues<InspectorView.Tab>())
@@ -80,8 +87,11 @@ internal static partial class SelfTestRun
             code = 2;
         }
 
-        WriteReport(metrics);
-        Program.ExitCode = code;
-        window.Close();
+        finally
+        {
+            WriteReport(metrics);
+            Program.ExitCode = code;
+            window.Close();
+        }
     }
 }

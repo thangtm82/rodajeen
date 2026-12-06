@@ -12,6 +12,7 @@ $null = New-Item -ItemType Directory -Path $ReportDirectory -Force
 $reports = (Resolve-Path -LiteralPath $ReportDirectory).Path
 $source = (Resolve-Path -LiteralPath $BuildDirectory).Path
 Import-Module (Join-Path $PSScriptRoot 'autoprueba.psm1') -DisableNameChecking -Force
+Import-Module (Join-Path $PSScriptRoot 'preview-export.psm1') -DisableNameChecking -Force
 $root = Join-Path ([IO.Path]::GetTempPath()) ("RodajeEN preview Ñ " + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $root
 $portable = Join-Path $root 'Portable'
@@ -26,6 +27,7 @@ $overrides = @{
     RODAJE_RENDER = (Join-Path $root 'render')
     RODAJE_REPO = $null
     DOTNET_ROOT = $null
+    RODAJE_PREVIEW_EXPORT_SMOKE = $null
 }
 $previous = @{}
 foreach ($name in $overrides.Keys) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
@@ -95,6 +97,31 @@ try {
         throw 'Cannot generate the synthetic preview clip.'
     }
     Invoke-Preview -Name 'portable-unicode-media' -Arguments @('--arranque', ('"' + $clip + '"')) -Media
+
+    # The actual editor process gives us its exit code in addition to its diagnostics.
+    $env:RODAJE_PREVIEW_EXPORT_SMOKE = '1'
+    $export = Start-Process -FilePath $editor -WorkingDirectory $root -ArgumentList @('--autoprueba', '--sin-audio', ('"' + $clip + '"')) -PassThru
+    try {
+        $null = $export.Handle
+        if (-not $export.WaitForExit(190000)) { $export.Kill(); throw 'Captioned preview export timed out.' }
+        Confirmar-Autoprueba -Codigo $export.ExitCode -ErrorTxt $crash -Fallos $failures
+        $report = Join-Path $profile 'autoprueba.txt'
+        if (-not (Test-Path -LiteralPath $report) -or
+            (Get-Content -LiteralPath $report -Encoding UTF8) -cnotcontains 'nota: preview-export: real MP4 completed') {
+            throw 'The editor did not report completing the real MP4 export.'
+        }
+        $verifyArgs = @{
+            Video = (Join-Path $profile 'preview-captioned.mp4')
+            Probe = (Join-Path $portable 'app/ffmpeg/ffprobe.exe')
+            Ffmpeg = $ffmpeg
+            Extracted = (Join-Path $root 'captions-on-output-clock.srt')
+        }
+        $verified = Confirmar-PreviewExport @verifyArgs
+        Set-Content -LiteralPath (Join-Path $reports 'portable-caption-export.txt') -Value $verified -Encoding UTF8
+        Write-Host "PASS: portable-caption-export ($verified)"
+    } finally {
+        $export.Dispose()
+    }
 } finally {
     foreach ($name in $overrides.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
     if (Test-Path -LiteralPath $crash -PathType Leaf) {
