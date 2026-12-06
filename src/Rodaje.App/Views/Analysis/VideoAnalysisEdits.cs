@@ -50,6 +50,19 @@ internal static class VideoAnalysisEdits
             return created;
         }) { HistoryLabelId = StabilizeHistoryId };
 
+    internal static (ICommand? Step, int Count) ColorBatch(Sequence sequence,
+        IReadOnlyList<(string ClipId, ColorSettings Settings)> measured, bool levels)
+    {
+        List<ICommand> commands = [.. measured.Where(m => sequence.FindClip(m.ClipId) is not null)
+            .Select(m => (ICommand)Color(sequence.Id, m.ClipId, m.Settings, levels))];
+        return (commands.Count switch
+        {
+            0 => null,
+            1 => commands[0],
+            _ => new CompositeCommand(commands[0].Description, commands) { HistoryLabelId = ColorAnalysisText.HistoryId(levels) },
+        }, commands.Count);
+    }
+
     /// <summary>
     /// Lleva los valores al primer efecto de color activo del clip (lo crea si no hay). <paramref name="levels"/> también
     /// fija exposición y contraste; sin él, el balance fija temperatura, tinte y su compensación de exposición. Los
@@ -77,7 +90,7 @@ internal static class VideoAnalysisEdits
             }
 
             return created;
-        });
+        }) { HistoryLabelId = ColorAnalysisText.HistoryId(levels) };
 
     private static void Set(EffectInstance effect, string name, double value)
     {

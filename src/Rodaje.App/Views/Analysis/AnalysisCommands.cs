@@ -41,8 +41,8 @@ internal static partial class AnalysisCommands
             router.Bind(Ducking, () => Run(services, Ducking, QuickTools.AnalysisLabel(UiText.Current, Ducking), scope => DuckingDialog.ShowAsync(services, scope))),
             router.Bind(SyncAudio, () => Run(services, SyncAudio, QuickTools.AnalysisLabel(UiText.Current, SyncAudio), scope => AudioSyncAction.RunAsync(services, scope))),
             router.Bind(Stabilize, () => Run(services, Stabilize, new StabilizeText(UiText.Current).Get("Title"), scope => StabilizeDialog.ShowAsync(services, scope))),
-            router.Bind(AutoColor, () => Run(services, AutoColor, "Color automático", scope => AutoColorAction.RunAsync(services.Session, levels: true, scope), canCancel: true)),
-            router.Bind(WhiteBalance, () => Run(services, WhiteBalance, "Balance de blancos automático",
+            router.Bind(AutoColor, () => Run(services, AutoColor, QuickTools.AnalysisLabel(UiText.Current, AutoColor), scope => AutoColorAction.RunAsync(services.Session, levels: true, scope), canCancel: true)),
+            router.Bind(WhiteBalance, () => Run(services, WhiteBalance, QuickTools.AnalysisLabel(UiText.Current, WhiteBalance),
                 scope => AutoColorAction.RunAsync(services.Session, levels: false, scope), canCancel: true)),
             router.Bind(ReduceNoise, () => Run(services, ReduceNoise, QuickTools.AnalysisLabel(UiText.Current, ReduceNoise), scope => NoiseReductionDialog.ShowAsync(services, scope))),
         ];

@@ -38,10 +38,10 @@ internal static class ClipVideoSource
     }
 
     /// <summary>La estadística de color de <see cref="ColorSamples"/> cuadros repartidos por el clip, en miniaturas de 270 px.</summary>
-    public static Task<ColorEstimate> AnalyzeColorAsync(EditorSession session, Clip clip, IProgress<double>? progress, CancellationToken cancellationToken)
+    public static Task<ColorEstimate> AnalyzeColorAsync(EditorSession session, Clip clip, IProgress<double>? progress, CancellationToken cancellationToken, ColorAnalysisText? text = null)
     {
         MediaRef media = session.Project.FindMedia(clip.MediaId)
-            ?? throw new InvalidOperationException("El clip usa un medio que ya no está en el proyecto.");
+            ?? throw new InvalidOperationException(text?.Get("MissingReference") ?? "El clip usa un medio que ya no está en el proyecto.");
         if (media.IsStillImage)
         {
             throw new NotSupportedException("El seguimiento necesita un video; esta es una imagen fija");
