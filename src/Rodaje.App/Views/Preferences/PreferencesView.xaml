@@ -82,15 +82,15 @@
                     <ComboBox x:Name="FrameRateBox" Grid.Column="2" Header="{x:Bind PrefAppearanceFrameRate}" HorizontalAlignment="Stretch" />
                 </Grid>
                 <TextBox x:Name="ProjectFolderBox" Header="{x:Bind PrefAppearanceProjectFolder}" PlaceholderText="{x:Bind PrefAppearanceLastFolder}" />
-                <TextBlock Text="Perfil" FontWeight="SemiBold" Margin="0,8,0,0" />
-                <TextBlock Text="Apariencia, tema propio, espacios, proyecto nuevo, atajos y ratón en un archivo .rodaje-perfil." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind ProfileTitle}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <TextBlock Text="{x:Bind ProfileHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Exportar perfil…" Click="OnExportProfileClick" />
-                    <Button Content="Importar perfil…" Click="OnImportProfileClick" />
-                    <Button Content="Restablecer todo…">
+                    <Button Content="{x:Bind ProfileExport}" Click="OnExportProfileClick" />
+                    <Button Content="{x:Bind ProfileImport}" Click="OnImportProfileClick" />
+                    <Button Content="{x:Bind ProfileResetOpen}">
                         <Button.Flyout><Flyout><StackPanel Spacing="8" MaxWidth="280">
-                            <TextBlock Text="Vuelven a fábrica el tema, el acento, la escala, los espacios propios, el proyecto nuevo y los cambios de teclas y ratón. Los temas propios guardados no se borran." TextWrapping="Wrap" />
-                            <Button Content="Restablecer todo" Click="OnResetAllClick" />
+                            <TextBlock Text="{x:Bind ProfileResetConfirm}" TextWrapping="Wrap" />
+                            <Button Content="{x:Bind ProfileReset}" Click="OnResetAllClick" />
                         </StackPanel></Flyout></Button.Flyout>
                     </Button>
                 </StackPanel>
