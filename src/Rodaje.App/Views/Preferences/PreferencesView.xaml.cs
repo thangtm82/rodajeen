@@ -49,6 +49,20 @@ internal sealed partial class PreferencesView : UserControl
 
     public string AutomaticProxyHelp => _uiText.Get("Preferences.Proxy.AutomaticHelp");
 
+    public string WorkspaceSectionLabel => _uiText.Get("Shell.Menu.Node.WorkspaceMenu");
+
+    public string WorkspaceLayoutLabel => WorkspaceDisplay.Get(_uiText, "Layout");
+
+    public string WorkspaceNamePlaceholder => WorkspaceDisplay.Get(_uiText, "NamePlaceholder");
+
+    public string WorkspaceNameAccessible => WorkspaceDisplay.Get(_uiText, "Name");
+
+    public string WorkspaceSaveCurrentLabel => WorkspaceDisplay.Get(_uiText, "SaveCurrent");
+
+    public string WorkspaceResetLabel => WorkspaceDisplay.Get(_uiText, "Reset");
+
+    public string WorkspaceResetHint => WorkspaceDisplay.Format(_uiText, "ResetTip", _uiText.Get("Workspace.Factory." + WorkspaceProfiles.EditingId));
+
     internal string SelectedUiLanguage =>
         UiText.PreferenceLanguage((UiLanguageBox.SelectedItem as ComboBoxItem)?.Tag as string);
 
@@ -357,7 +371,7 @@ internal sealed partial class PreferencesView : UserControl
         AudioTracksBox.Value = s.DefaultAudioTracks;
         ShortcutPresetBox.SelectedIndex = (int)s.ShortcutPreset;
         _pendingWorkspaceName = null;
-        SaveWorkspaceButton.Content = "Guardar la actual";
+        SaveWorkspaceButton.Content = WorkspaceSaveCurrentLabel;
         LoadPersonalization(s);
         _loading = false;
         Preview(PreviewTheme());
@@ -388,9 +402,9 @@ internal sealed partial class PreferencesView : UserControl
     }
 
     // El texto del desplegable sale de ToString: con Native AOT el enlace por reflexión no ve las propiedades.
-    private sealed record WorkspaceChoice(WorkspaceProfile Profile)
+    private sealed record WorkspaceChoice(WorkspaceProfile Profile, string Label)
     {
-        public override string ToString() => Profile.Name;
+        public override string ToString() => Label;
     }
 
     private void LoadPersonalization(AppSettings s)
@@ -455,7 +469,7 @@ internal sealed partial class PreferencesView : UserControl
         WorkspaceBox.Items.Clear();
         foreach (WorkspaceProfile profile in WorkspaceProfiles.All(s))
         {
-            WorkspaceBox.Items.Add(new WorkspaceChoice(profile));
+            WorkspaceBox.Items.Add(new WorkspaceChoice(profile, WorkspaceDisplay.Name(profile, _uiText)));
         }
 
         WorkspaceBox.SelectedIndex = Math.Max(0, WorkspaceBox.Items.Cast<WorkspaceChoice>().ToList().FindIndex(c => c.Profile.Id == s.Workspace));
@@ -510,13 +524,13 @@ internal sealed partial class PreferencesView : UserControl
         string name = WorkspaceNameBox.Text.Trim();
         if (name.Length == 0) return;
         _pendingWorkspaceName = name;
-        SaveWorkspaceButton.Content = $"Se guardará «{name}»";
+        SaveWorkspaceButton.Content = WorkspaceDisplay.Format(_uiText, "Pending", name);
     }
 
     private void OnResetWorkspaceClick(object sender, RoutedEventArgs e)
     {
         _pendingWorkspaceName = null;
-        SaveWorkspaceButton.Content = "Guardar la actual";
+        SaveWorkspaceButton.Content = WorkspaceSaveCurrentLabel;
         WorkspaceBox.SelectedItem = WorkspaceBox.Items.OfType<WorkspaceChoice>().First(c => c.Profile.Id == WorkspaceProfiles.EditingId);
     }
 

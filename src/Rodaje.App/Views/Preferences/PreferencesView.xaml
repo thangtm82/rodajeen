@@ -64,12 +64,12 @@
                     <ComboBox x:Name="ScaleBox" Header="Escala de la interfaz (al guardar)" HorizontalAlignment="Stretch" />
                     <ComboBox x:Name="TimelineFontBox" Grid.Column="1" Header="Texto de la línea de tiempo" HorizontalAlignment="Stretch" />
                 </Grid>
-                <TextBlock Text="Espacio de trabajo" FontWeight="SemiBold" Margin="0,8,0,0" />
-                <ComboBox x:Name="WorkspaceBox" Header="Distribución de los paneles" MinWidth="240" />
+                <TextBlock Text="{x:Bind WorkspaceSectionLabel}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <ComboBox x:Name="WorkspaceBox" Header="{x:Bind WorkspaceLayoutLabel}" MinWidth="240" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBox x:Name="WorkspaceNameBox" PlaceholderText="Nombre para guardar la actual" MinWidth="220" MaxLength="40" />
-                    <Button x:Name="SaveWorkspaceButton" Content="Guardar la actual" Click="OnSaveWorkspaceClick" VerticalAlignment="Bottom" />
-                    <Button Content="Restablecer" Click="OnResetWorkspaceClick" VerticalAlignment="Bottom" ToolTipService.ToolTip="Vuelve a la distribución «Edición»" />
+                    <TextBox x:Name="WorkspaceNameBox" PlaceholderText="{x:Bind WorkspaceNamePlaceholder}" AutomationProperties.Name="{x:Bind WorkspaceNameAccessible}" MinWidth="220" MaxLength="40" />
+                    <Button x:Name="SaveWorkspaceButton" Content="{x:Bind WorkspaceSaveCurrentLabel}" Click="OnSaveWorkspaceClick" VerticalAlignment="Bottom" />
+                    <Button Content="{x:Bind WorkspaceResetLabel}" Click="OnResetWorkspaceClick" VerticalAlignment="Bottom" ToolTipService.ToolTip="{x:Bind WorkspaceResetHint}" />
                 </StackPanel>
                 <TextBlock Text="Proyecto nuevo" FontWeight="SemiBold" Margin="0,8,0,0" />
                 <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

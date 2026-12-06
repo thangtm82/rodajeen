@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Settings;
 using Rodaje.App.Views.Inspector;
@@ -26,25 +27,26 @@ internal sealed partial class TitleBar
         }
 
         AppSettings settings = _services.Settings.Current;
+        UiText text = UiText.Current;
         AiQualityAuto.IsChecked = settings.AiQuality == Rodaje.Media.Ai.AiQuality.Auto;
         AiQualityFast.IsChecked = settings.AiQuality == Rodaje.Media.Ai.AiQuality.Fast;
         AiQualityMax.IsChecked = settings.AiQuality == Rodaje.Media.Ai.AiQuality.Max;
         WorkspaceMenu.Items.Clear();
         foreach (WorkspaceProfile profile in WorkspaceProfiles.All(settings))
         {
-            var item = new RadioMenuFlyoutItem { Text = profile.Name, GroupName = "Workspace", Tag = profile.Id, IsChecked = profile.Id == settings.Workspace };
+            var item = new RadioMenuFlyoutItem { Text = WorkspaceDisplay.Name(profile, text), GroupName = "Workspace", Tag = profile.Id, IsChecked = profile.Id == settings.Workspace };
             // Elegir o guardar rehace este menú: después del clic de su elemento (tarea 91).
             item.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => WorkspaceChosen?.Invoke(this, profile.Id));
             WorkspaceMenu.Items.Add(item);
         }
 
         WorkspaceMenu.Items.Add(new MenuFlyoutSeparator());
-        var save = new MenuFlyoutItem { Text = "Guardar la distribución actual como…" };
+        var save = new MenuFlyoutItem { Text = WorkspaceDisplay.Get(text, "SaveMenu") };
         save.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => SaveWorkspaceRequested?.Invoke(this, EventArgs.Empty));
         WorkspaceMenu.Items.Add(save);
         if (settings.Workspaces.Count > 0)
         {
-            var remove = new MenuFlyoutSubItem { Text = "Quitar un espacio propio" };
+            var remove = new MenuFlyoutSubItem { Text = WorkspaceDisplay.Get(text, "RemoveMenu") };
             foreach (WorkspaceProfile own in settings.Workspaces)
             {
                 var item = new MenuFlyoutItem { Text = own.Name };
@@ -64,13 +66,14 @@ internal sealed partial class TitleBar
             return;
         }
 
+        UiText text = UiText.Current;
         var dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "¿Quitar el espacio de trabajo?",
-            Content = $"Se quitará «{profile.Name}» de tus espacios propios. No se puede deshacer.",
-            PrimaryButtonText = "Quitar espacio",
-            CloseButtonText = "Cancelar",
+            Title = WorkspaceDisplay.Get(text, "RemoveTitle"),
+            Content = WorkspaceDisplay.Format(text, "RemoveBody", profile.Name),
+            PrimaryButtonText = WorkspaceDisplay.Get(text, "Remove"),
+            CloseButtonText = WorkspaceDisplay.Get(text, "Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary
