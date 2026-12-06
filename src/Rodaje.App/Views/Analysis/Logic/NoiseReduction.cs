@@ -102,7 +102,7 @@ internal static class NoiseReduction
     /// Trabajos (avance, cancelar); el archivo aparece entero o no aparece.
     /// </summary>
     public static Task<CleanAudio> RunAsync(ModuleManager modules, ModuleDescriptor module, string sourcePath, (Time Start, Time End) window, string folder,
-        string title, CancellationToken cancellationToken, Action<ModuleJob>? started = null)
+        string title, CancellationToken cancellationToken, Action<ModuleJob>? started = null, string saving = "Guardando el audio limpio")
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(module);
@@ -120,7 +120,7 @@ internal static class NoiseReduction
                 throw new ModuleProtocolException("«ruido» devolvió un búfer inesperado.");
             }
 
-            call.Report(0.97, "Guardando el audio limpio");
+            call.Report(0.97, saving);
             string path = System.IO.Path.Combine(folder, $"ruido-{Guid.NewGuid():N}.wav");
             long frames = input.Audio!.Frames;
             await Task.Run(() => Wav.Write(path, Channels, SampleRate, frames, (offset, count) =>
@@ -184,8 +184,15 @@ internal static class NoiseReduction
         [
             new AddMediaCommand(media),
             new SequenceEditCommand("Reducir ruido", sequenceId, ctx => Retarget(ctx, clipId, media, offset)),
-        ]);
+        ]) { HistoryLabelId = "AnalysisReduceNoise" };
     }
+
+    internal static ICommand? BatchCommand(IReadOnlyList<ICommand> commands) => commands.Count switch
+    {
+        0 => null,
+        1 => commands[0],
+        _ => new CompositeCommand(commands[0].Description, commands) { HistoryLabelId = "AnalysisReduceNoise" },
+    };
 
     public static MediaRef Media(string id, CleanAudio clean, string name) => new()
     {

@@ -2,9 +2,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Rodaje.App.Services;
-using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.LongActions;
-using Rodaje.App.Services.Format;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Shared;
@@ -25,17 +24,19 @@ internal static class NoiseReductionDialog
     public static async Task ShowAsync(EditorServices services, LongActionScope? scope = null)
     {
         EditorSession session = services.Session;
-        const string Title = "Reducir ruido";
+        UiText locale = UiText.Current;
+        var text = new NoiseReductionText(locale);
+        string title = QuickTools.AnalysisLabel(locale, AnalysisCommands.ReduceNoise);
         IReadOnlyList<Clip> selected = NoiseReduction.TargetClips(session.Sequence, session.SelectedClipIds, c => ClipAudioSource.HasAudio(session, c));
         if (selected.Count == 0 || services.Shell.XamlRoot is not { } root)
         {
-            session.Notify(NotificationSeverity.Informational, Title, "Selecciona un clip con voz que esté en una pista de audio (o un video con su audio enlazado).");
+            session.Notify(NotificationSeverity.Informational, title, locale.Get("Analysis.Quick.ChooseNoiseVoice"));
             return;
         }
 
         if (services.Modules is not { } modules || modules.FindByFunction(NoiseReduction.Function) is not { } module)
         {
-            session.Notify(NotificationSeverity.Informational, Title, "Hace falta el módulo «Audio con IA». Instálalo desde Complementos › Módulos de IA.");
+            session.Notify(NotificationSeverity.Informational, title, locale.Get("Analysis.Quick.NeedsAudioModule"));
             return;
         }
 
@@ -45,9 +46,10 @@ internal static class NoiseReductionDialog
         {
             MediaRef? found = session.Project.FindMedia(candidate.MediaId);
             (Time Start, Time End) span = found is null ? default : NoiseReduction.Window(candidate, found.Duration);
-            string? why = QuickTools.Locked(session.Sequence, candidate.Id)
-                ?? (candidate.Speed is { Freeze: true } || found is null ? "Un fotograma congelado no tiene sonido que limpiar."
-                    : span.End - span.Start > NoiseReduction.MaxSpan ? "El clip dura más de una hora: córtalo y limpia cada parte." : null);
+            string? why = session.Sequence.FindClip(candidate.Id) is { Track.Locked: true } locked
+                ? locale.Format("Analysis.Quick.TrackLocked", locked.Track.Name)
+                : candidate.Speed is { Freeze: true } || found is null ? text.Get("Frozen")
+                : span.End - span.Start > NoiseReduction.MaxSpan ? text.Get("TooLong") : null;
             if (why is null)
             {
                 works.Add((candidate, found!, span));
@@ -60,7 +62,7 @@ internal static class NoiseReductionDialog
 
         if (works.Count == 0)
         {
-            session.Notify(NotificationSeverity.Informational, Title, skipped[0]);
+            session.Notify(NotificationSeverity.Informational, title, skipped[0]);
             return;
         }
 
@@ -68,19 +70,20 @@ internal static class NoiseReductionDialog
 
         session.Pause();
         var panel = new StackPanel { Spacing = 4, Width = AnalysisUi.PreviewWidth };
-        var status = new TextBlock { Text = "Limpiando la voz…", TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = text.Get("Working"), TextWrapping = TextWrapping.Wrap };
         var progress = new Views.Shared.OperationProgressView { Width = AnalysisUi.PreviewWidth, ShowMessage = false, ShowCancel = false };
         var activity = new ModuleDialogActivity();
         panel.Children.Add(status);
         panel.Children.Add(progress);
         var advice = new Shared.AiAdvicePanel();
-        advice.Show(NoiseReduction.Estimate(modules, (Time.Zero, works.Aggregate(Time.Zero, (t, w) => t + (w.Window.End - w.Window.Start)))));
+        Time totalDuration = works.Aggregate(Time.Zero, (duration, item) => duration + (item.Window.End - item.Window.Start));
+        advice.ShowText(text.Estimate(NoiseReduction.Estimate(modules, (Time.Zero, totalDuration))));
         panel.Children.Add(advice.Panel);
 
         var listen = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Visibility = Visibility.Collapsed };
-        var play = new Button { Content = "Escuchar" };
-        var original = new ToggleButton { Content = "A: original" };
-        var cleaned = new ToggleButton { Content = "B: limpio", IsChecked = true };
+        var play = new Button { Content = text.Get("Listen") };
+        var original = new ToggleButton { Content = text.Get("Original") };
+        var cleaned = new ToggleButton { Content = text.Get("Cleaned"), IsChecked = true };
         listen.Children.Add(play);
         listen.Children.Add(original);
         listen.Children.Add(cleaned);
@@ -90,8 +93,8 @@ internal static class NoiseReductionDialog
         var preview = new DialogOwned<NoisePreview>();
         Slider? intensity = null;
         double reduction = NoiseReduction.MaxReductionDb;
-        intensity = AnalysisUi.Slider(panel, "Cuánto ruido se quita", 6, NoiseReduction.MaxReductionDb, reduction, 1,
-            v => v >= NoiseReduction.MaxReductionDb ? "todo" : string.Create(SpanishNumbers.Format, $"hasta {v:0} dB"), () =>
+        intensity = AnalysisUi.Slider(panel, text.Get("Intensity"), 6, NoiseReduction.MaxReductionDb, reduction, 1,
+            text.Intensity, () =>
             {
                 reduction = intensity!.Value;
                 preview.Value?.ReductionDb = reduction;
@@ -99,7 +102,7 @@ internal static class NoiseReductionDialog
         intensity.IsEnabled = false;
         panel.Children.Add(new TextBlock
         {
-            Text = "Con menos intensidad queda algo del ambiente y la voz suena más natural.",
+            Text = text.Get("IntensityHelp"),
             TextWrapping = TextWrapping.Wrap,
             Opacity = 0.7,
         });
@@ -125,27 +128,27 @@ internal static class NoiseReductionDialog
             if (listening.IsPlaying)
             {
                 listening.Stop();
-                play.Content = "Escuchar";
+                play.Content = text.Get("Listen");
             }
             else if (listening.Play(out string? problem))
             {
-                play.Content = "Detener";
+                play.Content = text.Get("Stop");
             }
             else
             {
-                status.Text = "No hay salida de audio: " + problem;
+                status.Text = text.Format("NoOutput", problem ?? string.Empty);
             }
         };
 
-        ContentDialog dialog = AnalysisUi.Dialog(root, Title, "Aplicar", panel, AnalysisApplyPhase.NeedsAnalysis);
+        ContentDialog dialog = AnalysisUi.Dialog(root, title, locale.Get("Analysis.Audio.Apply"), panel, AnalysisApplyPhase.NeedsAnalysis, locale.Get("Analysis.Audio.Cancel"));
         using var cancel = new CancellationTokenSource();
         ModuleJob? job = null;
         int current = 1;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         void ShowActivity()
         {
-            string label = works.Count == 1 ? "Limpiando la voz" : $"Limpiando la voz (clip {current} de {works.Count})";
-            ModuleActivityView view = ModuleActivity.Describe(job, cancel.IsCancellationRequested, label);
+            string label = works.Count == 1 ? text.Get("WorkingBase") : text.Format("WorkingBatch", current, works.Count);
+            ModuleActivityView view = text.Activity(job, cancel.IsCancellationRequested, label);
             progress.Operation = activity.Current(job, cancel.IsCancellationRequested);
             scope?.Report(view.IsIndeterminate ? null : (current - 1 + view.Progress) / works.Count, view.IsIndeterminate ? view.Text : label + "…");
             status.Text = view.Text;
@@ -176,7 +179,7 @@ internal static class NoiseReductionDialog
 
         try
         {
-            await (cancel.IsCancellationRequested ? services.LongActions.ShowCancellingAsync(Title, ready, scope) : ready);
+            await (cancel.IsCancellationRequested ? services.LongActions.ShowCancellingAsync(title, ready, scope) : ready);
         }
         catch (OperationCanceledException)
         {
@@ -192,7 +195,7 @@ internal static class NoiseReductionDialog
         var files = new List<string>();
         foreach ((Clip clip, MediaRef media, CleanAudio clean) in results)
         {
-            scope?.Report(null, "Guardando el audio limpio…");
+            scope?.Report(null, text.Get("Saving"));
             string path;
             try
             {
@@ -200,7 +203,7 @@ internal static class NoiseReductionDialog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                skipped.Add("No se pudo guardar el audio limpio: " + ex.Message);
+                skipped.Add(text.Format("SaveFailed", ex.Message));
                 Delete(clean.Path);
                 continue;
             }
@@ -216,7 +219,7 @@ internal static class NoiseReductionDialog
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                session.Notify(NotificationSeverity.Warning, Title, $"No se pudo mover el audio limpio a la carpeta elegida; queda en {Path.GetDirectoryName(path)}.");
+                session.Notify(NotificationSeverity.Warning, title, text.Format("MoveFailed", Path.GetDirectoryName(path) ?? path));
             }
 
             if (session.Sequence.FindClip(clip.Id) is null)
@@ -230,18 +233,18 @@ internal static class NoiseReductionDialog
             commands.Add(NoiseReduction.Command(session.SequenceId, clip.Id, cleanMedia, clean.Offset));
         }
 
-        if (InspectorTargets.AsOneStep(commands) is not { } step || !session.Execute(step))
+        if (NoiseReduction.BatchCommand(commands) is not { } step || !session.Execute(step))
         {
             files.ForEach(Delete);
             if (commands.Count == 0 && skipped.Count > 0)
             {
-                session.Notify(NotificationSeverity.Error, Title, QuickTools.Summary(0, skipped));
+                session.Notify(NotificationSeverity.Error, title, text.Summary(0, skipped));
             }
         }
         else if (several)
         {
-            session.Notify(NotificationSeverity.Success, Title, QuickTools.Summary(commands.Count, skipped),
-                new NotificationAction("Deshacer", () => session.Undo()));
+            session.Notify(NotificationSeverity.Success, title, text.Summary(commands.Count, skipped),
+                new NotificationAction(locale.Get("Shortcuts.Notice.Undo"), () => session.Undo()));
         }
 
         async Task CleanAll()
@@ -253,12 +256,12 @@ internal static class NoiseReductionDialog
                 try
                 {
                     results.Add((clip, media, await NoiseReduction.RunAsync(modules, module, media.Path, window, saveIn.Folder,
-                        $"Reducir ruido de «{media.Name}»", cancel.Token, j => job = j)));
+                        text.Format("JobTitle", media.Name), cancel.Token, j => job = j, text.Get("SavingBase"))));
                 }
                 catch (Exception ex) when (ex is ModuleException or IOException or InvalidOperationException)
                 {
                     // Un clip que falla no detiene a los demás: se cuenta al final.
-                    string why = ex is ModuleException error ? ModuleManager.Friendly(module, error) : "No se pudo limpiar: " + ex.Message;
+                    string why = ex is ModuleException error ? text.ModuleFailure(module.Name, error) : text.Format("CleanFailed", ex.Message);
                     failure ??= why;
                     skipped.Add(why);
                 }
@@ -294,8 +297,7 @@ internal static class NoiseReductionDialog
 
                 loaded.ReductionDb = reduction;
                 progress.Visibility = Visibility.Collapsed;
-                status.Text = results.Count == 1 ? "Listo. Escucha A (original) y B (limpio) y elige cuánto ruido quitar."
-                    : $"Listo. Escucha A (original) y B (limpio) del primer clip y elige cuánto ruido quitar: vale para los {results.Count}.";
+                status.Text = text.Ready(results.Count);
                 listen.Visibility = Visibility.Visible;
                 intensity.IsEnabled = true;
                 dialog.IsPrimaryButtonEnabled = true;
@@ -303,7 +305,7 @@ internal static class NoiseReductionDialog
             }
             catch (Exception ex) when (ex is ModuleException or IOException or InvalidOperationException)
             {
-                status.Text = results.Count == 0 && failure is not null ? failure : "No se pudo limpiar: " + ex.Message;
+                status.Text = results.Count == 0 && failure is not null ? failure : text.Format("CleanFailed", ex.Message);
                 progress.Visibility = Visibility.Collapsed;
                 dialog.IsPrimaryButtonEnabled = false;
                 timer.Stop();
