@@ -18,8 +18,7 @@ internal static unsafe partial class Program
         string exe = Path.Combine(folder, "Rodaje.exe");
         if (!File.Exists(exe))
         {
-            _ = MessageBoxW(0, $"No encuentro {exe}.\n\nVuelve a descomprimir Rodaje completo: la carpeta «{AppFolder}» tiene que quedar junto a este Rodaje.exe (puede estar oculta).",
-                "Rodaje", 0x10);
+            _ = MessageBoxW(0, LauncherText.MissingEditor(exe, GetUserDefaultUILanguage()), LauncherText.Product, 0x10);
             return 2;
         }
 
@@ -43,7 +42,7 @@ internal static unsafe partial class Program
             if (CreateProcessW(null, line, 0, 0, 0, 0, 0, null, &startup, &process) == 0)
             {
                 int error = Marshal.GetLastPInvokeError();
-                _ = MessageBoxW(0, $"No se pudo abrir {exe} (error {error}).", "Rodaje", 0x10);
+                _ = MessageBoxW(0, LauncherText.LaunchFailed(exe, error, GetUserDefaultUILanguage()), LauncherText.Product, 0x10);
                 return 3;
             }
         }
@@ -126,6 +125,9 @@ internal static unsafe partial class Program
 
     [LibraryImport("kernel32.dll")]
     private static partial char* GetCommandLineW();
+
+    [LibraryImport("kernel32.dll")]
+    private static partial ushort GetUserDefaultUILanguage();
 
     [LibraryImport("kernel32.dll")]
     private static partial void GetStartupInfoW(STARTUPINFOW* info);

@@ -15,7 +15,7 @@ namespace Rodaje.App.Shell;
 /// </summary>
 internal static unsafe partial class StartupSplash
 {
-    private const string ClassName = "Rodaje.Armazon";
+    private const string ClassName = "RodajeEN.Armazon";
     private const uint BackgroundColor = 0x101010; // COLORREF (BGR) de BackgroundColor de Palette.xaml
     private const uint PanelColor = 0x1D1D1D;
     private const uint AccentColor = 0x3A83E8; // #E8833A
@@ -80,7 +80,7 @@ internal static unsafe partial class StartupSplash
             const int UseDefault = unchecked((int)0x80000000);
             int origin = background ? OffScreen : UseDefault;
             const uint NoActivateToolWindow = 0x08000080; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
-            _hwnd = CreateWindowExW(background ? NoActivateToolWindow : 0, ClassName, "Rodaje", OverlappedWindow, origin, origin, width, height, 0, 0, instance, 0);
+            _hwnd = CreateWindowExW(background ? NoActivateToolWindow : 0, ClassName, "RodajeEN", OverlappedWindow, origin, origin, width, height, 0, 0, instance, 0);
             if (_hwnd == 0)
             {
                 return;

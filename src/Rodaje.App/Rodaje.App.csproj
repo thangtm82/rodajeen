@@ -10,8 +10,10 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>Rodaje.App</RootNamespace>
     <AssemblyName>Rodaje</AssemblyName>
+    <Product>RodajeEN</Product>
+    <AssemblyTitle>RodajeEN editor</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\..\assets\marca\rodaje.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\assets\rodajeen\rodaje.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
     <!-- RID fijo: así packages.lock.json (que incluye los paquetes del compilador AOT) es estable -->
@@ -57,7 +59,7 @@
 
   <ItemGroup>
     <!-- La ventana y la barra de tareas (AppWindow.SetIcon) y los documentos .rodaje usan el .ico suelto. -->
-    <Content Include="..\..\assets\marca\rodaje.ico;..\..\assets\marca\rodaje-proyecto.ico" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\rodajeen\rodaje.ico;..\..\assets\rodajeen\rodaje-proyecto.ico" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

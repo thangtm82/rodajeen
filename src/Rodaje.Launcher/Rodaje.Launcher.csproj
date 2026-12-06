@@ -9,11 +9,13 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Rodaje.Launcher</RootNamespace>
     <AssemblyName>Rodaje</AssemblyName>
+    <Product>RodajeEN</Product>
+    <AssemblyTitle>RodajeEN launcher</AssemblyTitle>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\..\assets\marca\rodaje.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\assets\rodajeen\rodaje.ico</ApplicationIcon>
     <PublishAot>true</PublishAot>
     <IsAotCompatible>true</IsAotCompatible>
     <OptimizationPreference>Size</OptimizationPreference>
