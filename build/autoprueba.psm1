@@ -12,13 +12,18 @@
         throw "Rodaje dejó un informe en $Fallos."
     }
     if ($Registro) {
-        if (-not (Test-Path -LiteralPath $Registro)) { throw "Rodaje no dejó el registro de arranque $Registro." }
-        $texto = Get-Content -LiteralPath $Registro -Raw -Encoding UTF8
-        foreach ($marca in 'ventana_lista', 'primer_render', 'interfaz_usable') {
-            if ($texto -notmatch "(?m)^arranque\.$($marca)_ms: [0-9]+\r?$") { throw "La ventana no llegó al estado lista: falta $marca." }
-        }
-        if ($texto -match '(?m)^error:') { throw "El arranque informó un error: $texto" }
+        Confirmar-RegistroArranque -Registro $Registro
     }
 }
 
-Export-ModuleMember -Function Confirmar-Autoprueba
+function Confirmar-RegistroArranque {
+    param([Parameter(Mandatory = $true)][string]$Registro)
+    if (-not (Test-Path -LiteralPath $Registro)) { throw "Rodaje no dejó el registro de arranque $Registro." }
+    $texto = Get-Content -LiteralPath $Registro -Raw -Encoding UTF8
+    foreach ($marca in 'ventana_lista', 'primer_render', 'interfaz_usable') {
+        if ($texto -notmatch "(?m)^arranque\.$($marca)_ms: [0-9]+\r?$") { throw "La ventana no llegó al estado lista: falta $marca." }
+    }
+    if ($texto -match '(?m)^error:') { throw "El arranque informó un error: $texto" }
+}
+
+Export-ModuleMember -Function Confirmar-Autoprueba, Confirmar-RegistroArranque
