@@ -1,0 +1,7 @@
+Online collaboration
+
+RodajeEN includes dathinel-red.exe for collaborative editing. This helper runs when you host or join a room; it does not listen when collaboration is not in use.
+
+Windows may ask whether to allow the helper through the firewall. If you want direct connections on a trusted private network, allow it on private networks. If you decline, the room can use a relay instead of a direct connection.
+
+Traffic between participants is end-to-end encrypted. A relay can see connection metadata such as IP addresses and traffic volume, but not the content. See app\modulos\red\INTERNET.md in the installed folder for details.
