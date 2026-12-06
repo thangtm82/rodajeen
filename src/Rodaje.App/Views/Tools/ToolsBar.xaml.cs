@@ -48,7 +48,7 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
                 group = tool.Group;
                 Buttons.Children.Add(new TextBlock
                 {
-                    Text = group, Style = (Style)Application.Current.Resources["CaptionTextStyle"],
+                    Text = QuickTools.GroupLabel(UiText.Current, group), Style = (Style)Application.Current.Resources["CaptionTextStyle"],
                     Margin = new Thickness(8, Buttons.Children.Count == 0 ? 0 : 8, 8, 2),
                 });
             }
@@ -115,7 +115,8 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
                 QuickTools.RemoveBackground or QuickTools.Reframe => UiText.Current.Format("Vision.QuickRunning", status!.ProgressText),
                 QuickTools.AutoSubtitles => _subtitlesText.Format("QuickRunning", status!.ProgressText),
                 QuickTools.TextToSpeech => UiText.Current.Format("Voice.QuickRunning", status!.ProgressText),
-                _ => "En marcha " + status!.ProgressText,
+                _ => status!.ProgressText is { Length: > 0 } progress
+                    ? UiText.Current.Format("Analysis.Quick.RunningProgress", progress) : UiText.Current.Get("Analysis.Quick.Running"),
             });
         }
 
@@ -159,6 +160,9 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
                 QuickTools.RemoveFillers => _transcriptText.Get("FillersHelp"),
                 QuickTools.TextToSpeech => UiText.Current.Get("Voice.QuickHelp"),
                 QuickTools.VoiceOver => UiText.Current.Get("VoiceOver.QuickHelp"),
+                QuickTools.AddText => UiText.Current.Get("Analysis.Quick.AddTextHelp"),
+                _ when tool.ActionId.StartsWith("analysis.", StringComparison.Ordinal) =>
+                    UiText.Current.Get("Analysis.Quick.Help." + tool.ActionId),
                 _ => _subtitlesText.QuickHelp(tool),
             };
             string? reason = QuickReason(tool, state);
@@ -177,6 +181,8 @@ internal sealed partial class ToolsBar : UserControl, IEditorView
             QuickTools.RemoveFillers => _transcriptText.FillersAction,
             QuickTools.TextToSpeech => UiText.Current.Get("Voice.Title"),
             QuickTools.VoiceOver => UiText.Current.Get("VoiceOver.Quick"),
+            QuickTools.AddText => UiText.Current.Get("Shell.Menu.Action.clip.addText"),
+            _ when tool.ActionId.StartsWith("analysis.", StringComparison.Ordinal) => QuickTools.AnalysisLabel(UiText.Current, tool.ActionId),
             _ => _subtitlesText.QuickLabel(tool),
         };
 
