@@ -51,6 +51,7 @@ internal sealed partial class PlayerView : UserControl, IEditorView
     {
         InitializeComponent();
         ApplyViewerText();
+        ApplySafeZoneText();
     }
 
     private void ApplyViewerText()

@@ -1,3 +1,4 @@
+using Rodaje.App.Services.SafeZones;
 using Rodaje.Packages.Content;
 
 namespace Rodaje.App.Views.Player;
@@ -107,6 +108,13 @@ public static class SafeZoneEditing
     {
         double offset = (Math.Max(0, existing) % 8) * 0.03;
         return new SafeZone("Zona", SafeZoneKind.Interface, 0.3 + offset, 0.4 + offset, 0.4, 0.12);
+    }
+
+    internal static SafeZonePreset CopyForEdit(SafeZoneChoice? own, SafeZoneChoice? from, int width, int height)
+    {
+        (int w, int h) = Aspect(width, height);
+        string name = own?.Name ?? (from is { Origin: not SafeZoneOrigin.Own } ? $"{from.Name} (mías)" : "Mis zonas");
+        return new SafeZonePreset("", name, w, h, from is null ? [] : [.. from.Preset.Zones], from?.Preset.Center == true);
     }
 
     /// <summary>La proporción del proyecto reducida («9:16», «4:5»), o (0, 0) si no cabe en el formato (hasta 100).</summary>

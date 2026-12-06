@@ -31,6 +31,21 @@ internal sealed partial class PlayerView
 
     private IReadOnlyList<SafeZoneChoice> _safeZoneChoices = SafeZoneCatalog.BuiltIn;
     private SafeZoneEditor? _zoneEditor;
+    private SafeZoneText SafeZoneUiText => new(_viewerText);
+
+    private void ApplySafeZoneText()
+    {
+        SafeZoneText text = SafeZoneUiText;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SafeAreasButton, text.Get("Title"));
+        SafeZoneSetName.PlaceholderText = text.Get("NamePlaceholder");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SafeZoneSetName, text.Get("NameAccessible"));
+        SafeZoneLabel.PlaceholderText = text.Get("LabelPlaceholder");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SafeZoneLabel, text.Get("LabelAccessible"));
+        SafeZoneAdd.Content = text.Get("Add");
+        SafeZoneRemove.Content = text.Get("Remove");
+        SafeZoneSave.Content = text.Get("Save");
+        SafeZoneCancel.Content = text.Get("Cancel");
+    }
 
     /// <summary>Lo que el visor muestra ahora: el juego elegido, o nulo con «Ninguno».</summary>
     internal SafeZoneChoice? ShownSafeZones =>
@@ -81,7 +96,7 @@ internal sealed partial class PlayerView
         _safeZoneChoices = SafeZoneCatalog.All(_services.Packages.Installed, problems);
         foreach (string problem in problems)
         {
-            Session?.Notify(NotificationSeverity.Warning, "Zonas seguras", problem);
+            Session?.Notify(NotificationSeverity.Warning, SafeZoneUiText.Get("Title"), problem);
         }
     }
 
@@ -116,8 +131,8 @@ internal sealed partial class PlayerView
     private Services.Settings.AppSettings AppSettingsCurrent() => _services!.Settings.Current;
 
     private string SafeZonesToolTip() => ShownSafeZones is { } shown
-        ? $"Zonas seguras: {shown.Name}. Clic para elegir otras"
-        : "Zonas seguras: márgenes clásicos o la interfaz de las apps de video corto…";
+        ? SafeZoneUiText.Format("SelectedTip", SafeZoneUiText.Name(shown))
+        : SafeZoneUiText.Get("ToolTip");
 
     private void OnSafeZonesMenuOpening(object sender, object e)
     {
@@ -129,7 +144,8 @@ internal sealed partial class PlayerView
         RefreshSafeZoneChoices();
         SafeZonesMenu.Items.Clear();
         SafeZoneChoice? shown = ShownSafeZones;
-        AddZoneItem("Ninguno", SafeZonesNone, shown is null, null);
+        SafeZoneText text = SafeZoneUiText;
+        AddZoneItem(text.Get("None"), SafeZonesNone, shown is null, null);
         foreach (SafeZoneChoice choice in _safeZoneChoices)
         {
             // Separadores: tras los clásicos y entre lo de fábrica y lo de paquetes o propio.
@@ -142,34 +158,26 @@ internal sealed partial class PlayerView
                 SafeZonesMenu.Items.Add(new MenuFlyoutSeparator());
             }
 
-            string aspect = choice.Preset.AspectText;
-            string label = choice.Origin == SafeZoneOrigin.Own ? $"{choice.Name} (propias)" : choice.Name;
-            if (aspect.Length > 0 && !label.Contains(aspect, StringComparison.Ordinal))
-            {
-                label += " · " + aspect;
-            }
-
-            string? help = choice.Preset.Fits(Session.Sequence.Width, Session.Sequence.Height)
-                ? null
-                : $"Pensadas para {aspect}; el proyecto es {Services.Format.ProjectFormats.AspectName(Session.Sequence.Width, Session.Sequence.Height)}.";
+            string label = text.MenuLabel(choice);
+            string? help = text.AspectTip(choice, Session.Sequence.Width, Session.Sequence.Height);
             AddZoneItem(label, choice.Reference, shown?.Reference == choice.Reference, help);
         }
 
         SafeZonesMenu.Items.Add(new MenuFlyoutSeparator());
-        var create = new MenuFlyoutItem { Text = "Nuevas zonas propias…" };
-        ToolTipService.SetToolTip(create, "Empieza de las zonas que se ven ahora: arrastra los rectángulos y guárdalas con un nombre.");
+        var create = new MenuFlyoutItem { Text = text.Get("Create") };
+        ToolTipService.SetToolTip(create, text.Get("CreateTip"));
         create.Click += (_, _) => BeginSafeZoneEdit(null);
         SafeZonesMenu.Items.Add(create);
         if (shown is { Origin: SafeZoneOrigin.Own })
         {
-            var edit = new MenuFlyoutItem { Text = $"Editar «{shown.Name}»…" };
+            var edit = new MenuFlyoutItem { Text = text.Format("Edit", shown.Name) };
             edit.Click += (_, _) => BeginSafeZoneEdit(shown);
             SafeZonesMenu.Items.Add(edit);
         }
 
-        void AddZoneItem(string text, string reference, bool isChecked, string? tip)
+        void AddZoneItem(string label, string reference, bool isChecked, string? tip)
         {
-            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "SafeZones", IsChecked = isChecked };
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "SafeZones", IsChecked = isChecked };
             if (tip is not null)
             {
                 ToolTipService.SetToolTip(item, tip);
@@ -185,7 +193,8 @@ internal sealed partial class PlayerView
     {
         UpdateCanvasOutline();
         SafeAreasButton.Foreground = (Brush)Application.Current.Resources[ShownSafeZones is null && _zoneEditor is null ? "TextBrush" : "AccentBrush"];
-        SafeZonePreset? preset = _zoneEditor?.Preset ?? ShownSafeZones?.Preset;
+        SafeZoneChoice? choice = _zoneEditor is null ? ShownSafeZones : null;
+        SafeZonePreset? preset = _zoneEditor?.Preset ?? choice?.Preset;
         ViewerPlacement? placement = Placement();
         bool show = preset is not null && placement is not null;
         SafeAreaCanvas.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -197,9 +206,11 @@ internal sealed partial class PlayerView
 
         ViewerPlacement p = placement!.Value;
         double line = p.Hairline;
+        SafeZoneText text = SafeZoneUiText;
         for (int i = 0; i < preset!.Zones.Count; i++)
         {
-            DrawZone(preset.Zones[i], p, line, selected: _zoneEditor?.Selected == i);
+            SafeZone zone = preset.Zones[i];
+            DrawZone(zone, choice is null ? zone.Label : text.ZoneLabel(choice, i), p, line, selected: _zoneEditor?.Selected == i);
         }
 
         if (preset.Center)
@@ -220,7 +231,7 @@ internal sealed partial class PlayerView
                 MaxWidth = Math.Max(0, image.Width - 8),
                 Child = new TextBlock
                 {
-                    Text = $"Pensadas para {preset.AspectText}",
+                    Text = text.Format("DesignedFor", preset.AspectText),
                     Style = (Style)Application.Current.Resources["CaptionTextStyle"],
                     Foreground = ZoneText,
                     TextWrapping = TextWrapping.Wrap,
@@ -233,7 +244,7 @@ internal sealed partial class PlayerView
         }
     }
 
-    private void DrawZone(SafeZone zone, ViewerPlacement placement, double line, bool selected)
+    private void DrawZone(SafeZone zone, string label, ViewerPlacement placement, double line, bool selected)
     {
         PanelRect rect = placement.Fraction(zone.Left, zone.Top, zone.Width, zone.Height);
         Brush accent = (Brush)Application.Current.Resources["AccentBrush"];
@@ -241,13 +252,13 @@ internal sealed partial class PlayerView
         {
             Rectangle edge = AddRect(rect, null, selected ? accent : (Brush)Application.Current.Resources["TextMutedBrush"], line);
             edge.StrokeDashArray = [4, 3];
-            AddLabel(zone.Label, rect, centered: false);
+            AddLabel(label, rect, centered: false);
         }
         else
         {
             Rectangle shade = AddRect(rect, ZoneFill, selected ? accent : ZoneStroke, line);
             shade.StrokeDashArray = selected ? null : [3, 2];
-            AddLabel(zone.Label, rect, centered: true);
+            AddLabel(label, rect, centered: true);
         }
 
         if (selected)
@@ -316,11 +327,10 @@ internal sealed partial class PlayerView
         }
 
         SafeZoneChoice? from = own ?? ShownSafeZones;
-        (int w, int h) = SafeZoneEditing.Aspect(Session.Sequence.Width, Session.Sequence.Height);
-        List<SafeZone> zones = from is null ? [] : [.. from.Preset.Zones];
-        string name = own?.Name ?? (from is { Origin: not SafeZoneOrigin.Own } ? $"{from.Name} (mías)" : "Mis zonas");
-        _zoneEditor = new SafeZoneEditor(own?.Reference, zones, from?.Preset.Center == true, w, h);
-        SafeZoneSetName.Text = name;
+        SafeZonePreset draft = SafeZoneEditing.CopyForEdit(own, from, Session.Sequence.Width, Session.Sequence.Height);
+        string suggestion = SafeZoneUiText.EditorName(own, from);
+        SafeZoneSetName.Text = suggestion;
+        _zoneEditor = new SafeZoneEditor(own?.Reference, draft, suggestion);
         SafeZoneEditBar.Visibility = Visibility.Visible;
         Transport.Visibility = Visibility.Collapsed;
         SafeZoneEditCanvas.Visibility = Visibility.Visible;
@@ -462,10 +472,11 @@ internal sealed partial class PlayerView
             return;
         }
 
-        string name = SafeZoneSetName.Text.Trim();
+        string name = SafeZoneText.SavedName(SafeZoneSetName.Text.Trim(), editor.Suggestion, editor.Draft.Name);
+        SafeZoneText text = SafeZoneUiText;
         if (name.Length == 0 || editor.Zones.Count == 0)
         {
-            Session.Notify(NotificationSeverity.Informational, "Zonas seguras", name.Length == 0 ? "Ponle un nombre." : "Añade al menos una zona.");
+            Session.Notify(NotificationSeverity.Informational, text.Get("Title"), text.Get(name.Length == 0 ? "MissingName" : "MissingZone"));
             return;
         }
 
@@ -478,20 +489,24 @@ internal sealed partial class PlayerView
             RefreshSafeZoneChoices();
             EndSafeZoneEdit();
             SelectSafeZones(reference);
-            Session.Notify(NotificationSeverity.Success, "Zonas seguras", $"«{preset.Name}» quedó en tus complementos propios y se ve en el visor.");
+            Session.Notify(NotificationSeverity.Success, text.Get("Title"), text.Format("Saved", preset.Name));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Session.Notify(NotificationSeverity.Error, "No se pudieron guardar las zonas", ex.Message);
+            Session.Notify(NotificationSeverity.Error, text.Get("SaveFailed"), ex.Message);
         }
     }
 
     /// <summary>Lo que se está editando: las zonas, cuál está elegida y el arrastre en curso.</summary>
-    private sealed class SafeZoneEditor(string? reference, List<SafeZone> zones, bool center, int aspectWidth, int aspectHeight)
+    private sealed class SafeZoneEditor(string? reference, SafeZonePreset draft, string suggestion)
     {
         public string? Reference { get; } = reference;
 
-        public List<SafeZone> Zones { get; } = zones;
+        public SafeZonePreset Draft { get; } = draft;
+
+        public string Suggestion { get; } = suggestion;
+
+        public List<SafeZone> Zones { get; } = [.. draft.Zones];
 
         public int Selected { get; set; } = -1;
 
@@ -499,6 +514,6 @@ internal sealed partial class PlayerView
 
         public bool SyncingLabel { get; set; }
 
-        public SafeZonePreset Preset => new("", "Zonas", aspectWidth, aspectHeight, [.. Zones], center);
+        public SafeZonePreset Preset => Draft with { Zones = [.. Zones] };
     }
 }
