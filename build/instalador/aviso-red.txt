@@ -1,6 +1,6 @@
 ﻿Colaboración por internet
 
-Rodaje trae dathinel-red.exe, el programa que conecta con otras personas para editar juntos. Solo se abre cuando hospedas o entras en una sala; mientras no lo uses no escucha nada.
+RodajeEN incluye dathinel-red.exe, el programa que conecta con otras personas para editar juntos. Solo se abre cuando hospedas o entras en una sala; mientras no lo uses no escucha nada.
 
 La primera vez que lo uses, Windows puede preguntar si permite dathinel-red en el Firewall:
 - Pulsa Permitir en "Redes privadas" (en "Redes públicas" solo si no hay otra manera, por ejemplo en un café).

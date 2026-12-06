@@ -1,0 +1,37 @@
+name: Installer coexistence
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/installer-coexistence.yml'
+      - 'build/instalador.ps1'
+      - 'build/instalador/**'
+      - 'build/probar-coexistencia-instalador.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-coexistence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Windows installer coexistence (fixture)
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and verify the real installer with an inert payload
+        shell: powershell
+        run: ./build/probar-coexistencia-instalador.ps1
+      - name: Collect fixture logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-coexistence-logs
+          path: |
+            TestResults/installer-coexistence/*.log
+          if-no-files-found: ignore
+          retention-days: 7

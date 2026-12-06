@@ -10,11 +10,13 @@
 param(
     [string]$Version = '',
     [string]$Origen = '',
-    [string]$Salida = ''
+    [string]$Salida = '',
+    [switch]$PruebaContrato
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($PruebaContrato -and $env:GITHUB_ACTIONS -ne 'true') { throw 'Installer contract fixtures require a disposable GitHub Actions runner.' }
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 $Raiz = Split-Path -Parent $PSScriptRoot
@@ -31,7 +33,7 @@ $Inno = Join-Path $E.Entorno "innosetup-$InnoVersion"
 $Iscc = Join-Path $Inno 'ISCC.exe'
 $Marca = Join-Path $Inno ".inno-$InnoVersion"
 
-Titulo "Instalador de Rodaje $Version"
+Titulo "Instalador de RodajeEN $Version"
 foreach ($exe in 'Rodaje.exe', 'app\Rodaje.exe') {
     if (-not (Test-Path -LiteralPath (Join-Path $Origen $exe))) { throw "No está publicado $Origen\$exe (corre build\app.ps1 -SoloPublicar)." }
 }
@@ -72,7 +74,8 @@ New-Item -ItemType Directory -Force -Path $trabajo, $Salida | Out-Null
 $licencia = Join-Path $trabajo 'licencia.txt'
 $marca = (Get-Content -LiteralPath (Join-Path $Raiz 'TRADEMARK.md') -Raw -Encoding UTF8) -replace '\[LICENSE\]\(LICENSE\)', 'LICENSE'
 $texto = @"
-Rodaje $Version
+RodajeEN $Version, based on Rodaje by Dathinel.
+The original GPLv3, Section 7 attribution terms and trademark notice follow.
 Copyright (C) 2026 Dathinel - https://github.com/Dathinel/rodaje
 
 Rodaje es software libre: GNU GPL versión 3 con los términos adicionales de la Sección 7 que están al final de la
@@ -93,7 +96,7 @@ $($marca.TrimEnd())
 
 $argumentos = @('/Q', "/DVersion=$Version", "/DOrigen=$((Resolve-Path -LiteralPath $Origen).Path)", "/DLicencia=$licencia", "/O$Salida",
     (Join-Path $PSScriptRoot 'instalador\Rodaje.iss'))
-$firma = Comando-Firma
+$firma = if (-not $PruebaContrato) { Comando-Firma }
 if ($firma) {
     $comando = "`"$($firma.Exe)`" " + (($firma.Argumentos | ForEach-Object { if ($_ -match '\s') { "`$q$_`$q" } else { $_ } }) -join ' ') + ' $f'
     $argumentos = @("/Srodaje=$comando", '/DFirmar') + $argumentos
@@ -103,14 +106,14 @@ $ErrorActionPreference = 'Continue'
 $salidaIscc = & $Iscc @argumentos 2>&1 | ForEach-Object { "$_" }
 $codigo = $LASTEXITCODE
 $ErrorActionPreference = $anterior
-$resultado = Join-Path $Salida "Rodaje-$Version-instalador.exe"
+$resultado = Join-Path $Salida "RodajeEN-$Version-instalador.exe"
 if ($codigo -ne 0 -or -not (Test-Path -LiteralPath $resultado)) {
     Mal "ISCC terminó con código $codigo."
     $salidaIscc | Select-Object -Last 20 | ForEach-Object { Nota "  $_" }
     exit 1
 }
 $tamano = (Get-Item -LiteralPath $resultado).Length
-if ($tamano -lt 50MB) {
+if (-not $PruebaContrato -and $tamano -lt 50MB) {
     Mal ("El instalador generado ({0:0.0} MB) pesa menos de 50 MB: es probable que app\ se haya omitido por estar oculta." -f ($tamano / 1MB))
     exit 1
 }

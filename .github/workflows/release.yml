@@ -56,7 +56,7 @@ jobs:
         with:
           name: release-distribucion
           path: |
-            dist/distribucion/Rodaje-${{ steps.version.outputs.version }}-instalador.exe
+            dist/distribucion/RodajeEN-${{ steps.version.outputs.version }}-instalador.exe
             dist/distribucion/Rodaje-${{ steps.version.outputs.version }}-portable.zip
             dist/distribucion/Rodaje-${{ steps.version.outputs.version }}-completo.zip
             dist/distribucion/SHA256SUMS.txt
@@ -97,7 +97,7 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]
           # distribuir.ps1 escribe CRLF en Windows; sha256sum recibe una copia con LF.
           sed 's/\r$//' SHA256SUMS.txt > SHA256SUMS.lf.txt
-          archivos=("Rodaje-$VERSION-instalador.exe" "Rodaje-$VERSION-portable.zip" "Rodaje-$VERSION-completo.zip")
+          archivos=("RodajeEN-$VERSION-instalador.exe" "Rodaje-$VERSION-portable.zip" "Rodaje-$VERSION-completo.zip")
           for archivo in "${archivos[@]}"; do
             test -s "$archivo"
             test "$(stat -c %s "$archivo")" -lt 2147483648

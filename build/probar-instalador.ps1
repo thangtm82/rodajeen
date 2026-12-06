@@ -1,12 +1,12 @@
 ﻿# Prueba el instalador de punta a punta: lo instala en silencio en una carpeta temporal, comprueba archivos,
 # accesos directos y asociaciones, abre el exe instalado con --autoprueba (clip de prueba de TestResults\media-cache
-# si lo hay), prueba el lanzador y desinstala en silencio comprobando que no queda nada y que %LOCALAPPDATA%\Rodaje sigue.
-# Ojo: mientras dura, la asociación de .rodaje y el acceso de Inicio son reales (del usuario actual).
+# si lo hay), prueba el lanzador y desinstala en silencio comprobando que no queda nada y que los datos de Rodaje y RodajeEN se conservan.
+# Ojo: mientras dura, la entrada «Abrir con» de .rodaje y el acceso de Inicio son reales (del usuario actual).
 # Uso:
-#   powershell -NoProfile -ExecutionPolicy Bypass -File build\probar-instalador.ps1 [-Instalador dist\distribucion\Rodaje-<v>-instalador.exe]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File build\probar-instalador.ps1 [-Instalador dist\distribucion\RodajeEN-<v>-instalador.exe]
 #       [-Abrir video.mp4|proyecto.rodaje] [-CarpetaPorDefecto] [-Registro carpeta]
 #   -Abrir              lo que abre la autoprueba en vez del clip de TestResults\media-cache.
-#   -CarpetaPorDefecto  instala donde elige el instalador (%LOCALAPPDATA%\Programs\Rodaje), no en una carpeta temporal.
+#   -CarpetaPorDefecto  instala donde elige el instalador (%LOCALAPPDATA%\Programs\RodajeEN), no en una carpeta temporal.
 [CmdletBinding()]
 param([string]$Instalador = '', [string]$Abrir = '', [switch]$CarpetaPorDefecto, [string]$Registro = '')
 
@@ -17,17 +17,25 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $Raiz = Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $PSScriptRoot 'comun.psm1') -DisableNameChecking -Force
 $E = Inicializar-Rodaje $Raiz
-if (-not $Instalador) { $Instalador = Join-Path $Raiz "dist\distribucion\Rodaje-$(Version-Rodaje)-instalador.exe" }
+if (-not $Instalador) { $Instalador = Join-Path $Raiz "dist\distribucion\RodajeEN-$(Version-Rodaje)-instalador.exe" }
 if (-not (Test-Path -LiteralPath $Instalador)) { throw "No existe $Instalador (corre build\instalador.ps1)." }
 
-$destino = Join-Path ([System.IO.Path]::GetTempPath()) ("Rodaje prueba á " + (Get-Date -Format 'HHmmss'))
+$destino = Join-Path ([System.IO.Path]::GetTempPath()) ("RodajeEN prueba á " + (Get-Date -Format 'HHmmss'))
 $registro = if ($Registro) { $Registro } else { Join-Path $Raiz 'TestResults\instalador' }
 New-Item -ItemType Directory -Force -Path $registro | Out-Null
 $fallos = New-Object System.Collections.Generic.List[string]
 function Comprobar([bool]$ok, [string]$texto) { if ($ok) { Bien $texto } else { Mal $texto; $fallos.Add($texto) } }
-$clave = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C0B2F4E-5D1A-4C7B-9E3F-52A8D9104A11}_is1'
-$inicio = Join-Path ([Environment]::GetFolderPath('Programs')) 'Rodaje.lnk'
-if (Test-Path -LiteralPath $clave) { throw 'Rodaje ya está instalado para este usuario: desinstálalo antes de la prueba.' }
+$clave = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C297E9DB-E366-4533-82D2-9C75DD62ED97}_is1'
+$inicio = Join-Path ([Environment]::GetFolderPath('Programs')) 'RodajeEN.lnk'
+if (Test-Path -LiteralPath $clave) { throw 'RodajeEN ya está instalado para este usuario: desinstálalo antes de la prueba.' }
+
+$datosAntes = @{}
+foreach ($nombre in 'Rodaje', 'RodajeEN') {
+    $dir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $nombre
+    if (Test-Path -LiteralPath $dir) { $datosAntes[$dir] = $true }
+}
+$extension = 'HKCU:\Software\Classes\.rodaje'
+$predeterminadoAntes = (Get-ItemProperty -LiteralPath $extension -ErrorAction SilentlyContinue).'(default)'
 
 Titulo "Prueba del instalador: $(Split-Path -Leaf $Instalador)"
 $reloj = [System.Diagnostics.Stopwatch]::StartNew()
@@ -47,9 +55,11 @@ $tam = (Get-ChildItem -LiteralPath $destino -Recurse -File -Force | Measure-Obje
 Nota ("Ocupa {0:0.0} MB instalado." -f ($tam / 1MB))
 Comprobar (Test-Path -LiteralPath $clave) 'Entrada en Aplicaciones (HKCU, sin administrador)'
 Comprobar (Test-Path -LiteralPath $inicio) 'Acceso directo en Inicio'
-$comando = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\Rodaje.Proyecto\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
-Comprobar ($comando -like "*$destino\Rodaje.exe*") '.rodaje se abre con el Rodaje instalado'
-Comprobar ($null -ne (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\.mp4\OpenWithProgids' -Name 'Rodaje.Medio' -ErrorAction SilentlyContinue)) '«Abrir con» de .mp4'
+$comando = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\RodajeEN.Proyecto\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+Comprobar ($comando -eq ('"{0}" "%1"' -f (Join-Path $destino 'Rodaje.exe'))) 'ProgID de .rodaje abre el RodajeEN instalado'
+Comprobar ($null -ne (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\.rodaje\OpenWithProgids' -Name 'RodajeEN.Proyecto' -ErrorAction SilentlyContinue)) '«Abrir con» de .rodaje'
+Comprobar ((Get-ItemProperty -LiteralPath $extension -ErrorAction SilentlyContinue).'(default)' -ceq $predeterminadoAntes) 'La asociación predeterminada de .rodaje sigue intacta'
+Comprobar ($null -ne (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\.mp4\OpenWithProgids' -Name 'RodajeEN.Medio' -ErrorAction SilentlyContinue)) '«Abrir con» de .mp4'
 
 $clip = Get-ChildItem -Path (Join-Path $Raiz 'TestResults\media-cache') -Filter 'h264-1080p-23976-aac-*.mp4' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $clip -and $env:RODAJE_REPO) { $clip = Get-ChildItem -Path (Join-Path $env:RODAJE_REPO 'TestResults\media-cache') -Filter 'h264-1080p-23976-aac-*.mp4' -ErrorAction SilentlyContinue | Select-Object -First 1 }
@@ -80,10 +90,11 @@ Comprobar ($u.ExitCode -eq 0) ("Desinstalado en silencio en {0:0.0} s" -f $reloj
 Comprobar (-not (Test-Path -LiteralPath $destino)) 'No queda la carpeta instalada'
 Comprobar (-not (Test-Path -LiteralPath $clave)) 'No queda la entrada en Aplicaciones'
 Comprobar (-not (Test-Path -LiteralPath $inicio)) 'No queda el acceso de Inicio'
-Comprobar (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\Rodaje.Proyecto') -and -not (Test-Path -LiteralPath 'HKCU:\Software\Classes\Rodaje.Medio')) 'No quedan las asociaciones'
-Comprobar ($null -eq (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\.mp4\OpenWithProgids' -Name 'Rodaje.Medio' -ErrorAction SilentlyContinue)) '«Abrir con» de .mp4 quitado'
-if (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Rodaje')) { Comprobar $true '%LOCALAPPDATA%\Rodaje se conserva (sin /BORRARDATOS)' }
-if (Test-Path -LiteralPath $destino) { Remove-Item -LiteralPath $destino -Recurse -Force -ErrorAction SilentlyContinue }
+Comprobar (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\RodajeEN.Proyecto') -and -not (Test-Path -LiteralPath 'HKCU:\Software\Classes\RodajeEN.Medio')) 'No quedan las asociaciones'
+Comprobar ($null -eq (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\.mp4\OpenWithProgids' -Name 'RodajeEN.Medio' -ErrorAction SilentlyContinue)) '«Abrir con» de .mp4 quitado'
+foreach ($dir in $datosAntes.Keys) { Comprobar (Test-Path -LiteralPath $dir -PathType Container) "Se conserva el directorio preexistente: $dir" }
+Comprobar ((Get-ItemProperty -LiteralPath $extension -ErrorAction SilentlyContinue).'(default)' -ceq $predeterminadoAntes) 'La asociación predeterminada sobrevive a la desinstalación'
+Comprobar ($null -eq (Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\.rodaje\OpenWithProgids' -Name 'RodajeEN.Proyecto' -ErrorAction SilentlyContinue)) '«Abrir con» de .rodaje quitado'
 
 if ($fallos.Count -gt 0) { Titulo "Fallaron $($fallos.Count) comprobaciones."; exit 1 }
 Titulo 'El instalador pasó todas las comprobaciones.'
