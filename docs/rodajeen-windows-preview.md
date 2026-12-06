@@ -27,8 +27,12 @@ It checks EN by default, saves ES and checks it after a restart, and verifies
 that the app renders a frame from a synthesized 9:16 clip with a Vietnamese
 filename. The reports require the child window, first UI render and usable UI;
 an outer launcher exit with code 0 is not enough. The CI publishes only text
-diagnostics, not the application binaries. Do not interpret this as a caption
-export or two-app installer test.
+diagnostics, not the application binaries. The editor also exports seconds
+1–2 of the synthetic clip to a 1080×1920 MP4 with AAC and a selectable
+subtitle track. FFprobe checks the delivered streams; FFmpeg extracts the
+two surviving cues and verifies their exact text and output timestamps.
+This does not validate speech recognition, burned captions or two-app
+installation.
 
 For a manual editing preview, use process-level data overrides and work on
 copies of media/projects. These variables scope the editor process and child
@@ -42,7 +46,7 @@ $env:RODAJE_RENDER = Join-Path $previewRoot 'render'
 & .\dist\Rodaje\Rodaje.exe
 ```
 
-Separate acceptance: import an accented filename, edit a vertical timeline,
+Manual follow-up: import an accented filename, edit a vertical timeline,
 add reviewed captions, select a short export range and export a vertical MP4.
 Check the actual dimensions, stream codecs and time range with bundled
 `app\ffmpeg\ffprobe.exe`. Explicitly distinguish selectable embedded captions
