@@ -60,8 +60,7 @@
                     </DropDownButton.Flyout>
                 </DropDownButton>
                 <DropDownButton x:Name="SafeAreasButton" MinHeight="26" Padding="8,0" Background="Transparent" BorderThickness="0"
-                                FontFamily="{StaticResource IconFontFamily}" FontSize="{StaticResource IconFontSize}" Content="&#xE7A8;"
-                                AutomationProperties.Name="Zonas seguras">
+                                FontFamily="{StaticResource IconFontFamily}" FontSize="{StaticResource IconFontSize}" Content="&#xE7A8;">
                     <DropDownButton.Flyout>
                         <MenuFlyout x:Name="SafeZonesMenu" Placement="BottomEdgeAlignedRight" Opening="OnSafeZonesMenuOpening" />
                     </DropDownButton.Flyout>
@@ -215,13 +214,12 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="SafeZoneSetName" MinWidth="72" MinHeight="30" PlaceholderText="Nombre" AutomationProperties.Name="Nombre de las zonas" />
-                <TextBox x:Name="SafeZoneLabel" Grid.Column="1" MinWidth="72" MinHeight="30" PlaceholderText="Etiqueta de la zona elegida" IsEnabled="False"
-                         AutomationProperties.Name="Etiqueta de la zona" TextChanged="OnSafeZoneLabelChanged" />
-                <Button Grid.Column="2" Content="Añadir zona" MinHeight="30" Padding="10,0" Click="OnSafeZoneAdd" />
-                <Button x:Name="SafeZoneRemove" Grid.Column="3" Content="Quitar zona" MinHeight="30" Padding="10,0" IsEnabled="False" Click="OnSafeZoneRemove" />
-                <Button Grid.Column="4" Content="Guardar" MinHeight="30" Padding="10,0" Style="{StaticResource AccentButtonStyle}" Click="OnSafeZoneSave" />
-                <Button Grid.Column="5" Content="Cancelar" MinHeight="30" Padding="10,0" Click="OnSafeZoneCancel" />
+                <TextBox x:Name="SafeZoneSetName" MinWidth="72" MinHeight="30" />
+                <TextBox x:Name="SafeZoneLabel" Grid.Column="1" MinWidth="72" MinHeight="30" IsEnabled="False" TextChanged="OnSafeZoneLabelChanged" />
+                <Button x:Name="SafeZoneAdd" Grid.Column="2" MinHeight="30" Padding="10,0" Click="OnSafeZoneAdd" />
+                <Button x:Name="SafeZoneRemove" Grid.Column="3" MinHeight="30" Padding="10,0" IsEnabled="False" Click="OnSafeZoneRemove" />
+                <Button x:Name="SafeZoneSave" Grid.Column="4" MinHeight="30" Padding="10,0" Style="{StaticResource AccentButtonStyle}" Click="OnSafeZoneSave" />
+                <Button x:Name="SafeZoneCancel" Grid.Column="5" MinHeight="30" Padding="10,0" Click="OnSafeZoneCancel" />
             </Grid>
         </Grid>
     </Grid>
