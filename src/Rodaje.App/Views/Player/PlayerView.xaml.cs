@@ -69,6 +69,14 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PlayButton, _viewerText.Get("Viewer.PlayPause"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CaptureButton, _viewerText.Get("Viewer.Capture"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullScreenButton, _viewerText.Get("Viewer.FullScreen"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CompareButton, _viewerText.Get("Viewer.Compare"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ScopesButton, _viewerText.Get("Viewer.Scopes"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TitleEditBox, _viewerText.Get("Viewer.TitleEditor"));
+        ToolTipService.SetToolTip(CompareButton, _viewerText.Get("Viewer.CompareTip"));
+        ToolTipService.SetToolTip(CompareGrip, _viewerText.Get("Viewer.CompareDrag"));
+        ToolTipService.SetToolTip(ScopesButton, _viewerText.Get("Viewer.ScopesTip"));
+        CompareBefore.Text = _viewerText.Get("Viewer.CompareBefore");
+        CompareAfter.Text = _viewerText.Get("Viewer.CompareAfter");
         QualityAutoItem.Text = _viewerText.Get("Viewer.Quality.Auto");
         QualityFullItem.Text = _viewerText.Get("Viewer.Quality.Full");
         QualityHalfItem.Text = _viewerText.Get("Viewer.Quality.Half");
