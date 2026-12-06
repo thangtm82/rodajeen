@@ -18,6 +18,8 @@
   <a href="https://github.com/Dathinel/rodaje/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Dathinel/rodaje/ci.yml?branch=main&style=flat-square&labelColor=1D1D1D&label=CI" alt="Estado de la CI"></a>
 </p>
 
+> **RodajeEN fork:** For the fork's English/Spanish internal Windows build, see the [preview guide](docs/rodajeen-windows-preview.md). The download links below are for upstream Rodaje, not RodajeEN. Contributors: [localization and upstream sync](docs/rodajeen-localization.md).
+
 ## Descargar
 
 La última versión es la **[1.0.5](https://github.com/Dathinel/rodaje/releases/latest)**. Hay tres descargas: el **instalador** (recomendado, por usuario y sin permisos de administrador), el **portable** (descomprimir y abrir) y el **completo** (portable con los complementos y los módulos de IA ya dentro). Detalle en [Instalar Rodaje](docs/guia/instalar.md).
