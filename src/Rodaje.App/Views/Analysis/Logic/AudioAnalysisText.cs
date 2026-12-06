@@ -9,7 +9,7 @@ internal sealed class AudioAnalysisText(UiText locale)
 {
     internal string Get(string key) => locale.Get("Analysis.Audio." + key);
 
-    internal string Seconds(double seconds) => string.Create(locale.NumberFormat, $"{seconds:0.0#} s");
+    internal string Seconds(double seconds) => seconds.ToString("0.0#", locale.NumberFormat) + " s";
 
     internal string SilenceResult(SilenceAnalysis result, string method) =>
         locale.Format("Analysis.Audio.Silence." + (result.Cuts.Count == 1 ? "OneCut" : "Cuts"),
