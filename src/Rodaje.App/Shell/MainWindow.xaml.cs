@@ -141,8 +141,11 @@ internal sealed partial class MainWindow : Window, IShellHost
         };
         _visuals = new ClipVisuals(id => session.Project.FindMedia(id)?.Path, new FfmpegVisualsSources(),
             new ClipVisualsOptions { CacheDirectory = ClipVisualsOptions.DefaultCacheDirectory }, SynchronizationContext.Current);
-        _visuals.CloudOnlyFound += (_, path) => session.Notify(NotificationSeverity.Informational, "Medio en la nube",
-            $"«{Path.GetFileName(path)}» está solo en la nube: no se descarga para las miniaturas; se descarga al reproducir.");
+        _visuals.CloudOnlyFound += (_, path) =>
+        {
+            var (title, message) = new ShellNoticeText(Localization.UiText.Current).CloudOnly(path);
+            session.Notify(NotificationSeverity.Informational, title, message);
+        };
         Program.Metrics.Milestone("sesion");
         var packages = new PackageService(PackageService.DefaultLocations(), PackageService.LoadBundledCatalog(), instances: _instance);
         IEffectContent? content = EffectContentFactory.CreateOrNull(packages);
@@ -747,9 +750,8 @@ internal sealed partial class MainWindow : Window, IShellHost
     private void OnExportStarted(ExportEntry entry)
     {
         ShowGlobalPanel(Views.Inspector.InspectorView.Tab.Jobs);
-        string mode = entry.Request.Settings.Performance == Rodaje.Export.ExportPerformance.Fastest ? "con alto rendimiento" : "en segundo plano";
-        Session.Notify(NotificationSeverity.Informational, "Exportando",
-            $"«{entry.Title}» se exporta {mode}; puedes seguir editando. El avance está en Trabajos.");
+        var (title, message) = new ShellNoticeText(Localization.UiText.Current).ExportStarted(entry.Title, entry.Request.Settings.Performance);
+        Session.Notify(NotificationSeverity.Informational, title, message);
     }
 
     private bool InterceptKey(KeyChord chord)
