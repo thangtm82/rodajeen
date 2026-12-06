@@ -140,25 +140,25 @@ internal static class LoudnessNormalizer
         catch (Exception ex) when (ex is IOException or InvalidOperationException or KeyNotFoundException or UnauthorizedAccessException
             or Rodaje.Media.Export.ExportException)
         {
-            session.Notify(NotificationSeverity.Error, "No se pudo medir la mezcla", ex.Message);
+            session.Notify(NotificationSeverity.Error, UiText.Current.Get("Meters.MixMeasureError"), ex.Message);
             return false;
         }
 
         if (!double.IsFinite(measured.IntegratedLufs))
         {
-            session.Notify(NotificationSeverity.Informational, "Normalizar la mezcla", "La secuencia está en silencio: no hay nada que normalizar.");
+            UiText ui = UiText.Current;
+            session.Notify(NotificationSeverity.Informational, ui.Get("Meters.NormalizeMix"), ui.Get("Meters.MixSilent"));
             return false;
         }
 
         double gain = Math.Round(current + measured.GainTo(targetLufs, MaxTruePeakDbtp), 2);
-        string note = measured.GainTo(targetLufs, MaxTruePeakDbtp) < measured.GainTo(targetLufs, double.PositiveInfinity) - 0.05
-            ? $" Se quedó corta para no pasar de {Number(MaxTruePeakDbtp)} dBTP."
-            : "";
+        bool limited = measured.GainTo(targetLufs, MaxTruePeakDbtp) < measured.GainTo(targetLufs, double.PositiveInfinity) - 0.05;
         bool done = session.Execute(Edits.SetMasterGain(sequenceId, gain, $"Normalizar la mezcla a {Number(targetLufs)} LUFS"));
         if (done)
         {
-            session.Notify(NotificationSeverity.Success, "Mezcla normalizada",
-                $"Medía {Number(measured.IntegratedLufs)} LUFS; ganancia maestra {Signed(gain)} dB.{note}");
+            UiText ui = UiText.Current;
+            session.Notify(NotificationSeverity.Success, ui.Get("Meters.MixNormalized.Title"),
+                MeterDisplayText.NormalizedMix(ui, measured.IntegratedLufs, gain, limited, MaxTruePeakDbtp));
         }
 
         return done;

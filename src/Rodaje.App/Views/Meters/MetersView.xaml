@@ -24,20 +24,20 @@
         </Grid.RowDefinitions>
         <Grid.ContextFlyout>
             <MenuFlyout>
-                <RadioMenuFlyoutItem x:Name="SlowDecayItem" Text="Caída lenta (12 dB/s)" GroupName="MeterDecay" Click="OnDecayClick" />
-                <RadioMenuFlyoutItem x:Name="NormalDecayItem" Text="Caída normal (20 dB/s)" GroupName="MeterDecay" Click="OnDecayClick" />
-                <RadioMenuFlyoutItem x:Name="FastDecayItem" Text="Caída rápida (40 dB/s)" GroupName="MeterDecay" Click="OnDecayClick" />
+                <RadioMenuFlyoutItem x:Name="SlowDecayItem" GroupName="MeterDecay" Click="OnDecayClick" />
+                <RadioMenuFlyoutItem x:Name="NormalDecayItem" GroupName="MeterDecay" Click="OnDecayClick" />
+                <RadioMenuFlyoutItem x:Name="FastDecayItem" GroupName="MeterDecay" Click="OnDecayClick" />
                 <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Borrar picos, saturación y sonoridad integrada" Click="OnResetClick" />
+                <MenuFlyoutItem x:Name="ResetItem" Click="OnResetClick" />
                 <MenuFlyoutSeparator />
-                <MenuFlyoutSubItem x:Name="NormalizeMixMenu" Text="Normalizar la mezcla" />
-                <MenuFlyoutItem x:Name="ClearMasterItem" Text="Quitar la ganancia maestra" Click="OnClearMasterClick" />
-                    <MenuFlyoutItem Text="Compresor de la mezcla…" Click="OnMixCompressorClick" />
+                <MenuFlyoutSubItem x:Name="NormalizeMixMenu" />
+                <MenuFlyoutItem x:Name="ClearMasterItem" Click="OnClearMasterClick" />
+                <MenuFlyoutItem x:Name="MixCompressorItem" Click="OnMixCompressorClick" />
             </MenuFlyout>
         </Grid.ContextFlyout>
 
         <Grid x:Name="ClipIndicators" Grid.Column="1" ColumnSpacing="2" Height="6" Background="{StaticResource TransparentBrush}"
-              Tapped="OnResetTapped" ToolTipService.ToolTip="Saturación: se enciende si la mezcla pasa de 0 dB. Clic para apagarla.">
+              Tapped="OnResetTapped">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -56,7 +56,7 @@
 
         <TextBlock x:Name="PeakText" Grid.Row="3" Grid.ColumnSpan="2" Text="−∞" HorizontalAlignment="Center"
                    Style="{StaticResource TimecodeTextStyle}" FontSize="{StaticResource CaptionFontSize}" Foreground="{StaticResource TextMutedBrush}"
-                   Tapped="OnResetTapped" ToolTipService.ToolTip="Mayor pico desde el último clic, en dBFS (pico real estimado)" />
+                   Tapped="OnResetTapped" />
 
         <StackPanel x:Name="LoudnessPanel" Grid.Row="4" Grid.ColumnSpan="2" HorizontalAlignment="Center" Background="{StaticResource TransparentBrush}"
                     Tapped="OnResetTapped">

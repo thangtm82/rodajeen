@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Settings;
@@ -32,9 +33,13 @@ internal sealed partial class MetersView : UserControl, IEditorView
     private const float HoldThickness = 2;
     private const double MidFromDb = -18;
     private const double HighFromDb = -6;
+    private const double SlowDecay = 12;
+    private const double NormalDecay = 20;
+    private const double FastDecay = 40;
     private static readonly TimeSpan ReadoutInterval = TimeSpan.FromMilliseconds(100);
 
-    private static readonly string[] Readouts = BuildReadouts();
+    private readonly UiText _ui = UiText.Current;
+    private readonly MeterDisplayText _text;
 
     private readonly MeterBallistics[] _ballistics = [new(), new()];
     private readonly Channel[] _channels = new Channel[2];
@@ -59,7 +64,17 @@ internal sealed partial class MetersView : UserControl, IEditorView
 
     public MetersView()
     {
+        _text = new MeterDisplayText(_ui);
         InitializeComponent();
+        SlowDecayItem.Text = _ui.Format("Meters.Decay.Slow", SlowDecay);
+        NormalDecayItem.Text = _ui.Format("Meters.Decay.Normal", NormalDecay);
+        FastDecayItem.Text = _ui.Format("Meters.Decay.Fast", FastDecay);
+        ResetItem.Text = _ui.Get("Meters.Reset");
+        NormalizeMixMenu.Text = _ui.Get("Meters.NormalizeMix");
+        ClearMasterItem.Text = _text.MasterGainItem(0);
+        MixCompressorItem.Text = _ui.Get("Meters.MixCompressor");
+        ToolTipService.SetToolTip(ClipIndicators, _ui.Get("Meters.ClipTip"));
+        ToolTipService.SetToolTip(PeakText, _ui.Get("Meters.PeakTip"));
     }
 
     /// <summary>Caída de las barras y del pico retenido, en dB por segundo.</summary>
@@ -338,11 +353,11 @@ internal sealed partial class MetersView : UserControl, IEditorView
     private void UpdateReadout(bool force)
     {
         double peak = Math.Max(_ballistics[0].MaxPeak, _ballistics[1].MaxPeak);
-        int index = ReadoutIndex(peak);
+        int index = MeterDisplayText.ReadoutIndex(peak);
         if (index != _readoutIndex || force)
         {
             _readoutIndex = index;
-            PeakText.Text = Readouts[index];
+            PeakText.Text = _text.Readout(index);
         }
     }
 
@@ -367,29 +382,26 @@ internal sealed partial class MetersView : UserControl, IEditorView
         }
 
         _loudnessShown = shown;
-        ShortTermText.Text = Readouts[ReadoutIndex(shortTerm)];
-        IntegratedText.Text = "I " + Readouts[ReadoutIndex(integrated)];
+        ShortTermText.Text = _text.Readout(shortTerm);
+        IntegratedText.Text = _text.Integrated(integrated);
         double master = _services?.Session.Sequence.MasterGainDb ?? 0;
-        ToolTipService.SetToolTip(LoudnessPanel,
-            $"Sonoridad (LUFS, EBU R128)\nMomentánea (400 ms): {Readouts[ReadoutIndex(momentary)]}\nCorta (3 s): {Readouts[ReadoutIndex(shortTerm)]}\n" +
-            $"Integrada desde el último clic: {Readouts[ReadoutIndex(integrated)]}\nGanancia maestra: {LoudnessNormalizer.Signed(master)} dB\n" +
-            "Clic para volver a empezar.");
+        ToolTipService.SetToolTip(LoudnessPanel, _text.LoudnessTip(momentary, shortTerm, integrated, master));
     }
 
     private void BuildNormalizeMenu()
     {
         foreach ((double lufs, string name) in LoudnessNormalizer.Targets)
         {
-            var item = new MenuFlyoutItem { Text = name };
+            var item = new MenuFlyoutItem { Text = ClipAudioText.Target(_ui, lufs, name) };
             item.Click += (_, _) => UiTask.Run(NormalizeMixAsync(lufs));
             NormalizeMixMenu.Items.Add(item);
         }
 
         NormalizeMixMenu.Items.Add(new MenuFlyoutSeparator());
-        var custom = new MenuFlyoutItem { Text = "Otro objetivo…" };
+        var custom = new MenuFlyoutItem { Text = _ui.Get("Inspector.Audio.Target.Custom") };
         custom.Click += (_, _) => UiTask.Run(async () =>
         {
-            if (await Inspector.Properties.PropertiesPanel.AskTargetAsync(XamlRoot!, "Normalizar la mezcla") is { } lufs)
+            if (await Inspector.Properties.PropertiesPanel.AskTargetAsync(XamlRoot!, _ui.Get("Meters.NormalizeMix")) is { } lufs)
             {
                 await NormalizeMixAsync(lufs);
             }
@@ -419,7 +431,7 @@ internal sealed partial class MetersView : UserControl, IEditorView
     {
         double master = _services?.Session.Sequence.MasterGainDb ?? 0;
         ClearMasterItem.IsEnabled = master != 0;
-        ClearMasterItem.Text = master == 0 ? "Sin ganancia maestra" : $"Quitar la ganancia maestra ({LoudnessNormalizer.Signed(master)} dB)";
+        ClearMasterItem.Text = _text.MasterGainItem(master);
     }
 
     private void OnClearMasterClick(object sender, RoutedEventArgs e)
@@ -448,25 +460,6 @@ internal sealed partial class MetersView : UserControl, IEditorView
 
     private static Color ThemeColor(string key) => (Color)Application.Current.Resources[key];
 
-    /// <summary>Índice en <see cref="Readouts"/>: décimas de dB de 0 (+3,0) a 730 (−70,0); 731 es −∞.</summary>
-    private static int ReadoutIndex(double decibels) =>
-        decibels <= MeterBallistics.FloorDecibels || double.IsNaN(decibels) ? Readouts.Length - 1 : (int)Math.Round((3 - Math.Min(decibels, 3)) * 10);
-
-    private static string[] BuildReadouts()
-    {
-        // La app corre con globalización invariante: coma decimal y signo menos tipográfico a mano.
-        var texts = new string[732];
-        for (int i = 0; i < 731; i++)
-        {
-            double value = Math.Round(3 - (i / 10.0), 1);
-            string number = value.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−');
-            texts[i] = value > 0 ? "+" + number : number;
-        }
-
-        texts[^1] = "−∞";
-        return texts;
-    }
-
     private void UpdateDecayItems()
     {
         double decay = DecayDecibelsPerSecond;
@@ -477,7 +470,7 @@ internal sealed partial class MetersView : UserControl, IEditorView
 
     private void OnDecayClick(object sender, RoutedEventArgs e)
     {
-        double decay = ReferenceEquals(sender, SlowDecayItem) ? 12 : ReferenceEquals(sender, FastDecayItem) ? 40 : 20;
+        double decay = ReferenceEquals(sender, SlowDecayItem) ? SlowDecay : ReferenceEquals(sender, FastDecayItem) ? FastDecay : NormalDecay;
         DecayDecibelsPerSecond = decay;
         if (_settings is not null)
         {
