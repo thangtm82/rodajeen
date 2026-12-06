@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Alto fijo (el de la pestaña más alta, o lo que quepa en la ventana; PreferencesViewModel.TabsHeight): el diálogo no cambia de tamaño ni se mueve al cambiar de pestaña. -->
     <TabView x:Name="Tabs" IsAddTabButtonVisible="False" Height="600" MinWidth="520">
-        <TabViewItem Header="General" IsClosable="False">
+        <TabViewItem Header="{x:Bind PrefGeneralTab}" IsClosable="False">
             <ScrollViewer><StackPanel Spacing="16" Padding="12">
                 <ComboBox x:Name="UiLanguageBox" Header="{x:Bind UiLanguageLabel}"
                           AutomationProperties.Name="{x:Bind UiLanguageLabel}">
@@ -12,46 +12,46 @@
                     <ComboBoxItem Content="Español" Tag="es" />
                 </ComboBox>
                 <TextBlock Text="{x:Bind UiLanguageHint}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
-                <TextBlock Text="Traer también el audio de los medios que caigan en estas pistas de video" FontWeight="SemiBold" />
+                <TextBlock Text="{x:Bind PrefLinkedAudio}" FontWeight="SemiBold" />
                 <StackPanel x:Name="LinkedAudioTracksPanel" Spacing="4" />
-                <TextBlock Text="Duración por defecto de imágenes fijas" FontWeight="SemiBold" />
-                <NumberBox x:Name="StillImageDurationBox" Header="Segundos" Minimum="1" Maximum="60" SpinButtonPlacementMode="Inline" />
-                <TextBlock Text="Autoguardado" FontWeight="SemiBold" />
-                <NumberBox x:Name="AutosaveMinutesBox" Header="Copia como mucho cada (minutos)" Minimum="1" Maximum="30" SpinButtonPlacementMode="Inline" />
-                <TextBlock Text="La copia va a la carpeta de autoguardado tras 5 s sin cambios y, si no paras de editar, a este intervalo. La barra de estado dice cuánto hace del último guardado." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind PrefStillDuration}" FontWeight="SemiBold" />
+                <NumberBox x:Name="StillImageDurationBox" Header="{x:Bind PrefSeconds}" Minimum="1" Maximum="60" SpinButtonPlacementMode="Inline" />
+                <TextBlock Text="{x:Bind PrefAutosaveTitle}" FontWeight="SemiBold" />
+                <NumberBox x:Name="AutosaveMinutesBox" Header="{x:Bind PrefAutosaveInterval}" Minimum="1" Maximum="30" SpinButtonPlacementMode="Inline" />
+                <TextBlock Text="{x:Bind PrefAutosaveHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                 <TextBlock Text="{x:Bind UpdateSettingsTitle}" FontWeight="SemiBold" />
                 <CheckBox x:Name="CheckUpdatesBox" Content="{x:Bind UpdateSettingsToggle}"
                           AutomationProperties.Name="{x:Bind UpdateSettingsToggle}" />
                 <TextBlock Text="{x:Bind UpdateSettingsHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
-                <TextBlock Text="Carpeta de medios generados" FontWeight="SemiBold" />
-                <TextBox x:Name="GeneratedFolderBox" PlaceholderText="Junto al proyecto" />
+                <TextBlock Text="{x:Bind PrefGeneratedFolder}" FontWeight="SemiBold" />
+                <TextBox x:Name="GeneratedFolderBox" AutomationProperties.Name="{x:Bind PrefGeneratedFolder}" PlaceholderText="{x:Bind PrefBesideProject}" />
                 <TextBlock Text="{x:Bind StillCaptureFolderLabel}" FontWeight="SemiBold" />
                 <TextBox x:Name="StillCaptureFolderBox" PlaceholderText="{x:Bind StillCaptureFolderHint}" AutomationProperties.Name="{x:Bind StillCaptureFolderLabel}" />
-                <TextBlock Text="Mapeo de rutas" FontWeight="SemiBold" />
-                <TextBox x:Name="PathMappingsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="D:\Material | /media/yo/Material" />
-                <TextBlock Text="Una fila por línea, «origen | destino». Al abrir un proyecto hecho en otro equipo o sistema, los medios guardados bajo el origen se buscan bajo el destino." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind PrefPathMapping}" FontWeight="SemiBold" />
+                <TextBox x:Name="PathMappingsBox" AutomationProperties.Name="{x:Bind PrefPathMapping}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="D:\Material | /media/yo/Material" />
+                <TextBlock Text="{x:Bind PrefPathMappingHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
             </StackPanel></ScrollViewer>
         </TabViewItem>
-        <TabViewItem Header="Rendimiento" IsClosable="False"><ScrollViewer><StackPanel Spacing="16" Padding="12">
-            <ComboBox x:Name="ProxyUsageBox" Header="Proxies en la vista previa" />
-            <CheckBox x:Name="AutoProxiesBox" Content="Generar proxies al importar videos pesados" />
+        <TabViewItem Header="{x:Bind PrefPerformanceTab}" IsClosable="False"><ScrollViewer><StackPanel Spacing="16" Padding="12">
+            <ComboBox x:Name="ProxyUsageBox" Header="{x:Bind PrefPreviewProxy}" />
+            <CheckBox x:Name="AutoProxiesBox" Content="{x:Bind PrefGenerateProxies}" />
             <TextBlock Text="{x:Bind AutomaticProxyHelp, Mode=OneTime}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
-            <ComboBox x:Name="PreviewQualityBox" Header="Calidad de la vista previa" />
-            <ComboBox x:Name="TenBitViewerBox" Header="Visor de 10 bits" />
-            <ComboBox x:Name="HdrViewerBox" Header="Visor HDR en scRGB" />
-            <ComboBox x:Name="GpuAdapterBox" Header="Tarjeta gráfica" />
-            <TextBlock Text="Para el visor, los efectos y la exportación. Se aplica al volver a abrir Rodaje. En automática usa la más potente, salvo que en Configuración de Windows › Pantalla › Gráficos hayas puesto Rodaje en «Ahorro de energía»." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Render en caché" FontWeight="SemiBold" />
-            <ComboBox x:Name="RenderCacheModeBox" Header="Calcular en segundo plano" />
-            <TextBox x:Name="RenderCacheFolderBox" Header="Carpeta" PlaceholderText="%LOCALAPPDATA%\Rodaje\render" />
-            <NumberBox x:Name="RenderCacheCapBox" Header="Tope en GB (vacío: el menor entre 50 GB y el 10 % del disco libre)" Minimum="1" Maximum="100000" SpinButtonPlacementMode="Inline" />
+            <ComboBox x:Name="PreviewQualityBox" Header="{x:Bind PrefPreviewQuality}" />
+            <ComboBox x:Name="TenBitViewerBox" Header="{x:Bind PrefTenBit}" />
+            <ComboBox x:Name="HdrViewerBox" Header="{x:Bind PrefHdr}" />
+            <ComboBox x:Name="GpuAdapterBox" Header="{x:Bind PrefGpu}" />
+            <TextBlock Text="{x:Bind PrefGpuHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind PrefCacheTitle}" FontWeight="SemiBold" />
+            <ComboBox x:Name="RenderCacheModeBox" Header="{x:Bind PrefCacheMode}" />
+            <TextBox x:Name="RenderCacheFolderBox" Header="{x:Bind PrefCacheFolder}" PlaceholderText="%LOCALAPPDATA%\Rodaje\render" />
+            <NumberBox x:Name="RenderCacheCapBox" Header="{x:Bind PrefCacheLimit}" Minimum="1" Maximum="100000" SpinButtonPlacementMode="Inline" />
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button x:Name="RenderCacheClearButton" Content="Borrar el render en caché" Click="OnClearRenderCacheClick" />
+                <Button x:Name="RenderCacheClearButton" Content="{x:Bind PrefClearCache}" Click="OnClearRenderCacheClick" />
                 <TextBlock x:Name="RenderCacheClearText" VerticalAlignment="Center" Style="{StaticResource CaptionTextStyle}" />
             </StackPanel>
-            <TextBlock Text="Los tramos pesados se calculan a ProRes 422 HQ tras 3 s sin editar ni reproducir y se ven como un solo clip; la franja sobre la regla dice qué está en caché. Se puede borrar sin perder trabajo." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind PrefCacheHelp}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
         </StackPanel></ScrollViewer></TabViewItem>
-        <TabViewItem Header="Teclado" IsClosable="False"><StackPanel Padding="12"><ComboBox x:Name="ShortcutPresetBox" Header="Estilo de teclado" /></StackPanel></TabViewItem>
+        <TabViewItem Header="{x:Bind PrefKeyboardTab}" IsClosable="False"><StackPanel Padding="12"><ComboBox x:Name="ShortcutPresetBox" Header="{x:Bind PrefKeyboardStyle}" /></StackPanel></TabViewItem>
         <TabViewItem Header="Personalización" IsClosable="False">
             <ScrollViewer><StackPanel Spacing="12" Padding="12">
                 <TextBlock Text="Apariencia" FontWeight="SemiBold" />
