@@ -20,7 +20,6 @@ namespace Rodaje.App.Views.Preferences;
 internal sealed partial class PreferencesView : UserControl
 {
     private static readonly (string Name, string Spec) ProfileFilter = ("Perfil de Rodaje", "*" + PersonalProfile.Extension);
-    private static readonly (string Name, string Spec) ThemeFilter = ("Tema de Rodaje", "*" + Themes.Extension);
 
     private PreferencesViewModel? _model;
     private ShortcutRegistry? _registry;
@@ -137,6 +136,28 @@ internal sealed partial class PreferencesView : UserControl
 
     public string PrefAppearanceLastFolder => _appearanceDisplay.Get("LastFolder");
 
+    private readonly ThemeEditorText _themeEditorDisplay;
+
+    private (string Name, string Spec) ThemeFilter => (_themeEditorDisplay.Get("FileType"), "*" + Themes.Extension);
+
+    public string ThemeEditorTab => _themeEditorDisplay.Get("Tab");
+
+    public string ThemeEditorDuplicate => _themeEditorDisplay.Get("Duplicate");
+
+    public string ThemeEditorRename => _themeEditorDisplay.Get("Rename");
+
+    public string ThemeEditorNewName => _themeEditorDisplay.Get("NewName");
+
+    public string ThemeEditorDelete => _themeEditorDisplay.Get("Delete");
+
+    public string ThemeEditorReset => _themeEditorDisplay.Get("Reset");
+
+    public string ThemeEditorResetTip => _themeEditorDisplay.Get("ResetTip");
+
+    public string ThemeEditorImport => _themeEditorDisplay.Get("Import");
+
+    public string ThemeEditorExport => _themeEditorDisplay.Get("Export");
+
     public string WorkspaceSectionLabel => _uiText.Get("Shell.Menu.Node.WorkspaceMenu");
 
     public string WorkspaceLayoutLabel => WorkspaceDisplay.Get(_uiText, "Layout");
@@ -158,6 +179,7 @@ internal sealed partial class PreferencesView : UserControl
     {
         _pageDisplay = new PreferencesPageText(_uiText);
         _appearanceDisplay = new PreferencesAppearanceText(_uiText);
+        _themeEditorDisplay = new ThemeEditorText(_uiText);
         InitializeComponent();
         StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
@@ -517,13 +539,13 @@ internal sealed partial class PreferencesView : UserControl
         foreach (ThemeDefinition theme in Themes.BuiltIn.Concat(ThemeResources.Store.Own))
         {
             ThemeBox.Items.Add(new ThemeChoice(theme.Name, _appearanceDisplay.Theme(theme)));
-            EditThemeBox.Items.Add(theme.Name);
+            EditThemeBox.Items.Add(new ThemeChoice(theme.Name, Themes.IsBuiltIn(theme.Name) ? _appearanceDisplay.Theme(theme) : theme.Name));
         }
 
         ThemeBox.Items.Add(new ThemeChoice(Personalization.FollowWindowsTheme, _appearanceDisplay.Get("FollowWindows")));
         ThemeBox.SelectedIndex = Math.Max(0, ThemeBox.Items.Cast<ThemeChoice>().ToList().FindIndex(c => string.Equals(c.Setting, selected, StringComparison.OrdinalIgnoreCase)));
         string edit = selected is null || selected == Personalization.FollowWindowsTheme ? Themes.GraphiteName : selected;
-        EditThemeBox.SelectedIndex = Math.Max(0, EditThemeBox.Items.Cast<string>().ToList().FindIndex(n => string.Equals(n, edit, StringComparison.OrdinalIgnoreCase)));
+        EditThemeBox.SelectedIndex = Math.Max(0, EditThemeBox.Items.Cast<ThemeChoice>().ToList().FindIndex(n => string.Equals(n.Setting, edit, StringComparison.OrdinalIgnoreCase)));
         _loading = loading;
         ShowThemeEditor();
     }
@@ -570,11 +592,11 @@ internal sealed partial class PreferencesView : UserControl
     {
         if (_loading) return;
         if (ThemeBox.SelectedItem is ThemeChoice choice && choice.Setting != Personalization.FollowWindowsTheme
-            && EditThemeBox.Items.Cast<string>().FirstOrDefault(n => string.Equals(n, choice.Setting, StringComparison.OrdinalIgnoreCase)) is { } name
-            && !Equals(EditThemeBox.SelectedItem, name))
+            && EditThemeBox.Items.Cast<ThemeChoice>().FirstOrDefault(n => string.Equals(n.Setting, choice.Setting, StringComparison.OrdinalIgnoreCase)) is { } editChoice
+            && !Equals(EditThemeBox.SelectedItem, editChoice))
         {
             _loading = true;
-            EditThemeBox.SelectedItem = name;
+            EditThemeBox.SelectedItem = editChoice;
             _loading = false;
             ShowThemeEditor();
         }
@@ -600,16 +622,16 @@ internal sealed partial class PreferencesView : UserControl
 
     // Temas
 
-    private ThemeDefinition? EditedTheme => EditThemeBox.SelectedItem is string name
-        ? Themes.BuiltIn.FirstOrDefault(t => t.Name == name) ?? ThemeResources.Store.Find(name)
+    private ThemeDefinition? EditedTheme => EditThemeBox.SelectedItem is ThemeChoice choice
+        ? Themes.BuiltIn.FirstOrDefault(t => t.Name == choice.Setting) ?? ThemeResources.Store.Find(choice.Setting)
         : null;
 
     private void OnEditThemeChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
         ShowThemeEditor();
-        if (EditThemeBox.SelectedItem is string name
-            && ThemeBox.Items.Cast<ThemeChoice>().FirstOrDefault(c => string.Equals(c.Setting, name, StringComparison.OrdinalIgnoreCase)) is { } choice)
+        if (EditThemeBox.SelectedItem is ThemeChoice editChoice
+            && ThemeBox.Items.Cast<ThemeChoice>().FirstOrDefault(c => string.Equals(c.Setting, editChoice.Setting, StringComparison.OrdinalIgnoreCase)) is { } choice)
         {
             _loading = true;
             ThemeBox.SelectedItem = choice;
@@ -630,18 +652,16 @@ internal sealed partial class PreferencesView : UserControl
 
         bool builtIn = Themes.IsBuiltIn(theme.Name);
         RenameThemeButton.IsEnabled = DeleteThemeButton.IsEnabled = ResetThemeButton.IsEnabled = !builtIn;
-        ThemeHint.Text = builtIn
-            ? "Es el tema de la app. Los de serie no se editan: pulsa Duplicar para hacer uno propio a partir de este."
-            : "Es el tema de la app; cada cambio se ve al momento y se guarda al pulsar Guardar.";
-        DeleteThemeText.Text = $"¿Eliminar el tema «{theme.Name}»? El archivo se borra al pulsar Guardar.";
+        ThemeHint.Text = _themeEditorDisplay.Get(builtIn ? "BuiltInHint" : "CustomHint");
+        DeleteThemeText.Text = _themeEditorDisplay.Format("DeleteConfirm", theme.Name);
         RenameBox.Text = theme.Name;
         string? group = null;
-        foreach ((string key, string groupName, string label) in Themes.Slots)
+        foreach ((string key, string groupName, _) in Themes.Slots)
         {
             if (group != groupName)
             {
                 group = groupName;
-                ThemeColorsPanel.Children.Add(new TextBlock { Text = groupName, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
+                ThemeColorsPanel.Children.Add(new TextBlock { Text = _themeEditorDisplay.Group(key, groupName), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
             }
 
             var row = new Grid { ColumnSpacing = 12 };
@@ -665,6 +685,8 @@ internal sealed partial class PreferencesView : UserControl
                 UpdateContrastNote(theme);
             };
             swatch.Flyout = new Flyout { Content = picker };
+            string label = _themeEditorDisplay.Slot(key);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(swatch, label);
             var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
             Grid.SetColumn(swatch, 1);
             Grid.SetColumn(hex, 2);
@@ -679,8 +701,7 @@ internal sealed partial class PreferencesView : UserControl
 
     private void UpdateContrastNote(ThemeDefinition theme)
     {
-        IReadOnlyList<string> warnings = Themes.ContrastWarnings(theme);
-        ContrastNote.Text = warnings.Count == 0 ? "Contraste AA: todas las parejas de texto y fondo cumplen." : "Contraste insuficiente (AA): " + string.Join("; ", warnings) + ".";
+        ContrastNote.Text = _themeEditorDisplay.Contrast(theme);
     }
 
     private void OnDuplicateThemeClick(object sender, RoutedEventArgs e)
@@ -697,7 +718,7 @@ internal sealed partial class PreferencesView : UserControl
         if (EditedTheme is not { } theme || Themes.IsBuiltIn(theme.Name) || Themes.CleanName(RenameBox.Text) is not { } name || name == theme.Name) return;
         if (Themes.IsBuiltIn(name) || ThemeResources.Store.Find(name) is not null)
         {
-            RenameBox.Header = "Ya hay un tema con ese nombre";
+            RenameBox.Header = _themeEditorDisplay.Get("NameTaken");
             return;
         }
 
@@ -730,16 +751,16 @@ internal sealed partial class PreferencesView : UserControl
         if (EditedTheme is not { } theme || _model is not { } model) return;
         try
         {
-            if (FileDialogs.Save(Owner(), "Exportar tema", Themes.FileName(theme.Name), Themes.Extension.TrimStart('.'),
+            if (FileDialogs.Save(Owner(), _themeEditorDisplay.Get("ExportTitle"), Themes.FileName(theme.Name), Themes.Extension.TrimStart('.'),
                 FileDialogFolderPolicy.SaveFolder(model.Settings, SaveDialogKind.Shortcuts), ThemeFilter) is { } path)
             {
                 AppDataPaths.WriteAllTextAtomic(path, Themes.Serialize(theme));
-                ThemeHint.Text = $"Tema exportado a {path}.";
+                ThemeHint.Text = _themeEditorDisplay.Format("Exported", path);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            ThemeHint.Text = $"No se pudo exportar: {ex.Message}";
+            ThemeHint.Text = _themeEditorDisplay.Format("ExportFailed", ex.Message);
         }
     }
 
@@ -748,11 +769,11 @@ internal sealed partial class PreferencesView : UserControl
         if (_model is not { } model) return;
         try
         {
-            IReadOnlyList<string> picked = FileDialogs.Open(Owner(), "Importar tema", multiple: false, FileDialogFolderPolicy.OpenFolder(model.Settings), ThemeFilter, FileDialogs.AllFilter);
+            IReadOnlyList<string> picked = FileDialogs.Open(Owner(), _themeEditorDisplay.Get("ImportTitle"), multiple: false, FileDialogFolderPolicy.OpenFolder(model.Settings), ThemeFilter, FileDialogs.AllFilter);
             if (picked.Count == 0) return;
             if (Themes.Parse(Rodaje.Packages.SafeText.ReadAllTextStrict(picked[0])) is not { } theme)
             {
-                ThemeHint.Text = $"{Path.GetFileName(picked[0])} no es un tema de Rodaje.";
+                ThemeHint.Text = _themeEditorDisplay.Format("InvalidFile", Path.GetFileName(picked[0]));
                 return;
             }
 
@@ -763,7 +784,7 @@ internal sealed partial class PreferencesView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            ThemeHint.Text = $"No se pudo importar: {ex.Message}";
+            ThemeHint.Text = _themeEditorDisplay.Format("ImportFailed", ex.Message);
         }
     }
 

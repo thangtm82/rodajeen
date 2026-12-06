@@ -215,20 +215,24 @@ public static class Themes
     }
 
     /// <summary>Las parejas que no cumplen AA, en español: «Texto principal» sobre «Paneles»: 2,1:1 (mínimo 4,5:1).</summary>
-    public static IReadOnlyList<string> ContrastWarnings(ThemeDefinition theme)
+    public static IReadOnlyList<string> ContrastWarnings(ThemeDefinition theme) =>
+        ContrastIssues(theme).Select(issue =>
+            $"«{Label(issue.Foreground)}» sobre «{Label(issue.Background)}»: {Decimal(issue.Ratio)}:1 (mínimo {Decimal(issue.Minimum)}:1)").ToArray();
+
+    internal static IReadOnlyList<(string Foreground, string Background, double Ratio, double Minimum)> ContrastIssues(ThemeDefinition theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        var warnings = new List<string>();
+        var issues = new List<(string Foreground, string Background, double Ratio, double Minimum)>();
         foreach ((string fg, string bg, double min) in ContrastPairs)
         {
             double ratio = Personalization.Contrast(theme.Color(fg), theme.Color(bg));
             if (ratio < min)
             {
-                warnings.Add($"«{Label(fg)}» sobre «{Label(bg)}»: {Decimal(ratio)}:1 (mínimo {Decimal(min)}:1)");
+                issues.Add((fg, bg, ratio, min));
             }
         }
 
-        return warnings;
+        return issues;
     }
 
     public static string Label(string key) => Slots.FirstOrDefault(s => s.Key == key).Label ?? key;
