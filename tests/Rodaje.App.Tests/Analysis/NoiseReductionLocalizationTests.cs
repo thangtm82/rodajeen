@@ -63,7 +63,7 @@ public sealed class NoiseReductionLocalizationTests
         Assert.Contains("Tấm bia bạc {0}.wav", text.Format("CleanFailed", "Tấm bia bạc {0}.wav"), StringComparison.Ordinal);
         Assert.Equal("Reducir ruido", item.Description);
         Assert.Equal(history, HistoryText.CommandCaption(item).Display(ui, item.Description));
-        ICommand batch = Assert.IsType<CompositeCommand>(NoiseReduction.BatchCommand([item, item]));
+        CompositeCommand batch = Assert.IsType<CompositeCommand>(NoiseReduction.BatchCommand([item, item]));
         Assert.Equal(history, HistoryText.CommandCaption(batch).Display(ui, batch.Description));
 
         Assert.True(undo.Undo());
