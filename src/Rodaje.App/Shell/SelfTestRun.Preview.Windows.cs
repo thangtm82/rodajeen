@@ -1,8 +1,8 @@
 using Rodaje.App.Diagnostics;
 using Rodaje.App.Services;
+using Rodaje.App.Services.Format;
 using Rodaje.App.Views.Export;
 using Rodaje.Core.Editing;
-using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
 using Rodaje.Export;
 using Rodaje.Media.Export;
