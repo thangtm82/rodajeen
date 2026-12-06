@@ -45,18 +45,8 @@ public sealed class ShaderCache
     /// <summary>Caché del proceso en <see cref="DefaultDirectory"/>.</summary>
     public static ShaderCache Default => s_default.Value;
 
-    /// <summary><c>%LOCALAPPDATA%\Rodaje\cache\shaders</c>, o <c>RODAJE_DATOS\cache\shaders</c> si esa variable existe.</summary>
-    public static string DefaultDirectory
-    {
-        get
-        {
-            string? data = Environment.GetEnvironmentVariable("RODAJE_DATOS");
-            string root = string.IsNullOrWhiteSpace(data)
-                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje")
-                : data;
-            return Path.Combine(root, "cache", "shaders");
-        }
-    }
+    /// <summary><c>%LOCALAPPDATA%\RodajeEN\cache\shaders</c>, o <c>RODAJE_DATOS\cache\shaders</c> si esa variable existe.</summary>
+    public static string DefaultDirectory => Path.Combine(Rodaje.Media.RuntimeDataPaths.Root, "cache", "shaders");
 
     public string? Directory { get; }
 

@@ -6,7 +6,7 @@
 # carpeta se borra al terminar. De una semilla que falla se guardan caos.log (cada paso con su número), los informes y el
 # minivolcado de fallos\ y rodaje-error.txt en -Resultados (por defecto %TEMP%\rodaje-caos-resultados). Sin red (proxy
 # cerrado) ni portapapeles, diálogos ni programas externos (los responde la app en el modo caos). Al final compara antes y
-# después %LOCALAPPDATA%\Rodaje, Documentos, Vídeos, %TEMP% y las claves de Rodaje en HKCU, y falla si quedó algo.
+# después %LOCALAPPDATA%\Rodaje y %LOCALAPPDATA%\RodajeEN, Documentos, Vídeos, %TEMP% y las claves de Rodaje en HKCU, y falla si quedó algo.
 # Sale con 0 si ninguna semilla falló y no quedó rastro.
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -84,6 +84,7 @@ function Foto-Rastro {
     $foto = @{}
     $carpetas = @(
         (Join-Path $env:LOCALAPPDATA 'Rodaje'),
+        (Join-Path $env:LOCALAPPDATA 'RodajeEN'),
         [Environment]::GetFolderPath('MyDocuments'),
         [Environment]::GetFolderPath('MyVideos'),
         [Environment]::GetFolderPath('Desktop')
@@ -246,7 +247,7 @@ if ($rastro.Count -gt 0) {
     Mal 'Quedó rastro fuera de la carpeta del caos (puede ser de otra app; revísalo):'
     $rastro | Select-Object -First 30 | ForEach-Object { Nota "  $_" }
 } else {
-    Bien 'Sin rastro en LOCALAPPDATA\Rodaje, Documentos, Vídeos, Escritorio, %TEMP% ni HKCU.'
+    Bien 'Sin rastro en LOCALAPPDATA\Rodaje y LOCALAPPDATA\RodajeEN, Documentos, Vídeos, Escritorio, %TEMP% ni HKCU.'
 }
 if ($fallos.Count -gt 0 -or $rastro.Count -gt 0) { exit 1 }
 exit 0

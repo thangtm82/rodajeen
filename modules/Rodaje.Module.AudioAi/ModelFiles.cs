@@ -7,7 +7,7 @@ internal sealed record ModelFile(string FileName, string Sha256, long Bytes);
 
 /// <summary>
 /// Dónde están los modelos. Se buscan, en orden: <c>RODAJE_MODELOS</c>, <c>modelos\</c> junto al exe, el almacén compartido
-/// <c>%LOCALAPPDATA%\Rodaje\complementos\modelos</c> (por nombre o por huella), <c>RODAJE_ENTORNO\modelos</c> y, al correr
+/// <c>%LOCALAPPDATA%\RodajeEN\complementos\modelos</c> (por nombre o por huella), <c>RODAJE_ENTORNO\modelos</c> y, al correr
 /// desde el repositorio, el primer <c>.entorno\modelos</c> hacia arriba. Cada archivo se comprueba con SHA-256 una vez:
 /// un modelo cambiado o cortado no llega a ONNX Runtime.
 /// </summary>
@@ -74,7 +74,7 @@ internal sealed class ModelFiles
         }
 
         folders.Add(System.IO.Path.Combine(AppContext.BaseDirectory, "modelos"));
-        folders.Add(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje", "complementos", "modelos"));
+        folders.Add(System.IO.Path.Combine(Rodaje.Media.RuntimeDataPaths.Root, "complementos", "modelos"));
         if (Environment.GetEnvironmentVariable("RODAJE_ENTORNO") is { Length: > 0 } entorno)
         {
             folders.Add(System.IO.Path.Combine(entorno, "modelos"));

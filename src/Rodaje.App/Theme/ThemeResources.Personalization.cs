@@ -54,7 +54,7 @@ internal static partial class ThemeResources
 
     public static double TimelineSize(string key) => Math.Round(Size(key) * TimelineFontScale, 1);
 
-    /// <summary>Los temas propios de <c>%LOCALAPPDATA%\Rodaje\temas</c>.</summary>
+    /// <summary>Los temas propios de <c>%LOCALAPPDATA%\RodajeEN\temas</c>.</summary>
     public static ThemeStore Store { get; } = new(ThemeStore.DefaultFolder);
 
     /// <summary>Al arrancar: lee los temas propios y aplica el tema, el acento y la fuente de los ajustes. Devuelve los avisos.</summary>

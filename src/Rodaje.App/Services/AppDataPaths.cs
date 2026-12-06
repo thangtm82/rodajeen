@@ -8,11 +8,8 @@ public static class AppDataPaths
     /// <summary>Variable que cambia la carpeta de datos (para pruebas o para llevar Rodaje en una memoria USB).</summary>
     public const string OverrideVariable = Rodaje.Media.EnvironmentVariables.Datos;
 
-    /// <summary><c>%LOCALAPPDATA%\Rodaje</c>, o la carpeta de <see cref="OverrideVariable"/>.</summary>
-    public static string Root =>
-        Rodaje.Media.EnvironmentVariables.Read(OverrideVariable) is { } custom
-            ? Path.GetFullPath(custom)
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rodaje");
+    /// <summary><c>%LOCALAPPDATA%\RodajeEN</c>, o la carpeta de <see cref="OverrideVariable"/>.</summary>
+    public static string Root => Rodaje.Media.RuntimeDataPaths.Root;
 
     /// <summary>
     /// En el modo caos, la carpeta de datos de la corrida: los diálogos de archivo, las carpetas del usuario, el

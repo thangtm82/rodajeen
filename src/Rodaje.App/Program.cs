@@ -24,7 +24,7 @@ internal static partial class Program
     /// <summary>Las últimas líneas de la sesión, para el informe de un fallo.</summary>
     public static SessionLog Log { get; } = new();
 
-    /// <summary>Informes de fallo en <c>%LOCALAPPDATA%\Rodaje\fallos\</c>.</summary>
+    /// <summary>Informes de fallo en <c>%LOCALAPPDATA%\RodajeEN\fallos\</c>.</summary>
     public static CrashReporter Crashes { get; } = new(CrashReporter.DefaultFolder, ReadVersion(), Log, DescribeGpu);
 
     [STAThread]

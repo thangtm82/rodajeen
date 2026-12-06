@@ -33,6 +33,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The path contract is shared without bringing native media dependencies into the module. -->
+    <Compile Include="..\..\src\Rodaje.Media\EnvironmentVariables.cs" Link="RuntimePaths\EnvironmentVariables.cs" />
+    <Compile Include="..\..\src\Rodaje.Media\RuntimeDataPaths.cs" Link="RuntimePaths\RuntimeDataPaths.cs" />
     <ProjectReference Include="..\..\externo\sala\src\Rodaje.Modules.Protocol\Rodaje.Modules.Protocol.csproj" />
   </ItemGroup>
 

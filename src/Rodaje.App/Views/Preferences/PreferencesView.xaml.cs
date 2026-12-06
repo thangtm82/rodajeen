@@ -198,7 +198,7 @@ internal sealed partial class PreferencesView : UserControl
 
     public string PrefCollabRoomsFolder => _collabDisplay.Get("RoomsFolder");
 
-    public string PrefCollabRoomsFolderHint => _collabDisplay.Get("RoomsFolderHint");
+    public string PrefCollabRoomsFolderHint => _uiText.Format("Preferences.Collab.RoomsFolderHint", CollabNetwork.DefaultRoomsFolder(null));
 
     public string PrefCollabBrowse => _collabDisplay.Get("Browse");
 
@@ -233,6 +233,7 @@ internal sealed partial class PreferencesView : UserControl
         _profileDisplay = new PersonalProfileText(_uiText);
         _collabDisplay = new CollabPreferencesText(_uiText);
         InitializeComponent();
+        RenderCacheFolderBox.PlaceholderText = Rodaje.Media.RenderCache.RenderCacheStore.DefaultDirectory;
         StillImageDurationBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);
         AutosaveMinutesBox.NumberFormatter = new TypedNumberFormatter(0, _uiText.NumberFormat);
         RenderCacheCapBox.NumberFormatter = new TypedNumberFormatter(1, _uiText.NumberFormat);

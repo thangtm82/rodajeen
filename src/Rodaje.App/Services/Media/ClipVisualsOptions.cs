@@ -23,6 +23,6 @@ public sealed record ClipVisualsOptions
     /// <summary>Un decodificador sin usar este tiempo se cierra.</summary>
     public TimeSpan DecoderIdleTimeout { get; init; } = TimeSpan.FromSeconds(20);
 
-    /// <summary>Carpeta de siempre: <c>%LOCALAPPDATA%\Rodaje\cache</c> (o la de <c>RODAJE_DATOS</c>).</summary>
+    /// <summary>Carpeta de siempre: <c>%LOCALAPPDATA%\RodajeEN\cache</c> (o la de <c>RODAJE_DATOS</c>).</summary>
     public static string DefaultCacheDirectory => Path.Combine(AppDataPaths.Root, "cache");
 }

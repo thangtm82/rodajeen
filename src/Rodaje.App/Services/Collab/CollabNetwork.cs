@@ -155,14 +155,31 @@ public static class CollabNetwork
     }
 
     /// <summary>
-    /// Carpeta por defecto de las copias de sala: la de Preferencias si está puesta y es una ruta
-    /// completa; si no, «Documentos\Rodaje\Salas». (Que exista se comprueba al abrirla, en el
-    /// diálogo de unirse.)
+    /// A rooted preference wins. A portable or sandboxed session keeps default room copies under its own root;
+    /// otherwise use the product's Documents folder when the platform provides one.
     /// </summary>
-    public static string DefaultRoomsFolder(AppSettings? settings) =>
-        settings?.CollabRoomsFolder is { Length: > 0 } folder && Path.IsPathRooted(folder)
-            ? folder
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Rodaje", "Salas");
+    public static string DefaultRoomsFolder(AppSettings? settings)
+    {
+        if (settings?.CollabRoomsFolder is { Length: > 0 } folder && Path.IsPathRooted(folder))
+        {
+            return folder;
+        }
+
+        if (AppDataPaths.Sandbox is { } sandbox)
+        {
+            return Path.Combine(sandbox, "Salas");
+        }
+
+        if (Rodaje.Media.EnvironmentVariables.Read(AppDataPaths.OverrideVariable) is not null)
+        {
+            return Path.Combine(AppDataPaths.Root, "Salas");
+        }
+
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
+        return string.IsNullOrEmpty(documents)
+            ? Path.Combine(AppDataPaths.Root, "Salas")
+            : Path.Combine(documents, Rodaje.Media.RuntimeDataPaths.ProductDirectoryName, "Salas");
+    }
 }
 
 /// <summary>Lo que contesta «Probar conexión»: si un relé de iroh respondió y el texto para mostrar.</summary>

@@ -6,6 +6,7 @@ using Rodaje.Engine.Timeline;
 
 namespace Rodaje.App.Tests.Settings;
 
+[Collection(RuntimePathEnvironmentGroup.Name)]
 public class SettingsStoreTests
 {
     [Fact]

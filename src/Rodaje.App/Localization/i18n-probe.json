@@ -1,5 +1,8 @@
 {
   "en": {
+    "Shell.Notice.Unexpected.Title": "Something went wrong",
+    "Shell.Notice.Unexpected.Report": "Rodaje is still open and your work is available. If something looks wrong, undo the last change with Ctrl+Z, or save and reopen the project. The error report is at {0}.",
+    "Shell.Notice.Unexpected.NoReport": "Rodaje is still open and your work is available. If something looks wrong, undo the last change with Ctrl+Z, or save and reopen the project. If an error report was saved, it is in {0}.",
     "Meters.Decay.Slow": "Slow decay ({0} dB/s)",
     "Meters.Decay.Normal": "Normal decay ({0} dB/s)",
     "Meters.Decay.Fast": "Fast decay ({0} dB/s)",
@@ -74,7 +77,7 @@
     "Preferences.Collab.Alias": "Your name in the room",
     "Preferences.Collab.AliasHint": "Your Windows user name",
     "Preferences.Collab.RoomsFolder": "Default folder for room copies",
-    "Preferences.Collab.RoomsFolderHint": "Documents\\Rodaje\\Salas",
+    "Preferences.Collab.RoomsFolderHint": "Default: {0}",
     "Preferences.Collab.Browse": "Browse…",
     "Preferences.Collab.Originals": "Original media in a room",
     "Preferences.Collab.Cap": "Limit in GB (blank for no limit)",
@@ -4466,6 +4469,9 @@
     "Inspector.Masks.Edit.RemoveVertices": "Remove mask points"
   },
   "es": {
+    "Shell.Notice.Unexpected.Title": "Algo falló",
+    "Shell.Notice.Unexpected.Report": "Rodaje sigue abierto con tu trabajo. Si algo no se ve bien, deshaz el último paso con Ctrl+Z, o guarda y vuelve a abrir el proyecto. El informe del error quedó en {0}.",
+    "Shell.Notice.Unexpected.NoReport": "Rodaje sigue abierto con tu trabajo. Si algo no se ve bien, deshaz el último paso con Ctrl+Z, o guarda y vuelve a abrir el proyecto. Si se guardó un informe del error, está en {0}.",
     "Meters.Decay.Slow": "Caída lenta ({0} dB/s)",
     "Meters.Decay.Normal": "Caída normal ({0} dB/s)",
     "Meters.Decay.Fast": "Caída rápida ({0} dB/s)",
@@ -4540,7 +4546,7 @@
     "Preferences.Collab.Alias": "Tu nombre en la sala",
     "Preferences.Collab.AliasHint": "El nombre de tu usuario de Windows",
     "Preferences.Collab.RoomsFolder": "Carpeta por defecto de las copias de sala",
-    "Preferences.Collab.RoomsFolderHint": "Documentos\\Rodaje\\Salas",
+    "Preferences.Collab.RoomsFolderHint": "Predeterminada: {0}",
     "Preferences.Collab.Browse": "Elegir…",
     "Preferences.Collab.Originals": "Originales en una sala",
     "Preferences.Collab.Cap": "Tope en GB (vacío: sin tope)",

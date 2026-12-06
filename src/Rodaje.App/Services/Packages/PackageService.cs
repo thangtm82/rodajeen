@@ -44,7 +44,7 @@ internal enum InstallProgressKind
 
 /// <summary>
 /// Los complementos de Rodaje: el catálogo que viaja con el programa, lo instalado en
-/// <c>%LOCALAPPDATA%\Rodaje\complementos</c> (y en <c>paquetes\</c> y <c>modulos\</c> junto al exe, en la distribución
+/// <c>%LOCALAPPDATA%\RodajeEN\complementos</c> (y en <c>paquetes\</c> y <c>modulos\</c> junto al exe, en la distribución
 /// completa), instalar desde un archivo y desinstalar. El disco se toca fuera del hilo de la interfaz y de a una operación
 /// por vez; el estado y <see cref="Changed"/> se publican en el hilo que llamó. Los restos de un corte se resuelven una sola
 /// vez, antes de la primera operación hecha sin otras instancias abiertas: después podrían ser la extracción de una

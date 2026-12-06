@@ -326,7 +326,7 @@ public static class Themes
     }
 }
 
-/// <summary>Los temas propios en <c>%LOCALAPPDATA%\Rodaje\temas\&lt;nombre&gt;.rodaje-tema</c>.</summary>
+/// <summary>Los temas propios en <c>%LOCALAPPDATA%\RodajeEN\temas\&lt;nombre&gt;.rodaje-tema</c>.</summary>
 public sealed class ThemeStore
 {
     public ThemeStore(string folder)

@@ -52,13 +52,13 @@ public static class ChildProcessGuard
     /// </summary>
     public static int SweepOrphans() => OperatingSystem.IsWindows() ? 0 : SweepOrphans(RegistryDirectory());
 
-    /// <summary>Carpeta del registro: <c>$XDG_RUNTIME_DIR/rodaje/hijos</c> o, sin ella, la temporal del usuario.</summary>
+    /// <summary>Carpeta del registro: <c>$XDG_RUNTIME_DIR/rodajeen/hijos</c> o, sin ella, la temporal del usuario.</summary>
     internal static string RegistryDirectory()
     {
         string? runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         string root = !string.IsNullOrEmpty(runtime) && Directory.Exists(runtime)
-            ? Path.Combine(runtime, "rodaje")
-            : Path.Combine(Path.GetTempPath(), "rodaje-" + Environment.UserName);
+            ? Path.Combine(runtime, "rodajeen")
+            : Path.Combine(Path.GetTempPath(), "rodajeen-" + Environment.UserName);
         return Path.Combine(root, "hijos");
     }
 

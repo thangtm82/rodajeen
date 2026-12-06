@@ -13,13 +13,13 @@ public static class EnvironmentVariables
     /// <summary>Otro <c>.entorno</c> (SDK, FFmpeg), por ejemplo el del checkout principal desde un worktree.</summary>
     public const string Entorno = "RODAJE_ENTORNO";
 
-    /// <summary>Carpeta de los proxies; sin ella, <c>%LOCALAPPDATA%\Rodaje\proxies</c>.</summary>
+    /// <summary>Carpeta de los proxies; sin ella, <c>%LOCALAPPDATA%\RodajeEN\proxies</c>.</summary>
     public const string Proxies = "RODAJE_PROXIES";
 
-    /// <summary>Carpeta del render en caché (D-060); sin ella, <c>%LOCALAPPDATA%\Rodaje\render</c>.</summary>
+    /// <summary>Carpeta del render en caché (D-060); sin ella, <c>%LOCALAPPDATA%\RodajeEN\render</c>.</summary>
     public const string Render = "RODAJE_RENDER";
 
-    /// <summary>Carpeta de los ajustes, atajos, complementos y cachés de la app; sin ella, <c>%LOCALAPPDATA%\Rodaje</c>.</summary>
+    /// <summary>Carpeta de los ajustes, atajos, complementos y cachés de la app; sin ella, <c>%LOCALAPPDATA%\RodajeEN</c>.</summary>
     public const string Datos = "RODAJE_DATOS";
 
     /// <summary>Archivo donde la biblioteca escribe su medida de desplazamiento; con ella, la app mide y se cierra.</summary>

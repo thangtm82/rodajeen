@@ -35,7 +35,7 @@ public enum CrashKind
 }
 
 /// <summary>
-/// Escribe los informes de fallo en <c>%LOCALAPPDATA%\Rodaje\fallos\</c>: la vía, la pila, la versión (<c>1.0.1+commit</c>),
+/// Escribe los informes de fallo en <c>%LOCALAPPDATA%\RodajeEN\fallos\</c>: la vía, la pila, la versión (<c>1.0.1+commit</c>),
 /// la GPU y las últimas líneas del <see cref="SessionLog"/>. Sin WinUI, para poder probar cada vía. Los fatales se llaman
 /// <c>&lt;fecha&gt;.txt</c> y los que la app sobrevivió <c>&lt;fecha&gt;-recuperado.txt</c> (uno por firma cada
 /// <see cref="BurstWindow"/>); al siguiente arranque se
@@ -131,7 +131,7 @@ public sealed class CrashReporter
         _clock = clock ?? (() => DateTime.Now);
     }
 
-    /// <summary><c>%LOCALAPPDATA%\Rodaje\fallos</c> (o la de <see cref="AppDataPaths.OverrideVariable"/>).</summary>
+    /// <summary><c>%LOCALAPPDATA%\RodajeEN\fallos</c> (o la de <see cref="AppDataPaths.OverrideVariable"/>).</summary>
     public static string DefaultFolder => Path.Combine(AppDataPaths.Root, FolderName);
 
     public string Folder { get; }

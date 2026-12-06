@@ -23,7 +23,7 @@ public static class AnimationPreset
     public const string Kind = "transition";
     public const string FileExtension = ".json";
 
-    /// <summary>Carpeta de los complementos propios: <c>%LOCALAPPDATA%\Rodaje\complementos\propios</c>.</summary>
+    /// <summary>Carpeta de los complementos propios: <c>%LOCALAPPDATA%\RodajeEN\complementos\propios</c>.</summary>
     public static string UserFolder => Path.Combine(AppDataPaths.Root, "complementos", "propios");
 
     /// <summary>Hace falta al menos dos keyframes en algún parámetro, separados en el tiempo.</summary>
