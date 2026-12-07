@@ -123,7 +123,7 @@ public class ProjectTemplateStoreTests
         File.WriteAllText(path, "{ esto no es json");
 
         var store = new ProjectTemplateStore(path);
-        string? warning = store.Load();
+        string? warning = store.Load(new Rodaje.App.Localization.UiText("es"));
 
         Assert.NotNull(warning);
         Assert.Contains("dañado", warning, StringComparison.Ordinal);

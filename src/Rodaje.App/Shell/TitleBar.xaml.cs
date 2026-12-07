@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -98,7 +97,13 @@ internal sealed partial class TitleBar : UserControl
 
         string gpu = _services.Player.DeviceDescription;
         long dropped = _services.Session.Transport.FramesDropped;
-        string frames = dropped == 0 ? "sin fotogramas perdidos" : string.Create(CultureInfo.InvariantCulture, $"{dropped} fotogramas perdidos");
+        UiText text = UiText.Current;
+        string frames = dropped switch
+        {
+            0 => text.Get("Shell.Stats.DropNone"),
+            1 => text.Get("Shell.Stats.DropOne"),
+            _ => text.Format("Shell.Stats.DropMany", dropped),
+        };
         string shortGpu = GpuNameFormatter.Abbreviate(gpu);
         StatsText.Text = shortGpu.Length == 0 ? "" : $"{shortGpu} · {frames}";
         string fullStats = gpu.Length == 0 ? "" : $"{gpu} · {frames}";
@@ -252,7 +257,7 @@ internal sealed partial class TitleBar : UserControl
         _templates = new ProjectTemplateStore(ProjectTemplateStore.DefaultPath);
         if (_templates.Load() is { } warning)
         {
-            _services?.Session.Notify(NotificationSeverity.Warning, "Plantillas", warning);
+            _services?.Session.Notify(NotificationSeverity.Warning, UiText.Current.Get("Shell.Template.Title"), warning);
         }
 
         BuildTemplatesMenu();
@@ -278,7 +283,7 @@ internal sealed partial class TitleBar : UserControl
         }
 
         TemplatesMenu.Items.Add(new MenuFlyoutSeparator());
-        var delete = new MenuFlyoutSubItem { Text = "Borrar plantilla propia" };
+        var delete = new MenuFlyoutSubItem { Text = UiText.Current.Get("Shell.Template.DeleteMenu") };
         foreach (ProjectTemplate template in _templates.UserTemplates)
         {
             TemplatesMenu.Items.Add(TemplateItem(template, OnTemplateClick));
@@ -291,8 +296,9 @@ internal sealed partial class TitleBar : UserControl
 
     private static MenuFlyoutItem TemplateItem(ProjectTemplate template, RoutedEventHandler click)
     {
-        var item = new MenuFlyoutItem { Text = template.Name, Tag = template.Id };
-        ToolTipService.SetToolTip(item, template.Summary);
+        UiText text = UiText.Current;
+        var item = new MenuFlyoutItem { Text = ProjectTemplateText.Name(text, template), Tag = template.Id };
+        ToolTipService.SetToolTip(item, ProjectTemplateText.Summary(text, template));
         item.Click += click;
         return item;
     }
@@ -338,7 +344,7 @@ internal sealed partial class TitleBar : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudo borrar la plantilla", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, UiText.Current.Get("Shell.Template.DeleteFailed"), ex.Message);
         }
 
         BuildTemplatesMenu();
@@ -354,11 +360,13 @@ internal sealed partial class TitleBar : UserControl
             return;
         }
 
-        var nameBox = new TextBox { PlaceholderText = "Por ejemplo: Mi canal vertical", MaxLength = ProjectTemplate.MaxNameLength };
+        UiText text = UiText.Current;
+        var nameBox = new TextBox { PlaceholderText = text.Get("Shell.Template.NameExample"), MaxLength = ProjectTemplate.MaxNameLength };
+        AutomationProperties.SetName(nameBox, text.Get("Shell.Template.Name"));
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock
         {
-            Text = "Guarda el tamaño, la tasa de fotogramas y las pistas con sus nombres (sin clips) para empezar otros proyectos igual. Si ya hay una con ese nombre, se reemplaza.",
+            Text = text.Get("Shell.Template.SaveBody"),
             TextWrapping = TextWrapping.Wrap,
         });
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
@@ -367,10 +375,10 @@ internal sealed partial class TitleBar : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Guardar como plantilla",
+            Title = text.Get("Shell.Template.SaveTitle"),
             Content = content,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Shell.Template.Save"),
+            CloseButtonText = text.Get("Shell.Template.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };
@@ -397,7 +405,7 @@ internal sealed partial class TitleBar : UserControl
             return;
         }
 
-        services.Session.Notify(NotificationSeverity.Success, "Plantilla guardada", $"«{saved.Name}» aparece en Archivo › Proyecto nuevo desde plantilla ({saved.Summary}).");
+        services.Session.Notify(NotificationSeverity.Success, text.Get("Shell.Template.SavedTitle"), text.Format("Shell.Template.SavedBody", saved.Name, ProjectTemplateText.Summary(text, saved)));
         BuildTemplatesMenu();
     }
 
@@ -423,7 +431,7 @@ internal sealed partial class TitleBar : UserControl
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
-            _services?.Session.Notify(NotificationSeverity.Warning, "Repositorio oficial", "No se pudo abrir el navegador: " + UpstreamAttribution.RepositoryUrl);
+            _services?.Session.Notify(NotificationSeverity.Warning, UiText.Current.Get("Shell.Upstream.Title"), UiText.Current.Format("Shell.Upstream.OpenFailed", UpstreamAttribution.RepositoryUrl));
         }
     }
 
@@ -436,19 +444,20 @@ internal sealed partial class TitleBar : UserControl
             return;
         }
 
+        UiText text = UiText.Current;
         var body = new StackPanel { Spacing = 8, MaxWidth = 460 };
         body.Children.Add(new TextBlock
         {
-            Text = "Dónde guarda Rodaje lo que crea: audio sin ruido, voz, copias ProRes de CinemaDNG y máscaras. Lo ya creado no se mueve.",
+            Text = text.Get("GeneratedFolder.DialogBody"),
             TextWrapping = TextWrapping.Wrap,
         });
         body.Children.Add(new Views.Shared.GeneratedFolderRow(services).Element);
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Carpeta de medios generados",
+            Title = text.Get("GeneratedFolder.DialogTitle"),
             Content = body,
-            CloseButtonText = "Listo",
+            CloseButtonText = text.Get("GeneratedFolder.Done"),
         };
         await DialogGate.ShowAsync(dialog);
     }

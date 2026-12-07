@@ -373,9 +373,8 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="WatchedText" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" />
-                    <Button Grid.Column="1" Content="Importar" Style="{StaticResource AccentButtonStyle}" Click="OnWatchedImportClick" />
-                    <Button Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE711;" Click="OnWatchedDismissClick"
-                            AutomationProperties.Name="Descartar" ToolTipService.ToolTip="Descartar: no se vuelven a ofrecer" />
+                    <Button x:Name="WatchedImportButton" Grid.Column="1" Style="{StaticResource AccentButtonStyle}" Click="OnWatchedImportClick" />
+                    <Button x:Name="WatchedDismissButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE711;" Click="OnWatchedDismissClick" />
                 </Grid>
             </Border>
         </Grid>

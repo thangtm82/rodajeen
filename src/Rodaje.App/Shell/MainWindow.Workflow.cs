@@ -29,9 +29,9 @@ internal sealed partial class MainWindow
             int count = service.OnImported(media);
             if (count > 0)
             {
-                session.Notify(NotificationSeverity.Informational, "Proxies en segundo plano",
-                    (count == 1 ? "Un video pesado tendrá" : $"{count} videos pesados tendrán")
-                    + " una copia liviana para editar con fluidez. El avance se ve en la portada y en Trabajos; la exportación usa los originales.");
+                UiText text = UiText.Current;
+                session.Notify(NotificationSeverity.Informational, text.Get("Shell.AutoProxy.Title"), count == 1
+                    ? text.Get("Shell.AutoProxy.One") : text.Format("Shell.AutoProxy.Many", count));
             }
         };
         return service;
@@ -70,8 +70,13 @@ internal sealed partial class MainWindow
             return;
         }
 
-        inbox.Arrived += (_, files) => Session.Notify(NotificationSeverity.Informational, "Medios nuevos", WatchedFolderInbox.Describe(files) + ".",
-            new NotificationAction("Importar", () => UiTask.Run(inbox.ImportAsync())));
+        inbox.Arrived += (_, files) =>
+        {
+            UiText text = UiText.Current;
+            Session.Notify(NotificationSeverity.Informational, text.Get("Watched.Arrival"),
+                text.Format("Watched.ArrivalBody", WatchedFolderInbox.Describe(text, files)),
+                new NotificationAction(text.Get("Watched.Import"), () => UiTask.Run(inbox.ImportAsync())));
+        };
         Microsoft.UI.Dispatching.DispatcherQueueTimer timer = _dispatcher.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(4);
         timer.Tick += (_, _) => UiTask.Run(ScanWatchedFoldersAsync(inbox));
@@ -117,13 +122,14 @@ internal sealed partial class MainWindow
         }
 
         AppSettings s = _settings.Current;
+        UiText text = UiText.Current;
         var list = new StackPanel { Spacing = 4 };
         void Fill()
         {
             list.Children.Clear();
             if (s.WatchedFolders.Count == 0)
             {
-                list.Children.Add(new TextBlock { Text = "Ninguna todavía.", Opacity = 0.7 });
+                list.Children.Add(new TextBlock { Text = text.Get("Watched.Empty"), Opacity = 0.7 });
             }
 
             foreach (WatchedFolder folder in s.WatchedFolders.ToArray())
@@ -132,7 +138,7 @@ internal sealed partial class MainWindow
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.Children.Add(new TextBlock { Text = folder.Path, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-                var remove = new Button { Content = "Quitar" };
+                var remove = new Button { Content = text.Get("Watched.Remove") };
                 Grid.SetColumn(remove, 1);
                 // Fill quita esta fila y su botón: después del clic (tarea 91).
                 remove.Click += (_, _) => _dispatcher.RunAfterEvent(() =>
@@ -146,10 +152,10 @@ internal sealed partial class MainWindow
         }
 
         Fill();
-        var add = new Button { Content = "Añadir carpeta…" };
+        var add = new Button { Content = text.Get("Watched.Add") };
         add.Click += (_, _) =>
         {
-            if (Views.Relink.FolderDialog.Pick(_hwnd, "Carpeta que vigilar", s.LastMediaFolder) is { } picked)
+            if (Views.Relink.FolderDialog.Pick(_hwnd, text.Get("Watched.Pick"), s.LastMediaFolder) is { } picked)
             {
                 WatchedFolderScanner.Add(s, picked, DateTime.UtcNow);
                 ShowHint(Services.Onboarding.OnboardingGuide.FirstWatchedFolder);
@@ -158,7 +164,7 @@ internal sealed partial class MainWindow
         };
         var dialog = new ContentDialog
         {
-            XamlRoot = xamlRoot, Title = "Carpetas vigiladas",
+            XamlRoot = xamlRoot, Title = text.Get("Watched.Title"),
             Content = new StackPanel
             {
                 Spacing = 8,
@@ -167,13 +173,13 @@ internal sealed partial class MainWindow
                     new TextBlock
                     {
                         TextWrapping = TextWrapping.Wrap,
-                        Text = "Los videos y audios que lleguen a estas carpetas (la de la cámara, la que sincroniza el teléfono) aparecen en la biblioteca con un aviso para importarlos con un clic. Lo que ya estaba no cuenta.",
+                        Text = text.Get("Watched.Body"),
                     },
                     list,
                     add,
                 },
             },
-            CloseButtonText = "Listo",
+            CloseButtonText = text.Get("Watched.Done"),
         };
         await DialogGate.ShowAsync(dialog).ConfigureAwait(true);
     }

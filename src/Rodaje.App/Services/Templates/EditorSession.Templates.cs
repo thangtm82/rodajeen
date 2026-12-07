@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Templates;
 using Rodaje.Core.Model;
 
@@ -27,7 +28,7 @@ public sealed partial class EditorSession
         Project project = template.CreateProject(UntitledName, _ids);
         _templateProject = project;
         ReplaceProject(project, project.Sequences[0].Id, null, $"Proyecto nuevo: {template.Name}",
-            new("Inspector.History.Origin.Template", template.Name));
+            new("Inspector.History.Origin.Template", template.Name, ArgumentCatalogKey: ProjectTemplateText.FactoryKey(template)));
         return true;
     }
 
@@ -44,7 +45,10 @@ public sealed partial class EditorSession
     /// </summary>
     /// <exception cref="IOException">No se pudo escribir el archivo de plantillas (no cambia nada).</exception>
     /// <exception cref="UnauthorizedAccessException">Sin permiso para escribir el archivo de plantillas (no cambia nada).</exception>
-    public async Task<bool> DeleteUserTemplateAsync(ProjectTemplateStore store, string id)
+    public Task<bool> DeleteUserTemplateAsync(ProjectTemplateStore store, string id) =>
+        DeleteUserTemplateAsync(store, id, UiText.Current);
+
+    internal async Task<bool> DeleteUserTemplateAsync(ProjectTemplateStore store, string id, UiText text)
     {
         ArgumentNullException.ThrowIfNull(store);
         VerifyAccess();
@@ -54,9 +58,9 @@ public sealed partial class EditorSession
         }
 
         if (!await _dialogs.ConfirmAsync(
-                "¿Borrar la plantilla?",
-                $"«{template.Name}» se borra de Archivo › Proyecto nuevo desde plantilla. No se puede deshacer; los proyectos ya creados con ella no cambian.",
-                "Borrar"))
+                text.Get("Shell.Template.DeleteTitle"),
+                text.Format("Shell.Template.DeleteBody", template.Name),
+                text.Get("Shell.Template.DeleteConfirm")))
         {
             return false;
         }

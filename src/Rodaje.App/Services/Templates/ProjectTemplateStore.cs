@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Rodaje.App.Localization;
 using Rodaje.Core.Serialization;
 
 namespace Rodaje.App.Services.Templates;
@@ -37,10 +38,12 @@ public sealed class ProjectTemplateStore
     public IEnumerable<ProjectTemplate> All => BuiltInTemplates.All.Concat(_user);
 
     /// <summary>
-    /// Lee el archivo; sin archivo no hay plantillas propias. Devuelve <c>null</c> si todo fue bien o el aviso en español
+    /// Lee el archivo; sin archivo no hay plantillas propias. Devuelve <c>null</c> si todo fue bien o el aviso localizado
     /// si no se pudo leer o estaba dañado (en ese caso se aparta para no pisarlo).
     /// </summary>
-    public string? Load()
+    public string? Load() => Load(UiText.Current);
+
+    internal string? Load(UiText text)
     {
         _user.Clear();
         if (!File.Exists(Path))
@@ -69,11 +72,11 @@ public sealed class ProjectTemplateStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"No se pudieron leer las plantillas ({ex.Message}).";
+            return text.Format("Shell.Template.LoadFailed", ex.Message);
         }
 
         string? aside = AppDataPaths.SetAside(Path, ".dañado");
-        return "El archivo de plantillas estaba dañado; se siguen ofreciendo las de fábrica" + (aside is null ? "." : $" y el archivo quedó en {aside}.");
+        return aside is null ? text.Get("Shell.Template.Damaged") : text.Format("Shell.Template.DamagedMoved", aside);
     }
 
     /// <summary>La plantilla (de fábrica o propia) con ese identificador, o <c>null</c>.</summary>
@@ -85,19 +88,21 @@ public sealed class ProjectTemplateStore
     /// </summary>
     /// <exception cref="ArgumentException">La plantilla no tiene arreglo o usa un identificador o un nombre de fábrica.</exception>
     /// <exception cref="InvalidOperationException">Ya hay <see cref="MaxUserTemplates"/> plantillas propias.</exception>
-    public ProjectTemplate Save(ProjectTemplate template)
+    public ProjectTemplate Save(ProjectTemplate template) => Save(template, UiText.Current);
+
+    internal ProjectTemplate Save(ProjectTemplate template, UiText text)
     {
         ArgumentNullException.ThrowIfNull(template);
-        ProjectTemplate valid = template.Normalized() ?? throw new ArgumentException("La plantilla no tiene un formato válido.", nameof(template));
+        ProjectTemplate valid = template.Normalized() ?? throw new ArgumentException(text.Get("Shell.Template.Invalid"), nameof(template));
         if (valid.IsBuiltIn)
         {
-            throw new ArgumentException("Las plantillas de fábrica no se pueden pisar.", nameof(template));
+            throw new ArgumentException(text.Get("Shell.Template.FactoryProtected"), nameof(template));
         }
 
         // Dos entradas iguales en el menú no se distinguirían: una propia no puede llamarse como una de fábrica.
         if (BuiltInTemplates.All.Any(t => string.Equals(t.Name, valid.Name, StringComparison.OrdinalIgnoreCase)))
         {
-            throw new ArgumentException($"«{valid.Name}» es el nombre de una plantilla de fábrica; elige otro.");
+            throw new ArgumentException(text.Format("Shell.Template.FactoryNameTaken", valid.Name));
         }
 
         List<ProjectTemplate> next = [.. _user];
@@ -109,7 +114,7 @@ public sealed class ProjectTemplateStore
         }
         else if (next.Count >= MaxUserTemplates)
         {
-            throw new InvalidOperationException($"Ya hay {MaxUserTemplates} plantillas propias; borra alguna antes de guardar otra.");
+            throw new InvalidOperationException(text.Format("Shell.Template.Limit", MaxUserTemplates));
         }
         else
         {
