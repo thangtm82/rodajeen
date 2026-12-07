@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Services.Titles;
 using Rodaje.Core.Model;
@@ -44,6 +45,9 @@ public static class TemplateAuthoring
         ArgumentNullException.ThrowIfNull(style);
         return Math.Max(MinSize, Math.Ceiling(style.AllStrokes().Select(s => s.Width * 2).DefaultIfEmpty(0).Max()));
     }
+
+    // These names become stored template names and package identifiers, not localized UI labels.
+    internal static string DefaultName(int titleCount) => titleCount == 1 ? "Mi título" : "Mi rótulo";
 
     /// <summary>El id de archivo y de elemento de una plantilla con ese nombre: minúsculas sin tildes, sin nombres reservados y acotado.</summary>
     public static string Identifier(string name)
@@ -103,7 +107,10 @@ public static class TemplateAuthoring
 
     /// <summary>El documento <c>rodaje.template</c> de esos títulos con los campos expuestos.</summary>
     /// <exception cref="ArgumentException">No hay títulos, falta el nombre o un campo expuesto no tiene nombre.</exception>
-    public static string Build(string name, Sequence sequence, IReadOnlyList<Clip> titles, IReadOnlyList<TemplateFieldChoice> fields)
+    public static string Build(string name, Sequence sequence, IReadOnlyList<Clip> titles, IReadOnlyList<TemplateFieldChoice> fields) =>
+        Build(name, sequence, titles, fields, UiText.Current);
+
+    internal static string Build(string name, Sequence sequence, IReadOnlyList<Clip> titles, IReadOnlyList<TemplateFieldChoice> fields, UiText text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -111,7 +118,7 @@ public static class TemplateAuthoring
         ArgumentNullException.ThrowIfNull(fields);
         if (titles.Count is < 1 or > TemplateLimits.MaxLayers || titles.Any(t => t.Generator?.Style is null))
         {
-            throw new ArgumentException("Hacen falta de 1 a 16 títulos.", nameof(titles));
+            throw new ArgumentException(TemplateAuthoringText.Format(text, "TitleCount", TemplateLimits.MaxLayers), nameof(titles));
         }
 
         Time start = titles.Min(t => t.Start);
@@ -119,7 +126,7 @@ public static class TemplateAuthoring
         double duration = (end - start).ToSeconds();
         if (duration > TemplateLimits.MaxSeconds)
         {
-            throw new ArgumentException($"Los títulos seleccionados abarcan más de {TemplateLimits.MaxSeconds / 60:0} minutos: una plantilla no puede durar tanto.", nameof(titles));
+            throw new ArgumentException(TemplateAuthoringText.Format(text, "DurationLimit", TemplateLimits.MaxSeconds / 60), nameof(titles));
         }
 
         double minimum = 0;
@@ -163,12 +170,12 @@ public static class TemplateAuthoring
         {
             if (field.Layer < 0 || field.Layer >= titles.Count || string.IsNullOrWhiteSpace(field.Label))
             {
-                throw new ArgumentException("Cada campo expuesto necesita un nombre.", nameof(fields));
+                throw new ArgumentException(TemplateAuthoringText.Get(text, "EmptyField"), nameof(fields));
             }
 
             if (parameters.Count == TemplateLimits.MaxParameters)
             {
-                throw new ArgumentException($"Una plantilla admite hasta {TemplateLimits.MaxParameters} campos expuestos.", nameof(fields));
+                throw new ArgumentException(TemplateAuthoringText.Format(text, "FieldLimit", TemplateLimits.MaxParameters), nameof(fields));
             }
 
             (string suffix, string type, string path) = field.Field switch

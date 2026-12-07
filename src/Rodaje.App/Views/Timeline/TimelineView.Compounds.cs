@@ -6,6 +6,7 @@ using Rodaje.App.Services;
 using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
 using Rodaje.App.Views.Inspector;
+using Rodaje.App.Views.Timeline.Logic;
 using Rodaje.Core.Editing;
 using Rodaje.Core.Model;
 
@@ -18,6 +19,7 @@ internal sealed partial class TimelineView
 
     private string? _lastPressedClip;
     private long _lastPressTicks;
+    private readonly List<(string? Media, bool Active)?> _multicamCaptions = [];
 
     private void RegisterCompoundActions(EditorServices services)
     {
@@ -69,6 +71,7 @@ internal sealed partial class TimelineView
             return;
         }
 
+        UiText text = UiText.Current;
         IReadOnlyList<Sequence> path = session.SequencePath;
         BreadcrumbPanel.Children.Clear();
         BreadcrumbPanel.Visibility = path.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -79,7 +82,7 @@ internal sealed partial class TimelineView
                 BreadcrumbPanel.Children.Add(new TextBlock { Text = "›", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.6 });
             }
 
-            string name = path[i].Name.Length > 0 ? path[i].Name : $"Secuencia {i + 1}";
+            string name = TimelineContextText.Breadcrumb(text, path[i].Name, i);
             if (i == path.Count - 1)
             {
                 BreadcrumbPanel.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
@@ -107,25 +110,26 @@ internal sealed partial class TimelineView
         {
             _multicamKey = null;
             _multicamButtons.Clear();
+            _multicamCaptions.Clear();
             MulticamPanel.Children.Clear();
             MulticamPanel.Visibility = Visibility.Collapsed;
             return;
         }
 
+        UiText text = UiText.Current;
         string key = string.Join("|", group.Select(a => a.MediaId));
         if (_multicamKey != key)
         {
             _multicamKey = key;
             _multicamButtons.Clear();
+            _multicamCaptions.Clear();
             MulticamPanel.Children.Clear();
-            MulticamPanel.Children.Add(new TextBlock { Text = "Multicámara", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            MulticamPanel.Children.Add(new TextBlock { Text = text.Get("Timeline.Context.Multicam"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             for (int i = 0; i < group.Count; i++)
             {
                 int angle = i;
-                string name = session.Project.FindMedia(group[i].MediaId)?.Name ?? $"Cámara {i + 1}";
                 var button = new ToggleButton
                 {
-                    Content = $"{i + 1} {name}",
                     Style = (Style)Application.Current.Resources["ToolToggleButtonStyle"],
                     MinWidth = 0,
                     Padding = new Thickness(8, 0, 8, 0),
@@ -133,6 +137,7 @@ internal sealed partial class TimelineView
                 };
                 button.Click += (_, _) => SwitchAngle(angle);
                 _multicamButtons.Add(button);
+                _multicamCaptions.Add(null);
                 MulticamPanel.Children.Add(button);
             }
         }
@@ -140,9 +145,24 @@ internal sealed partial class TimelineView
         int active = MulticamEdits.IndexOf(group, clip.MediaId);
         for (int i = 0; i < _multicamButtons.Count; i++)
         {
-            _multicamButtons[i].IsChecked = i == active;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_multicamButtons[i], $"Ángulo {i + 1}: {session.Project.FindMedia(group[i].MediaId)?.Name}; {(i == active ? "activo" : "inactivo")}");
+            var current = (Media: session.Project.FindMedia(group[i].MediaId)?.Name, Active: i == active);
+            ToggleButton button = _multicamButtons[i];
+            button.IsChecked = current.Active;
+            if (_multicamCaptions[i] is { } previous && previous == current)
+            {
+                continue;
+            }
+
+            var (visible, accessible) = TimelineContextText.Angle(text, current.Media, i, current.Active);
+            if (!Equals(button.Content, visible))
+            {
+                button.Content = visible;
+            }
+
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_multicamButtons[i], accessible);
+            _multicamCaptions[i] = current;
         }
 
         MulticamPanel.Visibility = Visibility.Visible;
-    }}
+    }
+}

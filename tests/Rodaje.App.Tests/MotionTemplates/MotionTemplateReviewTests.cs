@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.MotionTemplates;
 using Rodaje.App.Services.Titles;
@@ -217,8 +218,10 @@ public sealed class MotionTemplateReviewTests : IDisposable
         Assert.NotNull(title.Generator!.Style!.Out);
     }
 
-    [Fact]
-    public void Titulos_que_abarcan_mas_de_diez_minutos_se_rechazan_con_un_mensaje_claro()
+    [Theory]
+    [InlineData("en", "10-minute template limit")]
+    [InlineData("es", "10 minutos")]
+    public void Titulos_que_abarcan_mas_de_diez_minutos_se_rechazan_con_un_mensaje_claro(string locale, string limitMessage)
     {
         (Sequence sequence, Clip title) = OneTitle();
         var far = new Clip
@@ -228,9 +231,11 @@ public sealed class MotionTemplateReviewTests : IDisposable
         };
         sequence.VideoTracks[1].Clips.Add(far);
 
-        ArgumentException ex = Assert.Throws<ArgumentException>(() => TemplateAuthoring.Build("Largo", sequence, [title, far], TemplateAuthoring.Fields([title, far])));
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => TemplateAuthoring.Build(
+            "Largo", sequence, [title, far], TemplateAuthoring.Fields([title, far]), new UiText(locale)));
 
-        Assert.Contains("10 minutos", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("titles", ex.ParamName);
+        Assert.Contains(limitMessage, ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
