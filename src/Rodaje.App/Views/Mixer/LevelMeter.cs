@@ -3,6 +3,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Rodaje.App.Services.Audio;
 using Rodaje.App.Theme;
 using Rodaje.Audio.Metering;
 
@@ -37,7 +38,7 @@ internal sealed partial class LevelMeter : Grid
         _clip.Background = ThemeResources.Brush("ControlBrush");
         _clip.CornerRadius = new CornerRadius(1);
         _clip.Tapped += (_, _) => ResetClip();
-        ToolTipService.SetToolTip(_clip, "Saturación: se enciende si pasa de 0 dB. Clic para apagarla.");
+        ToolTipService.SetToolTip(_clip, MixerText.Get("Readout.ClipTip"));
         Children.Add(_clip);
         SetRow(_host, 1);
         Children.Add(_host);

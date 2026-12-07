@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Rodaje.App.Services;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Theme;
@@ -32,16 +33,13 @@ internal sealed partial class InsertEditor : StackPanel
         BuiltInEffects.DeEsserParameters.SplitBand, BuiltInEffects.DelayParameters.Sync, BuiltInEffects.DelayParameters.PingPong,
     };
 
-    private static readonly string[] Divisions =
-        ["Redonda", "Blanca", "Negra", "Corchea", "Semicorchea", "Blanca con puntillo", "Negra con puntillo", "Corchea con puntillo", "Negra de tresillo", "Corchea de tresillo"];
-
     private readonly EditorSession _session;
     private readonly string _ownerId;
     private readonly string _effectId;
     private readonly string _type;
-    private readonly ToggleSwitch _enabled = new() { OnContent = "Activado", OffContent = "Desactivado", MinWidth = 0 };
+    private readonly ToggleSwitch _enabled = new() { OnContent = MixerText.Get("Effect.Enabled"), OffContent = MixerText.Get("Effect.Disabled"), MinWidth = 0 };
     private readonly ToggleButton _ab = new() { Content = "A/B" };
-    private readonly ComboBox _presets = new() { MinWidth = 180, PlaceholderText = "Preajuste" };
+    private readonly ComboBox _presets = new() { MinWidth = 180, PlaceholderText = MixerText.Get("Effect.Preset") };
     private readonly InsertGraph? _graph;
     private readonly List<ParameterRow> _rows = [];
     private readonly Dictionary<string, CheckBox> _checks = new(StringComparer.Ordinal);
@@ -69,7 +67,7 @@ internal sealed partial class InsertEditor : StackPanel
         actions.Children.Add(_ab);
         Children.Add(actions);
         _ab.IsChecked = bypassed;
-        ToolTipService.SetToolTip(_ab, "Escuchar sin este efecto, alineado. Solo en la vista previa: no cambia el proyecto ni la exportación.");
+        ToolTipService.SetToolTip(_ab, MixerText.Get("Effect.AlignedBypassTip"));
         _ab.Click += (_, _) => setBypass(_ab.IsChecked == true);
         _enabled.Toggled += (_, _) =>
         {
@@ -84,13 +82,13 @@ internal sealed partial class InsertEditor : StackPanel
         {
             foreach (InsertPreset preset in presets)
             {
-                var item = new ComboBoxItem { Content = preset.Name };
-                ToolTipService.SetToolTip(item, preset.Description);
+                var item = new ComboBoxItem { Content = MixerText.Preset(UiText.Current, preset) };
+                ToolTipService.SetToolTip(item, MixerText.Preset(UiText.Current, preset, help: true));
                 _presets.Items.Add(item);
             }
 
-            _presets.Items.Add(new ComboBoxItem { Content = "Personalizado", IsEnabled = false });
-            AutomationProperties.SetName(_presets, "Preajuste");
+            _presets.Items.Add(new ComboBoxItem { Content = MixerText.Get("Effect.Custom"), IsEnabled = false });
+            AutomationProperties.SetName(_presets, MixerText.Get("Effect.Preset"));
             _presets.SelectionChanged += (_, _) =>
             {
                 if (!_updating && _presets.SelectedIndex >= 0 && _presets.SelectedIndex < presets.Count)
@@ -115,7 +113,7 @@ internal sealed partial class InsertEditor : StackPanel
         {
             if (Switches.Contains(parameter.Name))
             {
-                var check = new CheckBox { Content = EffectUi.Find(_type, parameter.Name)?.Label ?? parameter.Name, Margin = new Thickness(12, 0, 12, 0) };
+                var check = new CheckBox { Content = InspectorParameterText.Label(UiText.Current, ParameterSpec.For(_type, parameter.Name, context)), Margin = new Thickness(12, 0, 12, 0) };
                 string name = parameter.Name;
                 check.Click += (_, _) => SetValue(name, check.IsChecked == true ? 1 : 0, EffectUi.Find(_type, name)?.Description ?? name);
                 _checks[name] = check;
@@ -125,8 +123,8 @@ internal sealed partial class InsertEditor : StackPanel
 
             if (_type == BuiltInEffects.Delay && parameter.Name == BuiltInEffects.DelayParameters.Division)
             {
-                _division = new ComboBox { Header = "Figura", MinWidth = 200, Margin = new Thickness(12, 0, 12, 0) };
-                foreach (string division in Divisions)
+                _division = new ComboBox { Header = MixerText.Get("Delay.Division"), MinWidth = 200, Margin = new Thickness(12, 0, 12, 0) };
+                foreach (string division in MixerText.BeatLabels(UiText.Current))
                 {
                     _division.Items.Add(division);
                 }
@@ -169,7 +167,7 @@ internal sealed partial class InsertEditor : StackPanel
         {
             rows.Children.Add(new TextBlock
             {
-                Text = "Detector, sidechain, multibanda, limitador y la curva con su reducción, en la pestaña Dinámica.",
+                Text = MixerText.Get("Effect.CompressorTip"),
                 Style = ThemeResources.Style("CaptionTextStyle"),
                 Foreground = ThemeResources.Brush("TextMutedBrush"),
                 TextWrapping = TextWrapping.Wrap,
@@ -322,10 +320,10 @@ internal sealed partial class InsertGraph : UserControl
     {
         _effect = effect;
         bool gate = effect.Type == BuiltInEffects.Gate;
-        AutomationProperties.SetName(this, gate ? "Curva de la puerta" : "Respuesta en frecuencia");
+        AutomationProperties.SetName(this, MixerText.Get(gate ? "Graph.GateName" : "Graph.FrequencyName"));
         ToolTipService.SetToolTip(this, gate
-            ? "Entrada (horizontal) contra salida (vertical), de −90 a 0 dB. El punto es lo que suena ahora."
-            : "Lo que sube o baja cada frecuencia, de 20 Hz a 20 kHz y de −18 a +18 dB.");
+            ? MixerText.Get("Graph.GateTip")
+            : MixerText.Get("Graph.FrequencyTip"));
         _grid.Data = gate ? GateGrid() : FrequencyGrid();
         var points = new PointCollection();
         if (gate)

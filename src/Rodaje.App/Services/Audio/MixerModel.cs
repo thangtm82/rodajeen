@@ -76,6 +76,10 @@ public static class MixerModel
     /// <summary>Nombres de los buses que se crean de una vez.</summary>
     public static IReadOnlyList<string> StandardBuses { get; } = ["Voces", "Música", "Efectos"];
 
+    // Compare the same exact stored names before creating; never feed translated menu captions here.
+    internal static IReadOnlyList<string> MissingBuses(IReadOnlyList<AudioBus> existing, IReadOnlyList<string> names) =>
+        [.. names.Where(name => !existing.Any(bus => bus.Name == name))];
+
     // Recorrido del fader por tramos lineales (dB, fracción de la carrera): más resolución cerca de 0 dB, como en una mesa.
     private static readonly (double Db, double Position)[] Taper =
         [(-60, 0), (-40, 0.1), (-30, 0.2), (-20, 0.35), (-10, 0.55), (-5, 0.67), (0, 0.78), (6, 0.89), (12, 1)];

@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Inspector;
 using Rodaje.Core.Model;
 
@@ -10,11 +11,17 @@ public static class StripOutputChoices
     /// «Mezcla» (nulo) y cada bus por su id, en orden; se elige el bus de <paramref name="output"/> o, si no tiene o el bus ya
     /// no está, la mezcla.
     /// </summary>
-    public static (ChoiceList<string?> List, int Selected) Build(IReadOnlyList<AudioBus> buses, string? output)
+    public static (ChoiceList<string?> List, int Selected) Build(IReadOnlyList<AudioBus> buses, string? output) =>
+        BuildCore(buses, output, "Mezcla");
+
+    internal static (ChoiceList<string?> List, int Selected) Build(IReadOnlyList<AudioBus> buses, string? output, UiText text) =>
+        BuildCore(buses, output, MixerText.Get(text, "Master"));
+
+    private static (ChoiceList<string?> List, int Selected) BuildCore(IReadOnlyList<AudioBus> buses, string? output, string master)
     {
         ArgumentNullException.ThrowIfNull(buses);
         var list = new ChoiceList<string?>();
-        list.Add("Mezcla", null);
+        list.Add(master, null);
         foreach (AudioBus bus in buses)
         {
             list.Add(bus.Name, bus.Id);
