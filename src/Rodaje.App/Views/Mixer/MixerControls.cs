@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Theme;
 using Windows.System;
@@ -225,8 +226,8 @@ internal sealed partial class FaderControl : DragControl
         _canvas.Children.Add(_thumb);
         Children.Add(_canvas);
         SizeChanged += (_, _) => Render(Value);
-        AutomationProperties.SetName(this, "Volumen");
-        ToolTipService.SetToolTip(this, "Arrastra el volumen (Mayús: fino). Rueda (con el fader elegido o con Ctrl) o flechas: de a 0,5 dB. Doble clic: 0 dB.");
+        AutomationProperties.SetName(this, MixerText.Get("Fader.Volume"));
+        ToolTipService.SetToolTip(this, MixerText.Get("Fader.Tip"));
     }
 
     protected override double Minimum => MixerModel.FaderMinDb;
@@ -278,7 +279,7 @@ internal sealed partial class FaderControl : DragControl
 
         Canvas.SetLeft(_thumb, x - 12);
         Canvas.SetTop(_thumb, Y(value) - (ThumbHeight / 2));
-        AutomationProperties.SetHelpText(this, MixerModel.FormatDb(value) + " dB");
+        AutomationProperties.SetHelpText(this, MixerText.Format("Fader.Db", MixerText.FaderDb(UiText.Current, value)));
     }
 
     private double Y(double db) => (ThumbHeight / 2) + ((1 - Position(db)) * (ActualHeight - ThumbHeight));
@@ -350,6 +351,6 @@ internal sealed partial class PanControl : DragControl
         Canvas.SetTop(_center, 2);
         Canvas.SetLeft(_thumb, x - 1.5);
         Canvas.SetTop(_thumb, 1);
-        AutomationProperties.SetHelpText(this, MixerModel.FormatPan(value));
+        AutomationProperties.SetHelpText(this, MixerText.Pan(UiText.Current, value));
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Inspector;
 using Rodaje.App.Theme;
@@ -85,9 +86,9 @@ internal sealed partial class StripView : UserControl
     };
 
     private readonly StackPanel _sends = new() { Spacing = 2 };
-    private readonly Button _addSend = SmallAdd("Añadir envío");
-    private readonly PanControl _pan = new("Paneo");
-    private readonly PanControl _balance = new("Balance");
+    private readonly Button _addSend = SmallAdd(MixerText.Get("Send.Add"));
+    private readonly PanControl _pan = new(MixerText.Get("Pan.Name"));
+    private readonly PanControl _balance = new(MixerText.Get("Pan.BalanceName"));
     private readonly TextBlock _panText = new() { TextAlignment = TextAlignment.Center };
     private readonly FaderControl _fader;
     private readonly TextBlock _db = new() { TextAlignment = TextAlignment.Center };
@@ -141,8 +142,8 @@ internal sealed partial class StripView : UserControl
 
         if (strip.Kind == StripKind.Track)
         {
-            AutomationProperties.SetName(_output, "Salida");
-            ToolTipService.SetToolTip(_output, "Adónde sale la pista: la mezcla o un bus.");
+            AutomationProperties.SetName(_output, MixerText.Get("Output.Name"));
+            ToolTipService.SetToolTip(_output, MixerText.Get("Output.Tip"));
             _output.SelectionChanged += (_, _) => OnOutputSelected();
             _output.RetryWhenClosed(_outputsRetry, () => Update(Strip));
             Grid.SetRow(_output, 1);
@@ -151,16 +152,16 @@ internal sealed partial class StripView : UserControl
         else if (strip.Kind == StripKind.Bus)
         {
             var menu = new MenuFlyout();
-            menu.Items.Add(Item("Renombrar…", () => host.RenameBus(Strip)));
-            menu.Items.Add(Item("Quitar el bus", () => host.RemoveBus(Strip)));
+            menu.Items.Add(Item(MixerText.Get("Bus.RenameMenu"), () => host.RenameBus(Strip)));
+            menu.Items.Add(Item(MixerText.Get("Bus.Remove"), () => host.RemoveBus(Strip)));
             header.ContextFlyout = menu;
-            ToolTipService.SetToolTip(header, "Bus: suma lo que le mandan las pistas. Clic derecho para renombrar o quitar.");
+            ToolTipService.SetToolTip(header, MixerText.Get("Bus.StripTip"));
         }
 
         // Inserciones.
         var insertsPanel = new StackPanel { Spacing = 2 };
-        var add = SmallAdd("Añadir efecto");
-        insertsPanel.Children.Add(Section("Inserciones", add));
+        var add = SmallAdd(MixerText.Get("Effect.Add"));
+        insertsPanel.Children.Add(Section(MixerText.Get("Effect.Label"), add));
         _inserts.ItemClick += (_, e) =>
         {
             if (e.ClickedItem is FrameworkElement { Tag: EffectInstance effect } item)
@@ -176,8 +177,8 @@ internal sealed partial class StripView : UserControl
                 DispatcherQueue.RunAfterEvent(() => host.ReorderInserts(Strip, moved.Id, order));
             }
         };
-        AutomationProperties.SetName(_inserts, "Inserciones");
-        ToolTipService.SetToolTip(_inserts, "Se aplican de arriba abajo. Arrastra para reordenar; clic para ajustar; clic derecho para preajustes.");
+        AutomationProperties.SetName(_inserts, MixerText.Get("Effect.Label"));
+        ToolTipService.SetToolTip(_inserts, MixerText.Get("Effect.Tip"));
         insertsPanel.Children.Add(_inserts);
         var addMenu = new MenuFlyout();
         foreach (string type in BuiltInEffects.AudioInserts)
@@ -195,7 +196,7 @@ internal sealed partial class StripView : UserControl
         if (strip.Kind == StripKind.Track)
         {
             var sendsPanel = new StackPanel { Spacing = 2 };
-            sendsPanel.Children.Add(Section("Envíos", _addSend));
+            sendsPanel.Children.Add(Section(MixerText.Get("Send.Label"), _addSend));
             sendsPanel.Children.Add(_sends);
             Grid.SetRow(sendsPanel, 3);
             stack.Children.Add(sendsPanel);
@@ -209,8 +210,8 @@ internal sealed partial class StripView : UserControl
             _panText.Foreground = ThemeResources.Brush("TextMutedBrush");
             pan.Children.Add(_panText);
             pan.Children.Add(_balance);
-            ToolTipService.SetToolTip(_pan, "Paneo con ley de −3 dB. Doble clic: al centro.");
-            ToolTipService.SetToolTip(_balance, "Balance: baja solo el lado contrario. Doble clic: al centro.");
+            ToolTipService.SetToolTip(_pan, MixerText.Get("Pan.Tip"));
+            ToolTipService.SetToolTip(_balance, MixerText.Get("Pan.BalanceTip"));
             Hook(_pan, BuiltInEffects.AudioParameters.Pan);
             Hook(_balance, BuiltInEffects.AudioParameters.Balance);
             Grid.SetRow(pan, 4);
@@ -221,10 +222,10 @@ internal sealed partial class StripView : UserControl
         int column = 0;
         foreach ((ToggleButton button, string help, bool show) in new[]
         {
-            (_mute, "Silenciar", strip.Kind != StripKind.Master),
-            (_solo, "Solo (Ctrl: solo exclusivo)", strip.Kind != StripKind.Master),
-            (_arm, "Armar para grabar: «Grabar voz» propone esta pista", strip.Kind == StripKind.Track),
-            (_touch, "Automatización «tocar»: mientras suena, lo que muevas del fader o el paneo se escribe en keyframes", strip.Kind != StripKind.Master),
+            (_mute, MixerText.Get("Strip.Mute"), strip.Kind != StripKind.Master),
+            (_solo, MixerText.Get("Strip.Solo"), strip.Kind != StripKind.Master),
+            (_arm, MixerText.Get("Strip.Arm"), strip.Kind == StripKind.Track),
+            (_touch, MixerText.Get("Strip.Touch"), strip.Kind != StripKind.Master),
         })
         {
             if (!show)
@@ -289,8 +290,8 @@ internal sealed partial class StripView : UserControl
         _updating = true;
         try
         {
-            _name.Text = strip.Name;
-            ToolTipService.SetToolTip(_name, strip.Name);
+            _name.Text = MixerText.StripCaption(UiText.Current, strip);
+            ToolTipService.SetToolTip(_name, _name.Text);
             _mute.IsChecked = strip.Muted;
             _solo.IsChecked = strip.Solo;
             _arm.IsChecked = strip.Armed;
@@ -301,9 +302,9 @@ internal sealed partial class StripView : UserControl
                 _balance.Value = strip.Balance;
             }
 
-            _db.Text = MixerModel.FormatDb(_fader.Value) + " dB" + (strip.GainAutomated ? " · A" : "");
-            ToolTipService.SetToolTip(_db, strip.GainAutomated ? "El volumen tiene keyframes: el fader los sigue al reproducir." : "Volumen");
-            _panText.Text = MixerModel.FormatPan(_pan.Value) + (strip.PanAutomated ? " · A" : "") + (Math.Abs(strip.Balance) >= 0.5 ? " · bal " + MixerModel.FormatPan(strip.Balance) : "");
+            _db.Text = MixerText.Format("Fader.Db", MixerText.FaderDb(UiText.Current, _fader.Value)) + (strip.GainAutomated ? " · A" : "");
+            ToolTipService.SetToolTip(_db, strip.GainAutomated ? MixerText.Get("Fader.Automated") : MixerText.Get("Fader.Volume"));
+            _panText.Text = MixerText.Pan(UiText.Current, _pan.Value) + (strip.PanAutomated ? " · A" : "") + (Math.Abs(strip.Balance) >= 0.5 ? MixerText.Format("Pan.BalanceInline", MixerText.Pan(UiText.Current, strip.Balance)) : "");
             Opacity = strip.Locked ? 0.6 : 1;
             UpdateOutput();
             UpdateInserts();
@@ -325,7 +326,7 @@ internal sealed partial class StripView : UserControl
         // Antes se vaciaba y se volvía a llenar en cada refresco, también dentro de su propio SelectionChanged y con la lista
         // abierta, lo que puede cerrar la app desde WinUI sin rastro (tarea 91). Ahora solo se rehace si cambiaron los buses.
         // Una salida a un bus que ya no está se muestra como la mezcla, como antes.
-        (ChoiceList<string?> next, int selected) = StripOutputChoices.Build(_host.Buses, Strip.Output);
+        (ChoiceList<string?> next, int selected) = StripOutputChoices.Build(_host.Buses, Strip.Output, UiText.Current);
         _outputs = ComboBoxChoices.Show(_output, _outputs, next, selected, retry: _outputsRetry);
     }
 
@@ -380,8 +381,8 @@ internal sealed partial class StripView : UserControl
             Padding = new Thickness(0),
             Content = new FontIcon { Glyph = "", FontSize = ThemeResources.Size("IconSmallFontSize") },
         };
-        AutomationProperties.SetName(on, "Activar " + EffectUi.Name(effect.Type));
-        ToolTipService.SetToolTip(on, "Activar o desactivar (cambia el proyecto)");
+        AutomationProperties.SetName(on, MixerText.Format("Effect.EnableNamed", EffectUi.Name(effect.Type)));
+        ToolTipService.SetToolTip(on, MixerText.Get("Effect.ToggleTip"));
         // Los botones de una fila la rehacen (y se quitan a sí mismos): después del clic (tarea 91).
         on.Click += (_, _) =>
         {
@@ -399,7 +400,7 @@ internal sealed partial class StripView : UserControl
             Foreground = ThemeResources.Brush(effect.Enabled ? "TextBrush" : "TextDisabledBrush"),
         };
         // El nombre completo va en la ayuda de toda la fila: en una tira estrecha se acorta.
-        ToolTipService.SetToolTip(item, EffectUi.Name(effect.Type) + (InsertPresets.Match(effect) is { } current ? " · " + current.Name : ""));
+        ToolTipService.SetToolTip(item, EffectUi.Name(effect.Type) + (InsertPresets.Match(effect) is { } current ? " · " + MixerText.Preset(UiText.Current, current) : ""));
         var ab = new ToggleButton
         {
             Content = "A/B",
@@ -408,7 +409,7 @@ internal sealed partial class StripView : UserControl
             Padding = new Thickness(2, 0, 2, 0),
             FontSize = ThemeResources.Size("MicroFontSize"),
         };
-        ToolTipService.SetToolTip(ab, "Escuchar sin este efecto (solo la vista previa).");
+        ToolTipService.SetToolTip(ab, MixerText.Get("Effect.BypassTip"));
         ab.Click += (_, _) =>
         {
             bool bypassed = ab.IsChecked == true;
@@ -424,11 +425,11 @@ internal sealed partial class StripView : UserControl
         IReadOnlyList<InsertPreset> presets = InsertPresets.For(effect.Type);
         if (presets.Count > 0)
         {
-            var sub = new MenuFlyoutSubItem { Text = "Preajuste" };
+            var sub = new MenuFlyoutSubItem { Text = MixerText.Get("Effect.Preset") };
             foreach (InsertPreset preset in presets)
             {
-                var entry = new MenuFlyoutItem { Text = preset.Name };
-                ToolTipService.SetToolTip(entry, preset.Description);
+                var entry = new MenuFlyoutItem { Text = MixerText.Preset(UiText.Current, preset) };
+                ToolTipService.SetToolTip(entry, MixerText.Preset(UiText.Current, preset, help: true));
                 entry.Click += (_, _) => DispatcherQueue.RunAfterEvent(() => _host.ApplyPreset(Strip, effect, preset));
                 sub.Items.Add(entry);
             }
@@ -438,11 +439,11 @@ internal sealed partial class StripView : UserControl
 
         if (effect.Type == BuiltInEffects.Compressor)
         {
-            menu.Items.Add(Item("Abrir en Dinámica", () => _host.OpenDynamics(Strip)));
+            menu.Items.Add(Item(MixerText.Get("Effect.Dynamics"), () => _host.OpenDynamics(Strip)));
         }
 
-        menu.Items.Add(Item(effect.Enabled ? "Desactivar" : "Activar", () => _host.SetInsertEnabled(Strip, effect, !effect.Enabled)));
-        menu.Items.Add(Item("Quitar", () => _host.RemoveInsert(Strip, effect)));
+        menu.Items.Add(Item(effect.Enabled ? MixerText.Get("Effect.Disable") : MixerText.Get("Effect.Enable"), () => _host.SetInsertEnabled(Strip, effect, !effect.Enabled)));
+        menu.Items.Add(Item(MixerText.Get("Effect.Remove"), () => _host.RemoveInsert(Strip, effect)));
         item.ContextFlyout = menu;
         return item;
     }
@@ -471,14 +472,14 @@ internal sealed partial class StripView : UserControl
             foreach (AudioBus bus in _host.Buses.Where(b => !Strip.Sends.Any(s => s.BusId == b.Id)))
             {
                 string id = bus.Id;
-                menu.Items.Add(Item("A " + bus.Name, () => _host.AddSend(Strip, id)));
+                menu.Items.Add(Item(MixerText.Format("Send.To", bus.Name), () => _host.AddSend(Strip, id)));
             }
 
             _addSend.Flyout = menu.Items.Count > 0 ? menu : null;
             _addSend.IsEnabled = menu.Items.Count > 0;
             ToolTipService.SetToolTip(_addSend, _host.Buses.Count == 0
-                ? "Primero crea un bus (arriba, «Añadir bus»)."
-                : "Manda una copia de la pista a un bus (reverb, delay…) sin cambiar su salida.");
+                ? MixerText.Get("Send.NoBus")
+                : MixerText.Get("Send.Tip"));
         }
 
         foreach (FrameworkElement row in _sends.Children.OfType<FrameworkElement>())
@@ -502,7 +503,7 @@ internal sealed partial class StripView : UserControl
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var name = new TextBlock { Text = bus.Name, Style = ThemeResources.Style("MicroTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
         var pre = new ToggleButton { Content = "Pre", IsChecked = send.PreFader, MinWidth = 0, Padding = new Thickness(3, 0, 3, 0), FontSize = ThemeResources.Size("MicroFontSize") };
-        ToolTipService.SetToolTip(pre, "Antes del fader: lo que se manda no depende del volumen de la pista.");
+        ToolTipService.SetToolTip(pre, MixerText.Get("Send.PreTip"));
         string busId = send.BusId;
         pre.Click += (_, _) =>
         {
@@ -517,8 +518,8 @@ internal sealed partial class StripView : UserControl
             Value = send.GainDb,
             Margin = new Thickness(0, -6, 0, -6),
         };
-        AutomationProperties.SetName(level, "Envío a " + bus.Name);
-        ToolTipService.SetToolTip(level, "Nivel del envío a " + bus.Name + " (dB).");
+        AutomationProperties.SetName(level, MixerText.Format("Send.Name", bus.Name));
+        ToolTipService.SetToolTip(level, MixerText.Format("Send.Level", bus.Name));
         level.AddHandler(PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => _draggingSend.Add(busId)), true);
         void Release()
         {
@@ -538,7 +539,7 @@ internal sealed partial class StripView : UserControl
             }
         };
         var menu = new MenuFlyout();
-        menu.Items.Add(Item("Quitar el envío", () => _host.RemoveSend(Strip, busId)));
+        menu.Items.Add(Item(MixerText.Get("Send.Remove"), () => _host.RemoveSend(Strip, busId)));
         row.ContextFlyout = menu;
         Grid.SetColumn(pre, 1);
         Grid.SetRow(level, 1);
@@ -557,11 +558,11 @@ internal sealed partial class StripView : UserControl
             _host.FaderChanging(Strip, parameter, value);
             if (control == _fader)
             {
-                _db.Text = MixerModel.FormatDb(value) + " dB";
+                _db.Text = MixerText.Format("Fader.Db", MixerText.FaderDb(UiText.Current, value));
             }
             else if (control == _pan)
             {
-                _panText.Text = MixerModel.FormatPan(value);
+                _panText.Text = MixerText.Pan(UiText.Current, value);
             }
         };
         control.DragCompleted += (_, _) => _host.FaderCompleted(Strip, parameter);

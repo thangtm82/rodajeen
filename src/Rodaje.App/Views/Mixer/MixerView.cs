@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Rodaje.App.Services;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Audio;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Shell;
@@ -56,30 +57,30 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bar.Children.Add(new TextBlock { Text = "Mezclador", Style = ThemeResources.Style("PanelTitleTextStyle"), VerticalAlignment = VerticalAlignment.Center });
-        var addBus = new DropDownButton { Content = "Añadir bus" };
+        bar.Children.Add(new TextBlock { Text = MixerText.Get("Title"), Style = ThemeResources.Style("PanelTitleTextStyle"), VerticalAlignment = VerticalAlignment.Center });
+        var addBus = new DropDownButton { Content = MixerText.Get("Bus.Add") };
         var busMenu = new MenuFlyout();
-        busMenu.Items.Add(Item("Voces, Música y Efectos", () => AddBuses(MixerModel.StandardBuses)));
+        busMenu.Items.Add(Item(MixerText.Get("Bus.Trio"), () => AddBuses(MixerModel.StandardBuses)));
         busMenu.Items.Add(new MenuFlyoutSeparator());
         foreach (string name in MixerModel.StandardBuses)
         {
-            busMenu.Items.Add(Item(name, () => AddBuses([name])));
+            busMenu.Items.Add(Item(MixerText.StandardBusCaption(UiText.Current, name), () => AddBuses([name])));
         }
 
-        busMenu.Items.Add(Item("Otro…", () => UiTask.Run(async () =>
+        busMenu.Items.Add(Item(MixerText.Get("Bus.Other"), () => UiTask.Run(async () =>
         {
-            if (await AskNameAsync("Bus nuevo", "") is { } named)
+            if (await AskNameAsync(MixerText.Get("Bus.New"), "") is { } named)
             {
                 AddBuses([named]);
             }
         })));
         addBus.Flyout = busMenu;
-        ToolTipService.SetToolTip(addBus, "Un bus suma pistas (su salida o un envío) y les aplica sus efectos y su fader: una submezcla.");
+        ToolTipService.SetToolTip(addBus, MixerText.Get("Bus.AddTip"));
         Grid.SetColumn(addBus, 1);
         bar.Children.Add(addBus);
         var help = new TextBlock
         {
-            Text = "Las inserciones se aplican de arriba abajo · Botón T: automatización «tocar» · Ctrl+clic en S: solo exclusivo",
+            Text = MixerText.Get("Hints"),
             Style = ThemeResources.Style("CaptionTextStyle"),
             Foreground = ThemeResources.Brush("TextMutedBrush"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -115,7 +116,7 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
         readouts.Children.Add(_loudness);
         readouts.Children.Add(_truePeak);
         readouts.Tapped += (_, _) => ResetReadouts();
-        ToolTipService.SetToolTip(readouts, "Sonoridad (EBU R128): corta (3 s) e integrada desde el último clic, y el mayor pico verdadero. Clic para volver a empezar.");
+        ToolTipService.SetToolTip(readouts, MixerText.Get("Readout.Tip"));
         Grid.SetRow(readouts, 1);
         masterColumn.Children.Add(readouts);
         Grid.SetColumn(masterColumn, 1);
@@ -213,7 +214,7 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
             {
                 _strips.Children.Add(new TextBlock
                 {
-                    Text = "No hay pistas de audio. Añade una en la línea de tiempo.",
+                    Text = MixerText.Get("Empty"),
                     Foreground = ThemeResources.Brush("TextMutedBrush"),
                     Margin = new Thickness(12),
                 });
@@ -307,9 +308,9 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
         }
 
         double shortTerm = powers is { } s ? Loudness.ToLufs(s.ShortTerm) : double.NegativeInfinity;
-        _loudness.Text = $"{Lufs(shortTerm)} · I {Lufs(_integrated.IntegratedLufs)} LUFS";
+        _loudness.Text = MixerText.Loudness(UiText.Current, shortTerm, _integrated.IntegratedLufs);
         double peak = _master?.Meter.MaxPeak ?? double.NegativeInfinity;
-        _truePeak.Text = "Pico " + (double.IsFinite(peak) ? peak.ToString("+0.0;−0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') : "−∞") + " dBTP";
+        _truePeak.Text = MixerText.TruePeak(UiText.Current, peak);
     }
 
     private void ResetReadouts()
@@ -318,9 +319,6 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
         _master?.Meter.ResetClip();
         UpdateLoudness(null);
     }
-
-    private static string Lufs(double lufs) =>
-        double.IsFinite(lufs) && lufs > -70 ? lufs.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',').Replace('-', '−') : "−∞";
 
     // ── IStripHost ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -401,7 +399,7 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
     {
         if (strip.Locked)
         {
-            Session.Notify(NotificationSeverity.Warning, "No se pudo hacer", $"La pista «{strip.Name}» está bloqueada. Desbloquéala para editarla.");
+            Session.Notify(NotificationSeverity.Warning, MixerText.Get("Locked.Title"), MixerText.Format("Locked.Body", strip.Name));
             Refresh();
         }
     }
@@ -501,7 +499,7 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
         var editor = new InsertEditor(services.Session, strip.OwnerId, effect, IsBypassed(effect.Id), on => SetBypassed(effect.Id, on));
         if (effect.Type == BuiltInEffects.Compressor)
         {
-            var open = new Button { Content = "Abrir en Dinámica" };
+            var open = new Button { Content = MixerText.Get("Effect.Dynamics") };
             open.Click += (_, _) => OpenDynamics(strip);
             editor.Children.Add(open);
         }
@@ -564,7 +562,7 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
 
     private async Task RenameBusAsync(MixerStrip strip)
     {
-        if (await AskNameAsync("Renombrar bus", strip.Name) is { } name && name != strip.Name)
+        if (await AskNameAsync(MixerText.Get("Bus.Rename"), strip.Name) is { } name && name != strip.Name)
         {
             Session.Execute(Edits.SetBusState(Session.SequenceId, strip.OwnerId, name: name));
         }
@@ -585,7 +583,7 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
 
     private void AddBuses(IReadOnlyList<string> names)
     {
-        IReadOnlyList<string> missing = [.. names.Where(n => !Buses.Any(b => b.Name == n))];
+        IReadOnlyList<string> missing = MixerModel.MissingBuses(Buses, names);
         if (missing.Count > 0)
         {
             Session.Execute(Edits.AddBuses(Session.SequenceId, missing));
@@ -594,14 +592,15 @@ internal sealed partial class MixerView : UserControl, IEditorView, IStripHost
 
     private async Task<string?> AskNameAsync(string title, string current)
     {
-        var box = new TextBox { Text = current, PlaceholderText = "Nombre del bus", MaxLength = 64 };
+        var box = new TextBox { Text = current, PlaceholderText = MixerText.Get("Bus.Name"), MaxLength = 64 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, MixerText.Get("Bus.Name"));
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = title,
             Content = box,
-            PrimaryButtonText = "Aceptar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = MixerText.Get("Accept"),
+            CloseButtonText = MixerText.Get("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         return await DialogGate.ShowAsync(dialog).ConfigureAwait(true) == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text)
