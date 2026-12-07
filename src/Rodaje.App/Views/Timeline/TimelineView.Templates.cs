@@ -55,11 +55,12 @@ internal sealed partial class TimelineView
             return;
         }
 
+        UiText text = UiText.Current;
         EditorSession session = services.Session;
         Sequence sequence = session.Sequence;
         IReadOnlyList<TemplateFieldChoice> fields = TemplateAuthoring.Fields(titles);
-        string suggested = titles.Count == 1 ? "Mi título" : "Mi rótulo";
-        var nameBox = new TextBox { Header = "Nombre de la plantilla", Text = suggested, MaxLength = 80, SelectionStart = 0, SelectionLength = suggested.Length };
+        string suggested = TemplateAuthoring.DefaultName(titles.Count);
+        var nameBox = new TextBox { Header = TemplateAuthoringText.Get(text, "Name"), Text = suggested, MaxLength = 80, SelectionStart = 0, SelectionLength = suggested.Length };
         var rows = new StackPanel { Spacing = 4 };
         var controls = new List<(CheckBox Exposed, TextBox Label)>();
         int layer = -1;
@@ -68,19 +69,19 @@ internal sealed partial class TimelineView
             if (field.Layer != layer)
             {
                 layer = field.Layer;
-                string text = titles[layer].Generator!.Text.ReplaceLineEndings(" ");
                 rows.Children.Add(new TextBlock
                 {
-                    Text = $"Capa {layer + 1}: «{(text.Length > 40 ? text[..40] + "…" : text)}»",
+                    Text = TemplateAuthoringText.Layer(text, layer, titles[layer].Generator!.Text),
                     Style = (Style)Application.Current.Resources["BodyTextStyle"],
                     Margin = new Thickness(0, 8, 0, 0),
                 });
             }
 
-            var exposed = new CheckBox { Content = FieldName(field.Field), IsChecked = field.Exposed, MinWidth = 150 };
-            ToolTipService.SetToolTip(exposed, "Expuesto: quien use la plantilla podrá cambiar este campo desde el inspector");
-            var label = new TextBox { Text = field.Label, MaxLength = 80, PlaceholderText = "Nombre visible", IsEnabled = field.Exposed, MinWidth = 200 };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(label, $"Nombre visible de {FieldName(field.Field)}, capa {layer + 1}");
+            string fieldName = TemplateAuthoringText.Field(text, field.Field);
+            var exposed = new CheckBox { Content = fieldName, IsChecked = field.Exposed, MinWidth = 150 };
+            ToolTipService.SetToolTip(exposed, TemplateAuthoringText.Get(text, "ExposedHelp"));
+            var label = new TextBox { Text = field.Label, MaxLength = 80, PlaceholderText = TemplateAuthoringText.Get(text, "FieldLabel"), IsEnabled = field.Exposed, MinWidth = 200 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(label, TemplateAuthoringText.Format(text, "FieldAccessible", fieldName, layer + 1));
             exposed.Click += (_, _) => label.IsEnabled = exposed.IsChecked == true;
             controls.Add((exposed, label));
             rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { exposed, label } });
@@ -89,7 +90,7 @@ internal sealed partial class TimelineView
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock
         {
-            Text = "Cada título seleccionado será una capa, con su posición y su desfase respecto del primero. Marca «Expuesto» en lo que se podrá cambiar al usarla y ponle el nombre que se verá. La plantilla queda en tus complementos propios, en Plantillas de la biblioteca.",
+            Text = TemplateAuthoringText.Get(text, "Body"),
             TextWrapping = TextWrapping.Wrap,
         });
         content.Children.Add(nameBox);
@@ -97,10 +98,10 @@ internal sealed partial class TimelineView
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Guardar como plantilla",
+            Title = text.Get("Shell.Template.SaveTitle"),
             Content = content,
-            PrimaryButtonText = "Guardar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = text.Get("Shell.Template.Save"),
+            CloseButtonText = text.Get("Shell.Template.Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary)
@@ -118,25 +119,15 @@ internal sealed partial class TimelineView
 
         try
         {
-            string json = TemplateAuthoring.Build(name, sequence, titles, chosen);
+            string json = TemplateAuthoring.Build(name, sequence, titles, chosen, text);
             // El lector es la frontera: lo que no acepte no se guarda.
             _ = ContentReaders.ReadTemplate(json);
             (string path, _) = TemplateAuthoring.Save(services.Packages.Locations.Own, name, json);
-            session.Notify(NotificationSeverity.Success, "Plantilla guardada", $"«{name}» quedó en tus complementos propios: {path}");
+            session.Notify(NotificationSeverity.Success, text.Get("Shell.Template.SavedTitle"), TemplateAuthoringText.Format(text, "Saved", name, path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or PackageContentException)
         {
-            session.Notify(NotificationSeverity.Error, "No se pudo guardar la plantilla", ex.Message);
+            session.Notify(NotificationSeverity.Error, TemplateAuthoringText.Get(text, "SaveFailed"), ex.Message);
         }
     }
-
-    private static string FieldName(TemplateField field) => field switch
-    {
-        TemplateField.Text => "Texto",
-        TemplateField.FillColor => "Color de relleno",
-        TemplateField.BackgroundColor => "Color de fondo",
-        TemplateField.StrokeColor => "Color de borde",
-        TemplateField.Font => "Fuente",
-        _ => "Tamaño",
-    };
 }
