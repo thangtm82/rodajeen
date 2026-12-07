@@ -53,7 +53,7 @@ public class WatchedFoldersTests
         inbox.Update(files);
         Assert.Equal(2, arrived);
         Assert.Equal(1, changed);
-        Assert.Equal("2 medios nuevos en «camara»", WatchedFolderInbox.Describe(inbox.Pending));
+        Assert.Equal("2 medios nuevos en «camara»", WatchedFolderInbox.Describe(new Rodaje.App.Localization.UiText("es"), inbox.Pending));
 
         inbox.Dismiss();
         Assert.Empty(inbox.Pending);

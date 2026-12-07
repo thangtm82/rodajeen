@@ -32,7 +32,7 @@ public class TemplateDeleteConfirmTests
         ProjectTemplate saved = store.Save(Square("Mi canal"));
         var dialogs = new FakeDialogs { ConfirmAnswer = true };
 
-        Assert.True(await Session(dialogs).DeleteUserTemplateAsync(store, saved.Id));
+        Assert.True(await Session(dialogs).DeleteUserTemplateAsync(store, saved.Id, new Rodaje.App.Localization.UiText("es")));
 
         Assert.Empty(store.UserTemplates);
         var reloaded = new ProjectTemplateStore(path);
@@ -100,7 +100,7 @@ public class TemplateDeleteConfirmTests
         ProjectTemplate second = store.Save(Square("Segunda"));
         var dialogs = new FakeDialogs { ConfirmAnswer = true };
 
-        Assert.True(await Session(dialogs).DeleteUserTemplateAsync(store, first.Id));
+        Assert.True(await Session(dialogs).DeleteUserTemplateAsync(store, first.Id, new Rodaje.App.Localization.UiText("es")));
 
         Assert.Equal(second.Id, Assert.Single(store.UserTemplates).Id);
         Assert.Contains("«Primera»", Assert.Single(dialogs.Confirmations).Message, StringComparison.Ordinal);

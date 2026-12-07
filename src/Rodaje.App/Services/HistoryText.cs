@@ -4,7 +4,7 @@ using Rodaje.Core.Commands;
 namespace Rodaje.App.Services;
 
 // A caption is presentation metadata; Description remains the canonical text for journal and room traffic.
-internal readonly record struct HistoryCaption(string? Key, object? Argument = null, bool IsAction = false)
+internal readonly record struct HistoryCaption(string? Key, object? Argument = null, bool IsAction = false, string? ArgumentCatalogKey = null)
 {
     internal string Display(UiText text, string fallback)
     {
@@ -14,7 +14,9 @@ internal readonly record struct HistoryCaption(string? Key, object? Argument = n
         }
 
         string catalogKey = IsAction ? "Inspector.History.Action." + key : key;
-        return Argument is { } argument ? text.Format(catalogKey, argument) : text.GetOr(catalogKey, fallback);
+        object? displayArgument = ArgumentCatalogKey is { } argumentKey && Argument is string canonical
+            ? text.GetOr(argumentKey, canonical) : Argument;
+        return displayArgument is { } argument ? text.Format(catalogKey, argument) : text.GetOr(catalogKey, fallback);
     }
 }
 

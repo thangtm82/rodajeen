@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Rodaje.App.Localization;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
 using Rodaje.Packages;
@@ -90,7 +91,7 @@ public sealed class ProjectTemplate
             VideoTracks = sequence.VideoTracks.ConvertAll(t => new TemplateTrack { Name = t.Name, Role = t.Role }),
             AudioTracks = sequence.AudioTracks.ConvertAll(t => new TemplateTrack { Name = t.Name, Role = t.Role }),
         };
-        return template.Normalized() ?? throw new ArgumentException("La secuencia no tiene un formato que se pueda guardar.", nameof(sequence));
+        return template.Normalized() ?? throw new ArgumentException(UiText.Current.Get("Shell.Template.InvalidSequence"), nameof(sequence));
     }
 
     /// <summary>Identificador nuevo para una plantilla propia.</summary>
@@ -195,6 +196,6 @@ public sealed class ProjectTemplate
         return kept[..length].TrimEnd();
     }
 
-    private static string FormatRate(Rational rate) =>
+    internal static string FormatRate(Rational rate) =>
         rate.Den == 1 ? rate.Num.ToString(CultureInfo.InvariantCulture) : rate.ToDouble().ToString("0.###", CultureInfo.InvariantCulture);
 }

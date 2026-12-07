@@ -38,7 +38,7 @@ public class TemplateNameTests
         var store = new ProjectTemplateStore(path);
         string builtIn = BuiltInTemplates.All[0].Name;
 
-        var error = Assert.Throws<ArgumentException>(() => store.Save(Named(builtIn.ToUpperInvariant())));
+        var error = Assert.Throws<ArgumentException>(() => store.Save(Named(builtIn.ToUpperInvariant()), new Rodaje.App.Localization.UiText("es")));
         Assert.Contains("fábrica", error.Message, StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => store.Save(Named("‮" + builtIn)));
 

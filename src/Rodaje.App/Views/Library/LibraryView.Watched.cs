@@ -22,7 +22,7 @@ internal sealed partial class LibraryView
     {
         if (inbox.Pending.Count > 0)
         {
-            WatchedText.Text = WatchedFolderInbox.Describe(inbox.Pending);
+            WatchedText.Text = WatchedFolderInbox.Describe(_text, inbox.Pending);
             ToolTipService.SetToolTip(WatchedText, string.Join("\n", inbox.Pending.Take(20).Select(f => Path.GetFileName(f.Path))));
         }
 
@@ -44,7 +44,7 @@ internal sealed partial class LibraryView
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            _services.Session.Notify(NotificationSeverity.Error, "No se pudieron importar los medios nuevos", ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, _text.Get("Watched.ImportFailed"), ex.Message);
         }
     }
 

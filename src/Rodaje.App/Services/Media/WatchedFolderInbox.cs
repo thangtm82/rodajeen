@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Settings;
 
 namespace Rodaje.App.Services.Media;
@@ -61,12 +62,16 @@ public sealed class WatchedFolderInbox(EditorSession session, Func<AppSettings> 
     public void Dismiss() => Forget([.. Pending.Select(f => f.Path)]);
 
     /// <summary>Texto corto para la biblioteca: «3 medios nuevos en «Cámara»».</summary>
-    public static string Describe(IReadOnlyList<WatchedFile> files)
+    public static string Describe(IReadOnlyList<WatchedFile> files) => Describe(UiText.Current, files);
+
+    internal static string Describe(UiText text, IReadOnlyList<WatchedFile> files)
     {
         ArgumentNullException.ThrowIfNull(files);
         string[] folders = [.. files.Select(f => f.FolderName).Distinct(StringComparer.OrdinalIgnoreCase)];
-        string where = folders.Length == 1 ? $"«{folders[0]}»" : $"{folders.Length} carpetas vigiladas";
-        return files.Count == 1 ? $"«{Path.GetFileName(files[0].Path)}» es nuevo en {where}" : $"{files.Count} medios nuevos en {where}";
+        string where = folders.Length == 1 ? text.Format("Watched.Folder", folders[0]) : text.Format("Watched.Folders", folders.Length);
+        return files.Count == 1
+            ? text.Format("Watched.One", Path.GetFileName(files[0].Path), where)
+            : text.Format("Watched.Many", files.Count, where);
     }
 
     private void Forget(string[] paths)
