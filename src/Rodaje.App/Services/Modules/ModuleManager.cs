@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Rodaje.App.Localization;
 using Rodaje.Modules.Protocol;
 
 namespace Rodaje.App.Services.Modules;
@@ -25,11 +26,14 @@ public sealed partial class ModuleManager : IAsyncDisposable
     private bool _disposed;
 
     public ModuleManager(ModuleManagerOptions options, IModulePreview? preview = null, SynchronizationContext? context = null)
+        : this(options, preview, context, UiText.Current) { }
+
+    internal ModuleManager(ModuleManagerOptions options, IModulePreview? preview, SynchronizationContext? context, UiText text)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _preview = preview;
         _context = context;
-        Jobs = new ModuleJobList(context);
+        Jobs = new ModuleJobList(context, text);
     }
 
     public IReadOnlyList<ModuleDescriptor> Modules => Volatile.Read(ref _modules);
@@ -153,7 +157,7 @@ public sealed partial class ModuleManager : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(work);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ModuleDescriptor module = Find(moduleId) ?? throw new ModuleException("not-installed", $"El módulo {moduleId} no está instalado.");
+        ModuleDescriptor module = Find(moduleId) ?? throw new ModuleException("not-installed", ModuleJobText.Format(Jobs.Text, "NotInstalled", moduleId));
         ModuleDemand need = demand ?? ModuleDemand.For(module);
         ModuleJob job = Jobs.Add(title, module.Name, cancellationToken);
         ModuleConnection connection = _connections.GetOrAdd(module.Id, _ => new ModuleConnection(module, _options, _job, OnClosed));
@@ -167,12 +171,12 @@ public sealed partial class ModuleManager : IAsyncDisposable
             await ReserveVramAsync(module, need.VramMb, job).ConfigureAwait(false);
             if (cpu is not null && !cpu.Wait(0, CancellationToken.None))
             {
-                job.SetWaiting("Esperando la CPU");
+                job.SetWaiting(ModuleJobText.Get(Jobs.Text, "WaitingCpu"));
                 await cpu.WaitAsync(job.Token).ConfigureAwait(false);
             }
 
             cpuTaken = cpu is not null;
-            job.SetWaiting(ModuleActivity.Starting);
+            job.SetWaiting(ModuleJobText.Get(Jobs.Text, "Starting"));
             process = await connection.EnsureStartedAsync(job.Token).ConfigureAwait(false);
             using IDisposable? lowered = need.VramMb > 0 ? _preview?.Lower() : null;
             call = new ModuleCall(module, process, job);
@@ -189,7 +193,7 @@ public sealed partial class ModuleManager : IAsyncDisposable
         catch (ModuleException ex)
         {
             ModuleException error = await Explain(ex, connection, process, module).ConfigureAwait(false);
-            string message = Friendly(module, error);
+            string message = Friendly(module, error, Jobs.Text);
             job.Finish(ModuleJobState.Failed, message);
             Post(() => Failed?.Invoke(this, new ModuleFailure(module, title, message, error)));
             if (ReferenceEquals(error, ex))
@@ -201,7 +205,7 @@ public sealed partial class ModuleManager : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            job.Finish(ModuleJobState.Failed, "No se pudo terminar: " + ex.Message);
+            job.Finish(ModuleJobState.Failed, ModuleJobText.Format(Jobs.Text, "Unexpected", ex.Message));
             throw;
         }
         finally
@@ -268,26 +272,29 @@ public sealed partial class ModuleManager : IAsyncDisposable
     }
 
     /// <summary>Texto para la persona, sin trazas. Siempre aclara que el proyecto no cambió.</summary>
-    public static string Friendly(ModuleDescriptor module, ModuleException error)
+    public static string Friendly(ModuleDescriptor module, ModuleException error) => Friendly(module, error, UiText.Current);
+
+    internal static string Friendly(ModuleDescriptor module, ModuleException error, UiText text)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentNullException.ThrowIfNull(error);
-        const string Intact = " El proyecto no cambió.";
-        return error switch
+        string name = module.Name;
+        string message = error switch
         {
-            ModuleHungException => $"«{module.Name}» dejó de responder y se cerró." + Intact,
-            // No llegó a arrancar (falta el .exe, el antivirus lo bloquea o no se conectó a tiempo): no «se cerró».
+            ModuleHungException => ModuleJobText.Format(text, "Hung", name),
+            // No llegó a arrancar: distinguir el motivo original de una salida durante el trabajo.
             ModuleExitedException { ExitCode: null } or ModuleProtocolException { InnerException: TimeoutException } =>
-                $"«{module.Name}» no arrancó: {(error.InnerException is System.ComponentModel.Win32Exception why ? why.Message : error.Message)}"
-                + " Reinstálalo desde Complementos › Módulos de IA o mira si el antivirus lo bloquea." + Intact,
-            ModuleExitedException { ExitCode: { } code } => $"«{module.Name}» se cerró de golpe (código {code})." + Intact,
-            ModuleVersionException => $"«{module.Name}» necesita otra versión de Rodaje." + Intact,
-            ModuleProtocolException => $"«{module.Name}» respondió algo inválido y se cerró." + Intact,
-            ModuleDisconnectedException => $"«{module.Name}» se cerró." + Intact,
-            { Code: ErrorCodes.OutOfMemory } => $"«{module.Name}» se quedó sin memoria. Cierra otros programas o prueba con un tramo más corto." + Intact,
+                ModuleJobText.Format(text, "StartFailed", name,
+                    error.InnerException is System.ComponentModel.Win32Exception why ? why.Message : error.Message),
+            ModuleExitedException { ExitCode: { } code } => ModuleJobText.Format(text, "Exited", name, code),
+            ModuleVersionException => ModuleJobText.Format(text, "Version", name),
+            ModuleProtocolException => ModuleJobText.Format(text, "Protocol", name),
+            ModuleDisconnectedException => ModuleJobText.Format(text, "Disconnected", name),
+            { Code: ErrorCodes.OutOfMemory } => ModuleJobText.Format(text, "Memory", name),
             { Code: "not-installed" } => error.Message,
-            _ => $"«{module.Name}» no pudo terminar: {error.Message}" + Intact,
+            _ => ModuleJobText.Format(text, "ErrorDetail", name, error.Message),
         };
+        return error.Code == "not-installed" ? message : message + " " + ModuleJobText.Get(text, "ProjectIntact");
     }
 
     /// <summary>Colgado si lo mató el ping; si la tubería se cortó antes de que se supiera la salida, espera el código.</summary>
@@ -312,7 +319,7 @@ public sealed partial class ModuleManager : IAsyncDisposable
     {
         while (!Budget.TryReserve(module.Id, vramMb))
         {
-            job.SetWaiting("Esperando memoria de video");
+            job.SetWaiting(ModuleJobText.Get(Jobs.Text, "WaitingVram"));
             Task changed = Budget.Changed;
             bool freed = false;
             foreach (string id in Budget.Blocking(vramMb))

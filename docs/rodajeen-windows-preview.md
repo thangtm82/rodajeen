@@ -31,8 +31,11 @@ diagnostics, not the application binaries. The editor also exports seconds
 1–2 of the synthetic clip to a 1080×1920 MP4 with AAC and a selectable
 subtitle track. FFprobe checks the delivered streams; FFmpeg extracts the
 two surviving cues and verifies their exact text and output timestamps.
-This does not validate speech recognition, burned captions or two-app
-installation.
+This smoke does not validate speech recognition, burned captions or
+installation. See the separate [real installer coexistence checks](rodajeen-windows-installer.md#real-applications-on-a-disposable-windows-runner)
+for two real app windows, both uninstall modes, and preservation of the
+original project's default handler. These checks do not simulate clicking an
+Explorer file or migration from an older fork binary.
 
 For a manual editing preview, use process-level data overrides and work on
 copies of media/projects. These variables scope the editor process and child
@@ -46,10 +49,21 @@ $env:RODAJE_RENDER = Join-Path $previewRoot 'render'
 & .\dist\Rodaje\Rodaje.exe
 ```
 
-Manual follow-up: import an accented filename, edit a vertical timeline,
-add reviewed captions, select a short export range and export a vertical MP4.
-Check the actual dimensions, stream codecs and time range with bundled
-`app\ffmpeg\ffprobe.exe`. Explicitly distinguish selectable embedded captions
-or captions burnt into the export from the full-timeline SRT sidecar. This
-manual exercise, actual two-app install/upgrade/uninstall, and public release
-review are separate from the portable startup check. Vietnamese UI remains TODO.
+## Manual editing checks
+
+1. Import a copy of a clip with a Vietnamese filename, create a 9:16 project,
+   and add reviewed captions. If you opened a compound clip, return to the
+   root sequence using the Timeline breadcrumb to export the whole edit.
+2. Export a few seconds around a cue. For burned captions, view a frame before,
+   during and after the cue: inspect legibility and placement inside the
+   Shorts safe zone, and verify the caption disappears at its end.
+3. Check the MP4 resolution, codecs and range with bundled
+   `app\ffmpeg\ffprobe.exe`. An embedded selectable track uses the
+   exported video's clock. A separately exported SRT uses the full timeline's
+   clock; it may need to be trimmed and shifted to match a ranged MP4.
+
+Windows CI exercises the real editor and launcher, and Linux CI checks the
+Uno UI. The macOS job tests shared code, not a macOS editor. Vietnamese media
+names, project text and captions remain supported as data; a Vietnamese
+interface and installer are TODO. No public release or signing is performed
+by these checks.

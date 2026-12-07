@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Operations;
 
 namespace Rodaje.App.Services.Modules;
@@ -47,10 +48,15 @@ public static class ModuleActivity
 /// </summary>
 public sealed class ModuleDialogActivity
 {
-    private OperationProgress _starting = NewStarting();
+    private readonly UiText _text;
+    private OperationProgress _starting;
+
+    public ModuleDialogActivity() : this(UiText.Current) { }
+
+    internal ModuleDialogActivity(UiText text) => (_text, _starting) = (text, NewStarting(text));
 
     /// <summary>Empieza una corrida nueva (el trabajo anterior ya no cuenta).</summary>
-    public void Restart() => _starting = NewStarting();
+    public void Restart() => _starting = NewStarting(_text);
 
     public OperationProgress Current(ModuleJob? job, bool cancelRequested)
     {
@@ -61,16 +67,16 @@ public sealed class ModuleDialogActivity
 
         if (cancelRequested)
         {
-            _starting.MarkCancelling();
+            _starting.MarkCancelling(_text.Get("Operation.Cancelling"));
         }
 
         return _starting;
     }
 
-    private static OperationProgress NewStarting()
+    private static OperationProgress NewStarting(UiText text)
     {
         var starting = new OperationProgress();
-        starting.Report(null, ModuleActivity.Starting);
+        starting.Report(null, ModuleJobText.Get(text, "Starting"));
         return starting;
     }
 }

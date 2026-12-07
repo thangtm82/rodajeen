@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Tests.Support;
 using Rodaje.Modules.Protocol;
@@ -70,7 +71,7 @@ public sealed class ModuleStartTimeoutTests : IDisposable
             StartTimeout = TimeSpan.FromSeconds(1),
             ClientOptions = new ModuleClientOptions { HandshakeTimeout = TimeSpan.FromSeconds(120) },
         };
-        await using var manager = new ModuleManager(options, null);
+        await using var manager = new ModuleManager(options, null, null, new UiText("es"));
         manager.Refresh();
 
         Stopwatch watch = Stopwatch.StartNew();
@@ -81,10 +82,10 @@ public sealed class ModuleStartTimeoutTests : IDisposable
         Assert.Contains("no se conectó en 1 s", error.Message, StringComparison.Ordinal);
         ModuleDescriptor mudo = manager.Find("mudo")!;
         Assert.Equal("«Mudo» no arrancó: El módulo no se conectó en 1 s. Reinstálalo desde Complementos › Módulos de IA o mira si el antivirus lo bloquea. El proyecto no cambió.",
-            ModuleManager.Friendly(mudo, error));
+            ModuleManager.Friendly(mudo, error, new UiText("es")));
         var missing = new ModuleExitedException("No se pudo abrir el módulo: x", new System.ComponentModel.Win32Exception(2, "No se encuentra el archivo."));
-        Assert.StartsWith("«Mudo» no arrancó: No se encuentra el archivo. Reinstálalo", ModuleManager.Friendly(mudo, missing), StringComparison.Ordinal);
-        Assert.Contains("se cerró de golpe (código 3)", ModuleManager.Friendly(mudo, new ModuleExitedException(3, null)), StringComparison.Ordinal);
+        Assert.StartsWith("«Mudo» no arrancó: No se encuentra el archivo. Reinstálalo", ModuleManager.Friendly(mudo, missing, new UiText("es")), StringComparison.Ordinal);
+        Assert.Contains("se cerró de golpe (código 3)", ModuleManager.Friendly(mudo, new ModuleExitedException(3, null), new UiText("es")), StringComparison.Ordinal);
         Assert.True(watch.Elapsed >= TimeSpan.FromSeconds(0.9), $"Falló antes del tope: {watch.ElapsedMilliseconds} ms.");
         Assert.Empty(manager.ProcessIds);
         ModuleJob job = Assert.Single(manager.Jobs.Jobs);

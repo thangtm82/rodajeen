@@ -1143,18 +1143,19 @@ internal sealed partial class MainWindow : Window, IShellHost
         _notificationTimer.Stop();
         Notification.Severity = InfoBarSeverity.Informational;
         Notification.Title = current.Title;
-        Notification.Message = current.Message.Length > 0 ? current.Message : "En marcha…";
+        var ui = Localization.UiText.Current;
+        Notification.Message = LongActionText.Progress(ui, current.Message);
         NotificationProgress.Visibility = Visibility.Visible;
         _progressView.Operation = current.Operation;
-        NotificationButton.Content = "Cancelar";
+        NotificationButton.Content = ui.Get("Operation.Cancel");
         NotificationButton.Visibility = current.CanCancel ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(NotificationButton, "Cancelar");
+        AutomationProperties.SetName(NotificationButton, ui.Get("Operation.CancelName"));
         if (fresh)
         {
             NotificationButton.IsEnabled = true;
             Notification.IsOpen = true;
             FrameworkElementAutomationPeer.FromElement(Notification)?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, current.Title + ": en marcha", "rodaje.avance");
+                AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, LongActionText.Started(ui, current.Title), "rodaje.avance");
         }
     }
 

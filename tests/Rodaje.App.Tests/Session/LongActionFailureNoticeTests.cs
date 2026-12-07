@@ -1,4 +1,5 @@
 using Rodaje.App.Services;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.LongActions;
 using Rodaje.App.Tests.Support;
@@ -16,14 +17,17 @@ public class LongActionFailureNoticeTests
     private static EditorSession NewSession() =>
         new(new FakePlayback(), new FakeProber(), new FakeDialogs(), new SequentialIdGenerator());
 
-    [Fact]
-    public void UnFalloAvisaConTextoFijoYLlevaLaExcepcionAlInforme() => UiThread.Run(async () =>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("es")]
+    public void UnFalloAvisaConTextoFijoYLlevaLaExcepcionAlInforme(string locale) => UiThread.Run(async () =>
     {
         EditorSession session = NewSession();
         var notices = new List<EditorNotification>();
         session.Notified += (_, n) => notices.Add(n);
         var reported = new List<Exception>();
-        var service = new LongActionService(session, reported.Add);
+        var ui = new UiText(locale);
+        var service = new LongActionService(session, reported.Add, ui);
         var error = new InvalidOperationException("Object reference not set to an instance of an object.");
 
         Assert.True(await service.RunAsync("traducir", "Traducir pista", _ => throw error));
@@ -31,7 +35,7 @@ public class LongActionFailureNoticeTests
         EditorNotification notice = Assert.Single(notices);
         Assert.Equal(NotificationSeverity.Error, notice.Severity);
         Assert.Equal("Traducir pista", notice.Title);
-        Assert.Equal(UnexpectedErrorNotice.Describe(null), notice.Message);
+        Assert.Equal(UnexpectedErrorNotice.Describe(null, ui), notice.Message);
         Assert.DoesNotContain(error.Message, notice.Message, StringComparison.Ordinal);
         Assert.Same(error, Assert.Single(reported));
         Assert.False(service.IsRunning("traducir"));
@@ -44,7 +48,7 @@ public class LongActionFailureNoticeTests
         var notices = new List<EditorNotification>();
         session.Notified += (_, n) => notices.Add(n);
         var reported = new List<Exception>();
-        var service = new LongActionService(session, reported.Add);
+        var service = new LongActionService(session, reported.Add, new UiText("es"));
 
         Task<bool> run = service.RunAsync("voz", "Texto a voz", scope => Task.Delay(Timeout.Infinite, scope.Token), canCancel: true);
         Assert.True(service.Cancel("voz"));

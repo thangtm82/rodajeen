@@ -1,4 +1,5 @@
 using Rodaje.App.Services.Inspector;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Services.Operations;
 using Rodaje.Media.Proxies;
@@ -246,7 +247,7 @@ public class OperationProgressTests
     [Fact]
     public void TrabajoDeModulo_LlevaSuAvanceAlModeloComun()
     {
-        var list = new ModuleJobList(null);
+        var list = new ModuleJobList(null, new UiText("es"));
         ModuleJob job = list.Add("Subtítulos", "Subtítulos");
         Assert.True(job.Operation.Snapshot().CanCancel);
 

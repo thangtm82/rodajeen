@@ -1,4 +1,5 @@
 using Rodaje.App.Services;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.LongActions;
 using Rodaje.App.Tests.Effects;
 using Rodaje.App.Tests.Support;
@@ -140,7 +141,7 @@ public class LongActionServiceTests
         EditorSession session = NewSession();
         var notices = new List<EditorNotification>();
         session.Notified += (_, n) => notices.Add(n);
-        var service = new LongActionService(session);
+        var service = new LongActionService(session, null, new UiText("es"));
 
         Task<bool> fixedWork = service.RunAsync("fija", "Fija", async s => await Task.Delay(50, s.Token));
         Assert.False(service.Cancel("fija"));
@@ -176,7 +177,7 @@ public class LongActionServiceTests
         EditorSession session = await EffectCommandsTests.TwoClips();
         EditorNotification? notice = null;
         session.Notified += (_, n) => notice = n;
-        var service = new LongActionService(session);
+        var service = new LongActionService(session, null, new UiText("es"));
         int steps = session.History.Count;
 
         await service.RunAsync("analysis.beats", "Detectar ritmo", _ =>
@@ -201,7 +202,7 @@ public class LongActionServiceTests
         EditorSession session = await EffectCommandsTests.TwoClips();
         var notices = new List<EditorNotification>();
         session.Notified += (_, n) => notices.Add(n);
-        var service = new LongActionService(session);
+        var service = new LongActionService(session, null, new UiText("es"));
 
         // Cancelado en el diálogo: no cambió nada y no hay aviso.
         await service.RunAsync("a", "Quitar silencios", _ => Task.CompletedTask);

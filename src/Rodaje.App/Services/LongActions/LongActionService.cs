@@ -1,3 +1,4 @@
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Format;
 using Rodaje.App.Services.Operations;
@@ -37,11 +38,17 @@ public sealed partial class LongActionService
     /// propio (el aviso lo da <see cref="RunAsync"/>). Las pruebas pasan el suyo.
     /// </param>
     public LongActionService(EditorSession session, Action<Exception>? reportFailure = null)
+        : this(session, reportFailure, UiText.Current) { }
+
+    internal LongActionService(EditorSession session, Action<Exception>? reportFailure, UiText text)
     {
         ArgumentNullException.ThrowIfNull(session);
         _session = session;
+        Text = text;
         _reportFailure = reportFailure ?? (static ex => UiTask.Report(ex, notify: false));
     }
+
+    internal UiText Text { get; }
 
     /// <summary>Cambió algo de lo que está en marcha. Puede llegar desde cualquier hilo.</summary>
     public event EventHandler? Changed;
@@ -161,14 +168,14 @@ public sealed partial class LongActionService
         }
         catch (OperationCanceledException) when (scope.Token.IsCancellationRequested)
         {
-            _session.Notify(NotificationSeverity.Informational, title, "Cancelado.");
+            _session.Notify(NotificationSeverity.Informational, title, Text.Get("Operation.CancelledNotice"));
         }
 #pragma warning disable CA1031 // Una acción que falla no debe cerrar la app: se avisa.
         catch (Exception ex)
 #pragma warning restore CA1031
         {
             _reportFailure(ex);
-            _session.Notify(NotificationSeverity.Error, title, UnexpectedErrorNotice.Describe(null));
+            _session.Notify(NotificationSeverity.Error, title, UnexpectedErrorNotice.Describe(null, Text));
         }
         finally
         {
@@ -178,8 +185,8 @@ public sealed partial class LongActionService
 
         if (notices == 0 && _session.CanUndo && (_session.History.Count != position || _session.UndoDescription != undo))
         {
-            _session.Notify(NotificationSeverity.Success, title, $"Listo: {_session.UndoDescription}.",
-                new NotificationAction("Deshacer", () => _session.Undo()));
+            _session.Notify(NotificationSeverity.Success, title, LongActionText.Success(Text, _session.HistoryActionLabel(Text, redo: false)),
+                new NotificationAction(Text.Get("Shell.Menu.Node.UndoItem"), () => _session.Undo()));
         }
 
         return true;
@@ -421,8 +428,9 @@ public sealed partial class LongActionScope : IDisposable
             }
 
             _cancelling = true;
-            _status = _status with { Message = Modules.ModuleActivity.Cancelling, Progress = null, CanCancel = false };
-            Operation.MarkCancelling(Modules.ModuleActivity.Cancelling);
+            string message = _owner.Text.Get("Operation.Cancelling");
+            _status = _status with { Message = message, Progress = null, CanCancel = false };
+            Operation.MarkCancelling(message);
         }
 
         _owner.RaiseChanged();
