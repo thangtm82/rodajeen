@@ -39,6 +39,19 @@ jobs:
 
       - uses: ./.github/actions/preparar-linux
 
+      - name: No new hardcoded UI literals (EN/ES)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 --no-recurse-submodules origin "$BASE_SHA" "$HEAD_SHA"
+          dotnet run --project build/i18n-guard -- --self-test
+          dotnet run --no-build --project build/i18n-guard -- "$BASE_SHA" "$HEAD_SHA"
+
       # Los lockfiles no dependen del anfitrión ni de «-r win-x64» (NU1004): la solución entera se restaura en
       # Linux con los mismos RID que en Windows, y el módulo de eco igual que lo publica build\app.ps1.
       - name: Lockfiles deterministas
