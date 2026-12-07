@@ -1,4 +1,5 @@
 using Rodaje.App.Services;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.LongActions;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Tests.Support;
@@ -91,7 +92,7 @@ public class ModuleActivityTests
     [Fact]
     public void BarraDeAvisos_AlCancelar_DiceCancelandoSinBotonYLosAvancesNoLoTapan() => UiThread.Run(async () =>
     {
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         var gate = new TaskCompletionSource();
         Task<bool> run = service.RunAsync("subtitles.auto", "Subtítulos automáticos", async scope =>
         {
@@ -114,7 +115,7 @@ public class ModuleActivityTests
     [Fact]
     public void BarraDeAvisos_TrasCerrarElDialogo_CancelandoHastaQueTermina() => UiThread.Run(async () =>
     {
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         var gate = new TaskCompletionSource();
 
         Task waiting = service.ShowCancellingAsync("Quitar fondo", gate.Task);
@@ -133,7 +134,7 @@ public class ModuleActivityTests
     [Fact]
     public void BarraDeAvisos_ConLaAccionEnMarcha_UsaSuPropiaFila() => UiThread.Run(async () =>
     {
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         var gate = new TaskCompletionSource();
         Task waiting = Task.CompletedTask;
         Task<bool> run = service.RunAsync("analysis.noise", "Reducir ruido", scope =>

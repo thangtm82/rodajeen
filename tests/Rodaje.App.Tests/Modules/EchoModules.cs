@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Rodaje.App.Localization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Rodaje.App.Services.Modules;
@@ -36,7 +37,7 @@ internal sealed class EchoModules : IDisposable
     public ModuleManager Manager(ModuleManagerOptions? options = null, IModulePreview? preview = null)
     {
         options ??= new ModuleManagerOptions();
-        var manager = new ModuleManager(options with { Roots = [new ModuleRoot(Root, ModuleOrigin.Installed)] }, preview);
+        var manager = new ModuleManager(options with { Roots = [new ModuleRoot(Root, ModuleOrigin.Installed)] }, preview, null, new UiText("es"));
         manager.Refresh();
         return manager;
     }

@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Media;
 using Rodaje.App.Services.Modules;
+using Rodaje.App.Localization;
 using Rodaje.App.Shell;
 using Rodaje.App.Theme;
 
@@ -13,8 +15,9 @@ namespace Rodaje.App.Views.Inspector.Jobs;
 /// </summary>
 internal sealed partial class ModuleJobsView : UserControl, IEditorView
 {
+    private readonly UiText _text = UiText.Current;
     private readonly StackPanel _list = new() { Spacing = 8 };
-    private readonly Button _clear = new() { Content = "Limpiar terminados", IsEnabled = false };
+    private readonly Button _clear = new() { IsEnabled = false };
     private readonly Dictionary<ModuleJob, Row> _rows = [];
     private ModuleJobList? _jobs;
 
@@ -24,7 +27,8 @@ internal sealed partial class ModuleJobsView : UserControl, IEditorView
 
     public ModuleJobsView()
     {
-        var title = new TextBlock { Text = "Módulos de IA", Style = Resource<Style>("PanelTitleTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+        _clear.Content = ModuleJobText.Get(_text, "ClearFinished");
+        var title = new TextBlock { Text = ModuleJobText.Get(_text, "Heading"), Style = Resource<Style>("PanelTitleTextStyle"), VerticalAlignment = VerticalAlignment.Center };
         var header = new Grid { ColumnSpacing = 8 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -67,7 +71,7 @@ internal sealed partial class ModuleJobsView : UserControl, IEditorView
         {
             if (!_rows.TryGetValue(current[i], out Row? row))
             {
-                row = new Row(current[i]);
+                row = new Row(current[i], _text);
                 _rows.Add(current[i], row);
                 _list.Children.Insert(Math.Min(i, _list.Children.Count), row.Root);
             }
@@ -85,18 +89,21 @@ internal sealed partial class ModuleJobsView : UserControl, IEditorView
     private sealed class Row
     {
         private readonly ModuleJob _job;
+        private readonly UiText _text;
         private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
         private readonly Shared.OperationProgressView _progress = new() { ShowCancel = false };
         private readonly Button _cancel = new() { Content = "", FontSize = ThemeResources.Size("CaptionFontSize"), VerticalAlignment = VerticalAlignment.Top };
 
-        public Row(ModuleJob job)
+        public Row(ModuleJob job, UiText ui)
         {
             _job = job;
+            _text = ui;
             var title = new TextBlock { Text = job.Title, Style = Resource<Style>("BodyTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
             ToolTipService.SetToolTip(title, job.ModuleName);
             _status.Style = Resource<Style>("CaptionTextStyle");
             _cancel.Style = Resource<Style>("ToolButtonStyle");
-            ToolTipService.SetToolTip(_cancel, "Cancelar");
+            ToolTipService.SetToolTip(_cancel, ui.Get("Operation.Cancel"));
+            AutomationProperties.SetName(_cancel, ModuleJobText.CancelName(ui, job.Title));
             _cancel.Click += (_, _) => job.Cancel();
             var text = new StackPanel { Spacing = 4 };
             text.Children.Add(title);
@@ -116,7 +123,7 @@ internal sealed partial class ModuleJobsView : UserControl, IEditorView
         public void Update()
         {
             // En marcha, la vista común dice etapa, porcentaje, tiempo restante y «último avance»; al terminar, queda el resultado.
-            _status.Text = _job.IsFinished ? _job.StatusText : "";
+            _status.Text = _job.IsFinished ? ModuleJobText.Finished(_text, _job) : "";
             _status.Visibility = _job.IsFinished ? Visibility.Visible : Visibility.Collapsed;
             _status.Foreground = _job.State == ModuleJobState.Failed ? Resource<Brush>("MeterHighBrush") : Resource<Brush>("TextMutedBrush");
             _progress.Operation = _job.IsFinished ? null : _job.Operation;

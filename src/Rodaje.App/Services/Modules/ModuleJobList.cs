@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.Operations;
 
 namespace Rodaje.App.Services.Modules;
@@ -113,7 +114,7 @@ public sealed class ModuleJob
         if (!IsFinished)
         {
             _cancelling = true;
-            Operation.MarkCancelling();
+            Operation.MarkCancelling(_owner.Text.Get("Operation.Cancelling"));
             _owner.Notify();
         }
     }
@@ -143,7 +144,8 @@ public sealed class ModuleJob
         if (State == ModuleJobState.Waiting)
         {
             State = ModuleJobState.Running;
-            Operation.Report(null, Stage ?? "Procesando");
+            Stage = null;
+            Operation.Report(null, ModuleJobText.Get(_owner.Text, "Processing"));
             _runningSince = Stopwatch.GetTimestamp();
             _owner.Notify();
         }
@@ -174,8 +176,15 @@ public sealed class ModuleJob
 }
 
 /// <summary>Los trabajos de módulos (lo más reciente primero). <see cref="Changed"/> salta en el contexto de la interfaz.</summary>
-public sealed partial class ModuleJobList(SynchronizationContext? context)
+public sealed partial class ModuleJobList
 {
+    private readonly SynchronizationContext? _context;
+
+    public ModuleJobList(SynchronizationContext? context) : this(context, UiText.Current) { }
+
+    internal ModuleJobList(SynchronizationContext? context, UiText text) => (_context, Text) = (context, text);
+
+    internal UiText Text { get; }
     private readonly object _lock = new();
     private readonly List<ModuleJob> _jobs = [];
     private int _pendingNotify;
@@ -282,13 +291,13 @@ public sealed partial class ModuleJobList(SynchronizationContext? context)
 
     private void Post(Action action)
     {
-        if (context is null)
+        if (_context is null)
         {
             action();
         }
         else
         {
-            context.Post(_ => action(), null);
+            _context.Post(_ => action(), null);
         }
     }
 }

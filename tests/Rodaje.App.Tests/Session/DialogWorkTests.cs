@@ -1,4 +1,5 @@
 using Rodaje.App.Services;
+using Rodaje.App.Localization;
 using Rodaje.App.Services.LongActions;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Tests.Support;
@@ -18,7 +19,7 @@ public class DialogWorkTests
     [Fact]
     public void AlCerrarConElTrabajoEnMarcha_CancelaYDiceCancelandoEnLaFilaDeLaAccion() => UiThread.Run(async () =>
     {
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         var confirmed = new TaskCompletionSource();
         Task closing = Task.CompletedTask;
         CancellationToken token = default;
@@ -64,7 +65,7 @@ public class DialogWorkTests
             Assert.True(probe.CancelAsync().IsCompleted);
         }
 
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         var confirmed = new TaskCompletionSource();
         Task closing = Task.CompletedTask;
         CancellationToken token = default;
@@ -98,7 +99,7 @@ public class DialogWorkTests
     [Fact]
     public void SinAccionAbreSuPropiaFilaYUnFalloDelTrabajoNoSeEscapa() => UiThread.Run(async () =>
     {
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         var confirmed = new TaskCompletionSource();
         using var work = new DialogWork();
         _ = work.Track(FailAfterAsync(confirmed.Task));
@@ -114,7 +115,7 @@ public class DialogWorkTests
     [Fact]
     public void SinNadaEnMarchaCierraSinAviso() => UiThread.Run(async () =>
     {
-        var service = new LongActionService(NewSession());
+        var service = new LongActionService(NewSession(), null, new UiText("es"));
         using var work = new DialogWork();
         _ = work.Track(Task.CompletedTask);
         int changes = 0;

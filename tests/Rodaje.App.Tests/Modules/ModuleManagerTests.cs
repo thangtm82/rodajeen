@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Rodaje.App.Localization;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Tests.Effects;
@@ -164,7 +165,7 @@ public sealed class ModuleManagerTests : IDisposable
         Assert.True(watch.Elapsed < bound, $"{watch.ElapsedMilliseconds} ms");
         Assert.True(await EchoModules.HasExitedAsync(pid));
         Assert.Contains("dejó de responder", manager.Jobs.Jobs[0].Error, StringComparison.Ordinal);
-        Assert.Contains("dejó de responder", ModuleManager.Friendly(manager.Find("eco-a")!, error), StringComparison.Ordinal);
+        Assert.Contains("dejó de responder", ModuleManager.Friendly(manager.Find("eco-a")!, error, new UiText("es")), StringComparison.Ordinal);
 
         // La llamada siguiente, en seguida, abre otro proceso: tomaba el muerto si su aviso de salida no había llegado aún.
         await manager.InvokeAsync("eco-a", "eco", null, "Eco");
