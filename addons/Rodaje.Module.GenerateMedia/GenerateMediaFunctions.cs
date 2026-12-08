@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Text.Json;
+using Rodaje.AiMedia;
 using System.Text.Json.Nodes;
 using Rodaje.Modules.Protocol;
 
@@ -9,15 +11,24 @@ internal static class GenerateMediaFunctions
     internal const string ModuleId = "modulo-generar-media";
     internal const string Image = "generate-image";
     internal const string Video = "generate-video";
-    internal static readonly ModuleInfo Info = new(ModuleId, "1.0.0", "Generate Media with AI",
+    internal static readonly ModuleInfo Info = new(ModuleId, "1.1.0", "Generate Media with AI",
     [
         new FunctionInfo(Image, "Generate image via fal.ai", ReportsProgress: false),
         new FunctionInfo(Video, "Generate video via fal.ai", ReportsProgress: false),
     ], Device: "cpu");
 
-    internal static ValueTask<ModuleOutput> InvokeAsync(ModuleCall call, CancellationToken token) =>
-        InvokeAsync(call.Function, call.Parameters, Environment.GetEnvironmentVariable("FAL_KEY")?.Trim(),
-            FalMediaGenerator.GenerateAsync, token);
+    internal static ValueTask<ModuleOutput> InvokeAsync(ModuleCall call, CancellationToken token)
+    {
+        try
+        {
+            return InvokeAsync(call.Function, call.Parameters, FalCredential.GetKey(),
+                FalMediaGenerator.GenerateAsync, token);
+        }
+        catch (Win32Exception)
+        {
+            return ValueTask.FromResult(Output("errorKey", "CredentialUnavailable"));
+        }
+    }
 
     internal static async ValueTask<ModuleOutput> InvokeAsync(string function, JsonElement? parameters, string? apiKey,
         Func<string, string, bool, string, string, CancellationToken, Task<string>> generate, CancellationToken token)
