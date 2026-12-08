@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\externo\sala\src\Rodaje.Modules.Protocol\Rodaje.Modules.Protocol.csproj" />
     <Compile Include="../../src/Rodaje.App/Services/Settings/FalCredential.cs" Link="FalCredential.cs" />
+    <Compile Include="../../src/Rodaje.App/Services/Settings/AiMediaProviders.cs" Link="AiMediaProviders.cs" />
     <InternalsVisibleTo Include="Rodaje.Module.GenerateMedia.Tests" />
   </ItemGroup>
 </Project>

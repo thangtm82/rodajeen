@@ -11,7 +11,7 @@ internal static class GenerateMediaFunctions
     internal const string ModuleId = "modulo-generar-media";
     internal const string Image = "generate-image";
     internal const string Video = "generate-video";
-    internal static readonly ModuleInfo Info = new(ModuleId, "1.1.0", "Generate Media with AI",
+    internal static readonly ModuleInfo Info = new(ModuleId, AiMediaProviders.AddonVersion, "Generate Media with AI",
     [
         new FunctionInfo(Image, "Generate image via fal.ai", ReportsProgress: false),
         new FunctionInfo(Video, "Generate video via fal.ai", ReportsProgress: false),
@@ -21,8 +21,27 @@ internal static class GenerateMediaFunctions
     {
         try
         {
-            return InvokeAsync(call.Function, call.Parameters, FalCredential.GetKey(),
-                FalMediaGenerator.GenerateAsync, token);
+            if (call.Parameters is not { ValueKind: JsonValueKind.Object } request)
+                return ValueTask.FromResult(Output("errorKey", "InvalidResponse"));
+
+            string provider = ReadString(request, "provider") ?? AiMediaProviders.Fal;
+            if (provider == AiMediaProviders.Custom)
+            {
+                Uri? url = AiMediaProviders.BaseUrl(ReadString(request, "baseUrl"));
+                string? model = ReadString(request, "model");
+                if (url is null || model is null || !AiMediaProviders.IsModel(model, fal: false))
+                    return ValueTask.FromResult(Output("errorKey", "ModelMissing"));
+
+                return InvokeAsync(call.Function, request, AiMediaProviders.Key(provider, url),
+                    (key, prompt, video, ratio, staging, ct) => CompatibleMediaGenerator.GenerateAsync(
+                        AiMediaProviders.Client, url, key, model, prompt, video, ratio, staging, TimeSpan.FromSeconds(2), ct), token);
+            }
+            if (provider != AiMediaProviders.Fal)
+                return ValueTask.FromResult(Output("errorKey", "InvalidResponse"));
+            string? falModel = ReadString(request, "model");
+            return InvokeAsync(call.Function, request, FalCredential.GetKey(), falModel is null ? FalMediaGenerator.GenerateAsync :
+                (key, prompt, video, ratio, staging, ct) => FalMediaGenerator.GenerateModelAsync(
+                    falModel, key, prompt, video, ratio, staging, ct), token);
         }
         catch (Win32Exception)
         {

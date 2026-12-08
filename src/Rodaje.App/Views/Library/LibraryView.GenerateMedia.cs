@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Rodaje.AiMedia;
 using Rodaje.App.Services;
+using Rodaje.App.Services.Settings;
 using Rodaje.App.Services.Crashes;
 using Rodaje.App.Services.Modules;
 using Rodaje.App.Services.Shortcuts;
@@ -70,27 +72,32 @@ internal sealed partial class LibraryView
                 }
                 else if (action == ContentDialogResult.Secondary)
                 {
-                    await ShowAiMediaSettingsAsync(session, root);
+                    await ShowAiMediaSettingsAsync(services, root);
                 }
 
                 return;
             }
 
-            bool supportsSavedKey = Version.TryParse(addon.Version, out Version? version) &&
-                version >= new Version(1, 1, 0);
-            bool hasSavedKey = Rodaje.AiMedia.FalCredential.Read() is not null;
-            bool canGenerate = hasSavedKey ? supportsSavedKey : Rodaje.AiMedia.FalCredential.EnvironmentKey() is not null;
-            var setupStatus = new TextBlock
-            {
-                Text = GenerationText(canGenerate ? "ProviderFal" : hasSavedKey ? "UpdateAddon" : "MissingKey"),
-                TextWrapping = TextWrapping.Wrap,
-            };
+            var settings = services.Settings.Current;
+            bool newAddon = Version.TryParse(addon.Version, out Version? version) &&
+                version >= Version.Parse(AiMediaProviders.AddonVersion);
+            bool supportsSavedKey = version >= new Version(1, 1, 0);
+            Uri? customUrl = AiMediaProviders.BaseUrl(settings.AiMediaCustomUrl);
+            bool falSavedKey = FalCredential.Read() is not null;
+            bool falKey = falSavedKey || FalCredential.EnvironmentKey() is not null;
+            bool customKey = AiMediaProviders.Key(AiMediaProviders.Custom, customUrl) is not null;
 
             Project project = session.Project;
-            var kind = new ComboBox { Header = GenerationText("Kind"), SelectedIndex = -1 };
+            var kind = new ComboBox { Header = GenerationText("Kind") };
             kind.Items.Add(GenerationText("Image"));
             kind.Items.Add(GenerationText("Video"));
             kind.SelectedIndex = 0;
+            var provider = new ComboBox { Header = GenerationText("Provider") };
+            provider.Items.Add("fal.ai");
+            provider.Items.Add(GenerationText("CustomProvider"));
+            provider.SelectedIndex = settings.AiMediaPreferredProvider == AiMediaProviders.Custom ? 1 : 0;
+            var model = new ComboBox { Header = GenerationText("Models"), MaxWidth = 235 };
+            var setupStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var prompt = new TextBox
             {
                 Header = GenerationText("Prompt"),
@@ -99,23 +106,50 @@ internal sealed partial class LibraryView
                 MinHeight = 85,
                 TextWrapping = TextWrapping.Wrap,
             };
-            string[] aspectRatios = ["9:16", "16:9", "1:1"];
             var aspect = new ComboBox { Header = GenerationText("AspectRatio") };
-            foreach (string ratio in aspectRatios)
+            ContentDialog? dialog = null;
+            bool CanGenerate()
             {
-                aspect.Items.Add(ratio);
+                bool custom = provider.SelectedIndex == 1;
+                return (custom ? customKey && newAddon : falKey &&
+                        (supportsSavedKey || !falSavedKey)) &&
+                    model.SelectedItem is string chosen &&
+                    (newAddon || chosen == (kind.SelectedIndex == 1 ? AiMediaProviders.Video : AiMediaProviders.Image)) &&
+                    !string.IsNullOrWhiteSpace(prompt.Text);
             }
 
-            aspect.SelectedIndex = 0;
-            var model = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            void ShowModel() => model.Text = GenerationText(kind.SelectedIndex == 1 ? "VideoModel" : "ImageModel");
-            ShowModel();
-            kind.SelectionChanged += (_, _) => kind.DispatcherQueue.RunAfterEvent(ShowModel);
-            var dialog = new ContentDialog
+            void RefreshChoices()
+            {
+                bool custom = provider.SelectedIndex == 1;
+                bool video = kind.SelectedIndex == 1;
+                model.Items.Clear();
+                foreach (string id in ProviderModels(settings, custom, video)) model.Items.Add(id);
+                model.SelectedIndex = model.Items.Count == 0 ? -1 : 0;
+                aspect.Items.Clear();
+                aspect.Items.Add("9:16");
+                aspect.Items.Add("16:9");
+                if (!custom || !video) aspect.Items.Add("1:1");
+                aspect.SelectedIndex = 0;
+                setupStatus.Text = GenerationText((custom && !newAddon) || (!custom && falSavedKey && !supportsSavedKey) ? "UpdateAddon" :
+                    custom && customUrl is null ? "CustomNeedsUrl" :
+                    !(custom ? customKey : falKey) ? "MissingKey" :
+                    model.Items.Count == 0 ? "ModelMissing" :
+                    custom && !video ? "ApproximateRatio" : "ProviderReady");
+                if (dialog is not null) dialog.IsPrimaryButtonEnabled = CanGenerate();
+            }
+
+            RefreshChoices();
+            kind.SelectionChanged += (_, _) => kind.DispatcherQueue.RunAfterEvent(RefreshChoices);
+            provider.SelectionChanged += (_, _) => provider.DispatcherQueue.RunAfterEvent(RefreshChoices);
+            model.SelectionChanged += (_, _) => model.DispatcherQueue.RunAfterEvent(() =>
+            {
+                if (dialog is not null) dialog.IsPrimaryButtonEnabled = CanGenerate();
+            });
+            dialog = new ContentDialog
             {
                 XamlRoot = root,
                 Title = title,
-                PrimaryButtonText = GenerationText("Start"),
+                PrimaryButtonText = GenerationText("StartAny"),
                 SecondaryButtonText = GenerationText("Settings"),
                 CloseButtonText = GenerationText("Close"),
                 IsPrimaryButtonEnabled = false,
@@ -124,20 +158,21 @@ internal sealed partial class LibraryView
                     Spacing = 8,
                     Children =
                     {
-                        new TextBlock { Text = GenerationText("Explanation"), TextWrapping = TextWrapping.Wrap },
-                        setupStatus, kind, model, aspect, prompt,
+                        new TextBlock { Text = GenerationText("ProviderDisclosure"), TextWrapping = TextWrapping.Wrap },
+                        setupStatus, AiMediaColumns(kind, provider, model), aspect, prompt,
                     },
                 },
             };
-            prompt.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = canGenerate && !string.IsNullOrWhiteSpace(prompt.Text);
+            prompt.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = CanGenerate();
             ContentDialogResult? choice = await DialogGate.ShowAsync(dialog);
             if (choice == ContentDialogResult.Secondary)
             {
-                await ShowAiMediaSettingsAsync(session, root);
+                await ShowAiMediaSettingsAsync(services, root);
                 return;
             }
 
-            if (choice != ContentDialogResult.Primary || aspect.SelectedIndex < 0 ||
+            if (choice != ContentDialogResult.Primary || !CanGenerate() ||
+                model.SelectedItem is not string modelId || aspect.SelectedItem is not string ratio ||
                 !ReferenceEquals(session.Project, project))
             {
                 return;
@@ -151,12 +186,15 @@ internal sealed partial class LibraryView
                 var request = new JsonObject
                 {
                     ["prompt"] = prompt.Text.Trim(),
-                    ["aspectRatio"] = aspectRatios[aspect.SelectedIndex],
+                    ["aspectRatio"] = ratio,
+                    ["provider"] = provider.SelectedIndex == 1 ? AiMediaProviders.Custom : AiMediaProviders.Fal,
+                    ["model"] = modelId,
                     ["staging"] = staging,
                 };
+                if (provider.SelectedIndex == 1) request["baseUrl"] = customUrl!.AbsoluteUri;
                 using JsonDocument parameters = JsonDocument.Parse(request.ToJsonString());
                 ModuleResult result = await modules.InvokeAsync(addon.Id, video ? GenerateVideo : GenerateImage,
-                    parameters.RootElement, GenerationText("Working"));
+                    parameters.RootElement, GenerationText("WorkingAny"));
                 if (!TryReadGeneratedMedia(result.Value, staging, video, out string? path, out string error))
                 {
                     session.Notify(NotificationSeverity.Error, GenerationText("Failed"), GenerationText(error));
@@ -191,7 +229,7 @@ internal sealed partial class LibraryView
         }
         catch (OperationCanceledException)
         {
-            session.Notify(NotificationSeverity.Informational, title, GenerationText("Stopped"));
+            session.Notify(NotificationSeverity.Informational, title, GenerationText("StoppedAny"));
         }
         catch (Exception ex) when (ex is Win32Exception or ModuleException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {
@@ -218,7 +256,7 @@ internal sealed partial class LibraryView
         {
             error = key.GetString() switch
             {
-                "MissingKey" or "InvalidKey" or "CredentialUnavailable" or "InvalidPrompt" or "InvalidAspect" or "InvalidStaging" or
+                "MissingKey" or "InvalidKey" or "CredentialUnavailable" or "ModelMissing" or "InvalidPrompt" or "InvalidAspect" or "InvalidStaging" or
                 "ProviderTimeout" or "CheckSetup" or "InvalidResponse" or "RateLimited" or "PaymentRequired" or
                 "ProviderFailed" or "InvalidMedia" or "NoImage" or "NoVideo" or "TooLarge" => key.GetString()!,
                 _ => "ProviderFailed",
