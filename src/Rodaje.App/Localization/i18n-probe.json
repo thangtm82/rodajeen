@@ -4717,7 +4717,11 @@
     "Operation.InProgress": "In progress…",
     "Operation.Started": "{0}: in progress",
     "Operation.Done": "Done.",
-    "Operation.DoneDetail": "Done: {0}."
+    "Operation.DoneDetail": "Done: {0}.",
+    "Shell.Project.Untitled": "Untitled",
+    "Viewer.Ffmpeg.Unavailable": "The required FFmpeg libraries are missing or incompatible.",
+    "Viewer.Ffmpeg.FixWindows": "For a source build, run {0} from the repository folder, then restart the app. Otherwise, restore the full app folder.",
+    "Viewer.Ffmpeg.FixLinux": "Restore the FFmpeg libraries from your RodajeEN distribution, then restart the app."
   },
   "es": {
     "Shell.Notice.Unexpected.Title": "Algo falló",
@@ -9436,7 +9440,11 @@
     "Operation.InProgress": "En marcha…",
     "Operation.Started": "{0}: en marcha",
     "Operation.Done": "Listo.",
-    "Operation.DoneDetail": "Listo: {0}."
+    "Operation.DoneDetail": "Listo: {0}.",
+    "Shell.Project.Untitled": "Sin título",
+    "Viewer.Ffmpeg.Unavailable": "Faltan las bibliotecas de FFmpeg requeridas o no son compatibles.",
+    "Viewer.Ffmpeg.FixWindows": "Si compilaste desde el código fuente, ejecuta {0} en la carpeta del repositorio y reinicia la aplicación. Si no, restaura la carpeta completa de la aplicación.",
+    "Viewer.Ffmpeg.FixLinux": "Restaura las bibliotecas de FFmpeg de tu distribución de RodajeEN y reinicia la aplicación."
   },
   "vi": {
     "label": "Kiểm tra ngôn ngữ",

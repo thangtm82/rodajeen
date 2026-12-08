@@ -101,10 +101,10 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         _engine = services.Player;
         DispatcherQueue dispatcher = DispatcherQueue;
         AttachViewer(_engine, dispatcher);
-        _engine.Failed += message => dispatcher.RunLater(() => ShowError(message));
+        _engine.Failed += failure => dispatcher.RunLater(() => ShowError(failure));
         _engine.Warning += message => dispatcher.RunLater(() =>
             Session.Notify(NotificationSeverity.Warning, _viewerText.Get("Viewer.Title"), message));
-        if (_engine.FailureMessage is { } early)
+        if (_engine.Failure is { } early)
         {
             ShowError(early);
         }
@@ -299,10 +299,11 @@ internal sealed partial class PlayerView : UserControl, IEditorView
         ToolTipService.SetToolTip(element, keys.Length == 0 ? label : _viewerText.Format("Viewer.ShortcutTip", label, keys));
     }
 
-    private void ShowError(string message)
+    private void ShowError(PlayerFailure failure)
     {
-        _error = message;
-        SetStatus(_viewerText.Format("Viewer.Error", message));
+        _error = failure.Status(_viewerText, OperatingSystem.IsWindows());
+        SetStatus(_error);
+        ToolTipService.SetToolTip(StatusText, failure.Diagnostic);
     }
 
     private void OnZoomClick(object sender, RoutedEventArgs e) =>

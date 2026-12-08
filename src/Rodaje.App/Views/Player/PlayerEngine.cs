@@ -152,8 +152,8 @@ internal sealed partial class PlayerEngine : IPlaybackEngine, IDisposable
     /// <summary>La cadena de intercambio existe: hay que darla al panel desde el hilo de la interfaz. Llega desde el hilo de render.</summary>
     public event Action<nint>? SwapChainCreated;
 
-    /// <summary>Error que deja el reproductor sin imagen, en español. Llega desde el hilo de render.</summary>
-    public event Action<string>? Failed;
+    /// <summary>Error que deja el reproductor sin imagen. Llega desde el hilo de render.</summary>
+    public event Action<PlayerFailure>? Failed;
 
     /// <summary>Error que no detiene el reproductor (por ejemplo, una secuencia que no se pudo abrir). Llega desde el hilo de render.</summary>
     public event Action<string>? Warning;
@@ -169,7 +169,11 @@ internal sealed partial class PlayerEngine : IPlaybackEngine, IDisposable
     public TimelineStats? LatestStats => Volatile.Read(ref _latestStats);
 
     /// <summary>El error que detuvo el motor, por si llegó antes de que alguien escuchara <see cref="Failed"/>.</summary>
-    public string? FailureMessage { get; private set; }
+    private PlayerFailure? _failure;
+
+    internal PlayerFailure? Failure => Volatile.Read(ref _failure);
+
+    public string? FailureMessage => Failure?.Diagnostic;
 
     /// <summary>
     /// Por qué no compilaron los shaders de efectos del compositor (nulo mientras compilan o si compilaron): sin ellos los
@@ -535,8 +539,10 @@ internal sealed partial class PlayerEngine : IPlaybackEngine, IDisposable
 #pragma warning restore CA1031
         {
             _snapshot = _snapshot with { IsPlaying = false, Status = "Error: " + ex.Message };
-            FailureMessage = $"{ex.Message} ({ex.GetType().Name})";
-            Failed?.Invoke(FailureMessage);
+            PlayerFailure failure = PlayerFailure.From(ex);
+            Volatile.Write(ref _failure, failure);
+            _metrics.Note(failure.Diagnostic);
+            Failed?.Invoke(failure);
         }
         finally
         {
@@ -608,10 +614,7 @@ internal sealed partial class PlayerEngine : IPlaybackEngine, IDisposable
 
     private void Initialize()
     {
-        if (!FfmpegLibrary.TryInitialize(out string? ffmpegFailure))
-        {
-            throw new InvalidOperationException(ffmpegFailure);
-        }
+        FfmpegLibrary.EnsureInitialized();
 
         _metrics.Milestone("ffmpeg_lista");
 

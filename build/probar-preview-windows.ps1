@@ -86,9 +86,9 @@ try {
     foreach ($name in $overrides.Keys) { [Environment]::SetEnvironmentVariable($name, $overrides[$name], 'Process') }
 
     Invoke-Preview -Name 'portable-en' -Arguments @('--i18n-probe', '--i18n-probe-save', 'es') -ExpectedFields @(
-        'nota: i18n-probe: locale=en', 'nota: i18n-probe: number=1.5', 'nota: i18n-shell: file=File')
+        'nota: i18n-probe: locale=en', 'nota: i18n-probe: number=1.5', 'nota: i18n-shell: file=File', 'nota: i18n-shell: project=Untitled')
     Invoke-Preview -Name 'portable-es' -Arguments @('--i18n-probe') -ExpectedFields @(
-        'nota: i18n-probe: locale=es', 'nota: i18n-probe: number=1,5', 'nota: i18n-shell: file=Archivo')
+        'nota: i18n-probe: locale=es', 'nota: i18n-probe: number=1,5', 'nota: i18n-shell: file=Archivo', 'nota: i18n-shell: project=Sin título')
 
     $clip = Join-Path $root 'Tấm bia bạc 9x16.mp4'
     $ffmpeg = Join-Path $portable 'app\ffmpeg\ffmpeg.exe'

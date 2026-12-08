@@ -171,11 +171,17 @@ public sealed partial class EditorSession : ObservableObject
             if (SetProperty(ref _filePath, value))
             {
                 OnPropertyChanged(nameof(SaveStateText));
+                OnPropertyChanged(nameof(ProjectDisplayName));
             }
         }
     }
 
     public string ProjectName => Project.Name;
+
+    /// <summary>Localized placeholder for an unsaved project; saved project names and data are literal.</summary>
+    public string ProjectDisplayName => FilePath is null && Project.Name == UntitledName
+        ? (ProjectUiText ?? Rodaje.App.Localization.UiText.Current).Get("Shell.Project.Untitled")
+        : Project.Name;
 
     public bool IsDirty => !History.IsClean;
 
@@ -701,6 +707,7 @@ public sealed partial class EditorSession : ObservableObject
         RaiseHistoryProperties();
         OnPropertyChanged(nameof(Project));
         OnPropertyChanged(nameof(ProjectName));
+        OnPropertyChanged(nameof(ProjectDisplayName));
         ProjectOpened?.Invoke(this, EventArgs.Empty);
         SelectionChanged?.Invoke(this, EventArgs.Empty);
         HistoryChanged?.Invoke(this, EventArgs.Empty);
@@ -752,6 +759,7 @@ public sealed partial class EditorSession : ObservableObject
         {
             PruneSelection();
             OnPropertyChanged(nameof(ProjectName));
+            OnPropertyChanged(nameof(ProjectDisplayName));
         }
         finally
         {

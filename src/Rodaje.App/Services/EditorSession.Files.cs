@@ -577,6 +577,7 @@ public sealed partial class EditorSession
         {
             Project.Name = name;
             OnPropertyChanged(nameof(ProjectName));
+            OnPropertyChanged(nameof(ProjectDisplayName));
         }
 
         // Las referencias «file:» en memoria son absolutas (LutReference.ForFile y al abrir): no hay que tocarlas al

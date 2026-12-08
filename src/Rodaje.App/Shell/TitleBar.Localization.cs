@@ -53,6 +53,8 @@ internal sealed partial class TitleBar
 
     internal string FileMenuTitle => FileMenuRoot.Title;
 
+    internal string ProjectNameText => ProjectNameLabel.Text;
+
     internal string NewProjectMenuText => FileMenuRoot.Items.OfType<MenuFlyoutItem>()
         .First(item => item.Tag as string == "file.new").Text;
 }
