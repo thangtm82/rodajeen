@@ -42,13 +42,13 @@ internal static class PluginActions
             });
             if (installation.Outcome != LocalInstallOutcome.Installed) return false;
             InstallResult result = installation.Result!;
-            services.Session.Notify(NotificationSeverity.Success, text.Format("Installed", result.Package.Manifest.Name),
+            services.Session.Notify(NotificationSeverity.Success, text.Format("Installed", catalog.InstalledName(result.Package.Manifest, services.Packages.Catalog)),
                 text.InstallDetails(result));
             return true;
         }
         catch (Exception ex)
         {
-            services.Session.Notify(NotificationSeverity.Error, text.Format("FileInstallFailed", fileName), ex.Message);
+            services.Session.Notify(NotificationSeverity.Error, text.Format("FileInstallFailed", fileName), text.FailureDetails(ex));
             return false;
         }
         finally

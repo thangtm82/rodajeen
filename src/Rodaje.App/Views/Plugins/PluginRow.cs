@@ -111,5 +111,9 @@ internal sealed partial class ProblemRow(PackageProblem problem)
 {
     public string Folder { get; } = problem.Directory;
 
-    public string Message { get; } = problem.Message;
+    public string Message { get; } = PluginCatalogText.Current.Get("LoadProblemHelp");
+
+    public string DetailsLabel { get; } = PluginCatalogText.Current.Get("ShowDetails");
+
+    public string Diagnostic { get; } = problem.Message;
 }

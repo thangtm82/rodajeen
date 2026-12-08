@@ -45,9 +45,9 @@ internal sealed class PluginDownloadText(UiText text)
 
     internal string Resume(string action) => Format("Resume", action);
 
-    internal (string Title, string Detail) ModelsPending(ModelsPendingException pending)
+    internal (string Title, string Detail) ModelsPending(ModelsPendingException pending, string? displayName = null)
     {
-        string module = pending.Result.Package.Manifest.Name;
+        string module = displayName ?? pending.Result.Package.Manifest.Name;
         string detail = Format("PendingHelp", new PluginCatalogText(text).Get("DownloadModels"));
         string diagnostic = pending.InnerException?.Message ?? pending.Message;
         return (Format("PendingTitle", module),

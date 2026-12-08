@@ -478,6 +478,24 @@ internal sealed partial class MainWindow : Window, IShellHost
 
             Program.Metrics.Note("i18n-modules: name=" + audioModule.Name);
             Program.Metrics.Note("i18n-modules: help=" + Library.AiModulesHelp);
+            ShowPage(ShellPage.Plugins);
+            try
+            {
+                if (PluginsPage is not { } plugins
+                    || plugins.ContentPackages.FirstOrDefault(row => row.Entry.Id == "rodaje-filtros") is not { } filters)
+                {
+                    return "Localization probe could not find the Filters add-on card.";
+                }
+
+                Program.Metrics.Note("i18n-addons: title=" + ModalTitle.Text);
+                Program.Metrics.Note("i18n-addons: install-file=" + plugins.InstallFromFileText);
+                Program.Metrics.Note("i18n-addons: package=" + filters.Name);
+            }
+            finally
+            {
+                ClosePage();
+            }
+
             if (_options.LocalizationProbeSave is { } tag)
             {
                 _settings.Current.UiLanguage = tag;
@@ -678,7 +696,7 @@ internal sealed partial class MainWindow : Window, IShellHost
             }
 
             view = _pluginsView;
-            ModalTitle.Text = "Complementos";
+            ModalTitle.Text = Localization.UiText.Current.Get("Plugins.Catalog.PageTitle");
         }
 
         ModalContent.Content = view;

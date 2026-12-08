@@ -1,6 +1,7 @@
 using Rodaje.App.Localization;
 using Rodaje.App.Views.Plugins.Logic;
 using Rodaje.Packages;
+using Rodaje.Packages.Download;
 
 namespace Rodaje.App.Tests.Packages;
 
@@ -28,7 +29,8 @@ public sealed class PluginLocalOperationLocalizationTests
         Assert.Equal(installedTitle, text.Format("Installed", manifest.Name));
         Assert.Equal(uninstallTitle, text.Format("UninstallTitle", manifest.Name));
         Assert.Equal(added, text.InstallDetails(result));
-        Assert.Equal(updated + "\n" + rawWarning, text.InstallDetails(result with
+        string expectedWarnings = locale == "es" ? "El complemento se instaló con advertencias. Detalles técnicos: " : "The add-on was installed with warnings. Technical details: ";
+        Assert.Equal(updated + "\n" + expectedWarnings + rawWarning, text.InstallDetails(result with
         {
             Outcome = InstallOutcome.Updated, PreviousVersion = PackageVersion.Parse("1.0.0"), Warnings = [rawWarning],
         }));
@@ -36,6 +38,22 @@ public sealed class PluginLocalOperationLocalizationTests
         Assert.Equal(downgraded, text.InstallDetails(result with { Outcome = InstallOutcome.Downgraded }));
         Assert.Equal("paquete-prueba", package.Manifest.Id);
         Assert.Equal("Dự án {2}", package.Directory);
+    }
+
+    [Theory]
+    [InlineData("en", "The downloaded file or catalog could not be verified.", "Close other Rodaje windows", "Technical details: ")]
+    [InlineData("es", "No se pudo verificar el archivo descargado o el catálogo.", "Cierra las otras ventanas de Rodaje", "Detalles técnicos: ")]
+    public void TypedFailuresHaveLocalizedActionsAndKeepDiagnosticsAsData(
+        string locale, string verification, string closeWindows, string details)
+    {
+        var text = new PluginLocalOperationText(new UiText(locale));
+        const string raw = "Thông tin {0} · SHA-256";
+        string signature = text.FailureDetails(new DownloadVerificationException(raw));
+        Assert.StartsWith(verification, signature, StringComparison.Ordinal);
+        Assert.EndsWith(details + raw, signature, StringComparison.Ordinal);
+        string replace = text.FailureDetails(new PackageInstallException(raw, new PackageReplaceBlockedException()));
+        Assert.StartsWith(closeWindows, replace, StringComparison.Ordinal);
+        Assert.EndsWith(details + raw, replace, StringComparison.Ordinal);
     }
 
     [Theory]

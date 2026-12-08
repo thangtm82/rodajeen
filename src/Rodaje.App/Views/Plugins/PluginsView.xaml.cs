@@ -34,7 +34,10 @@ internal sealed partial class PluginsView : UserControl, IEditorView
     public PluginsView()
     {
         InitializeComponent();
+        InstallFileButton.Content = InstallFromFileLabel;
     }
+
+    internal string InstallFromFileText => InstallFileButton.Content as string ?? "";
 
     public string CatalogIntro => _text.Get("Intro");
     public string OpenFolderLabel => _text.Get("OpenFolder");
@@ -222,28 +225,28 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         try
         {
             InstallResult result = await _services.Packages.InstallFromCatalogAsync(entry, state.Progress, cancellation);
-            _services.Session.Notify(NotificationSeverity.Success, _localText.Format("Installed", result.Package.Manifest.Name),
+            _services.Session.Notify(NotificationSeverity.Success, _localText.Format("Installed", _text.InstalledName(result.Package.Manifest, _services.Packages.Catalog)),
                 _downloadText.InstalledVersion(result));
         }
         catch (OperationCanceledException)
         {
-            _services.Session.Notify(NotificationSeverity.Informational, _downloadText.Format("PackagePaused", entry.Name),
+            _services.Session.Notify(NotificationSeverity.Informational, _downloadText.Format("PackagePaused", row.Name),
                 _downloadText.Resume(row.InstallText));
         }
         catch (ModelsPendingException ex)
         {
-            (string title, string detail) = _downloadText.ModelsPending(ex);
+            (string title, string detail) = _downloadText.ModelsPending(ex, row.Name);
             NotificationSeverity severity = ex.InnerException is OperationCanceledException
                 ? NotificationSeverity.Informational : NotificationSeverity.Warning;
             _services.Session.Notify(severity, title, detail);
         }
         catch (NotSupportedException ex)
         {
-            _services.Session.Notify(NotificationSeverity.Informational, _text.Get("DownloadUnavailable"), ex.Message);
+            _services.Session.Notify(NotificationSeverity.Informational, _text.Get("DownloadUnavailable"), _text.TechnicalDetails(ex.Message));
         }
         catch (Exception ex)
         {
-            _services.Session.Notify(NotificationSeverity.Error, _localText.Format("FileInstallFailed", entry.Name), ex.Message);
+            _services.Session.Notify(NotificationSeverity.Error, _localText.Format("FileInstallFailed", row.Name), _localText.FailureDetails(ex));
         }
         finally
         {
@@ -268,7 +271,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
         catch (Exception ex)
         {
-            _services!.Session.Notify(NotificationSeverity.Error, _downloadText.Format("ModelsFailed", row.Name), ex.Message);
+            _services!.Session.Notify(NotificationSeverity.Error, _downloadText.Format("ModelsFailed", row.Name), _localText.FailureDetails(ex));
         }
         finally
         {
@@ -346,7 +349,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _services.Session.Notify(NotificationSeverity.Warning, _localText.Get("OpenFolderFailed"), ex.Message);
+            _services.Session.Notify(NotificationSeverity.Warning, _localText.Get("OpenFolderFailed"), _localText.FailureDetails(ex));
         }
     }
 
@@ -366,7 +369,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            _services?.Session.Notify(NotificationSeverity.Warning, _localText.Get("OpenFailed"), ex.Message);
+            _services?.Session.Notify(NotificationSeverity.Warning, _localText.Get("OpenFailed"), _localText.FailureDetails(ex));
         }
     }
 
@@ -381,7 +384,7 @@ internal sealed partial class PluginsView : UserControl, IEditorView
         }
         catch (Exception ex)
         {
-            _services?.Session.Notify(NotificationSeverity.Error, failureTitle, ex.Message);
+            _services?.Session.Notify(NotificationSeverity.Error, failureTitle, _localText.FailureDetails(ex));
         }
         finally
         {

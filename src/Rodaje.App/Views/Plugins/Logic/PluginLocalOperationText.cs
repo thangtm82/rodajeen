@@ -1,5 +1,6 @@
 using Rodaje.App.Localization;
 using Rodaje.Packages;
+using Rodaje.Packages.Download;
 
 namespace Rodaje.App.Views.Plugins.Logic;
 
@@ -14,6 +15,21 @@ internal sealed class PluginLocalOperationText(UiText text)
 
     internal (string Name, string Spec) PackageFilter => (Get("PackageFilter"), "*" + PackageManifest.FileExtension);
 
+    internal string FailureDetails(Exception failure)
+    {
+        string key = failure switch
+        {
+            DownloadVerificationException => "VerificationFailed",
+            PackageDownloadException or HttpRequestException => "DownloadFailed",
+            UnauthorizedAccessException => "AccessDenied",
+            PackageInstallException { InnerException: PackageReplaceBlockedException } => "WindowsBlocked",
+            PackageInstallException => "PackageOperationFailed",
+            IOException => "FileAccessFailed",
+            _ => "TryAgain",
+        };
+        return new PluginCatalogText(text).Format("WithDetails", Get(key), failure.Message);
+    }
+
     internal string InstallDetails(InstallResult result)
     {
         PackageManifest manifest = result.Package.Manifest;
@@ -24,6 +40,8 @@ internal sealed class PluginLocalOperationText(UiText text)
             InstallOutcome.Downgraded => Format("Downgraded", manifest.Version),
             _ => Format("VersionAndContents", manifest.Version, new PluginCatalogText(text).Contents(manifest)),
         };
-        return result.Warnings.Count == 0 ? summary : summary + "\n" + string.Join("\n", result.Warnings);
+        return result.Warnings.Count == 0 ? summary
+            : summary + "\n" + new PluginCatalogText(text).Format("WithDetails",
+                Get("InstalledWithWarnings"), string.Join("\n", result.Warnings));
     }
 }
