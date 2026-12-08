@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Effects;
 using Rodaje.App.Services.Packages;
+using Rodaje.App.Views.Plugins.Logic;
 using Rodaje.App.Views.Shared;
 using Rodaje.Core.Model;
 using Rodaje.Core.Timing;
@@ -342,13 +343,15 @@ internal sealed partial class ElementItem(LibraryElement element) : ObservableOb
 }
 
 /// <summary>Un módulo de IA con su estado de instalación.</summary>
-internal sealed partial class ModuleItem(PluginEntry entry)
+internal sealed partial class ModuleItem(PluginEntry entry, PluginCatalogText text)
 {
-    public string Name { get; } = entry.Name;
+    internal string Id { get; } = entry.Id;
 
-    public string Description { get; } = entry.Description;
+    public string Name { get; } = text.DisplayName(entry);
 
-    public string State { get; } = entry.IsInstalled ? $"Instalado · {entry.InstalledVersion}" : "No instalado";
+    public string Description { get; } = text.DisplayDescription(entry);
+
+    public string State { get; } = text.LibraryState(entry);
 
     public double StateOpacity { get; } = entry.IsInstalled ? 1 : 0.6;
 }

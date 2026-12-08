@@ -13,6 +13,21 @@ internal sealed class PluginCatalogText(UiText text)
 
     internal string Format(string key, params object[] args) => text.Format("Plugins.Catalog." + key, args);
 
+    internal string DisplayName(PluginEntry entry) => IsKnownModule(entry) && entry.Name == entry.Catalog!.Name
+        ? text.GetOr("Modules.Catalog." + entry.Id + ".Name", entry.Name) : entry.Name;
+
+    internal string DisplayDescription(PluginEntry entry) => IsKnownModule(entry) && entry.Description == entry.Catalog!.Description
+        ? text.GetOr("Modules.Catalog." + entry.Id + ".Description", entry.Description) : entry.Description;
+
+    // Translate the fork's known module cards only; local/third-party metadata remains verbatim.
+    private static bool IsKnownModule(PluginEntry entry) =>
+        entry.Kind == PackageKind.Module && entry.Catalog is { Kind: PackageKind.Module } catalog
+        && catalog.Id == entry.Id && string.Equals(catalog.Repository.AbsoluteUri,
+            "https://github.com/Dathinel/" + entry.Id, StringComparison.OrdinalIgnoreCase);
+
+    internal string LibraryState(PluginEntry entry) => entry.IsInstalled
+        ? Format("Installed", entry.InstalledVersion!) : Get("NotInstalled");
+
     internal string State(PluginEntry entry, long missingModelBytes) => entry.Installed switch
     {
         null => Get("NotInstalled"),

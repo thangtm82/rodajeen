@@ -21,6 +21,7 @@ using Rodaje.App.Shell;
 using Rodaje.App.Views.Inspector;
 using Rodaje.App.Views.Library.Logic;
 using Rodaje.App.Views.Plugins;
+using Rodaje.App.Views.Plugins.Logic;
 using Rodaje.App.Views.Shared;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
@@ -137,6 +138,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         SetLabel(WatchedImportButton, _text.Get("Watched.Import"));
         SetLabel(WatchedDismissButton, _text.Get("Watched.Dismiss"), _text.Get("Watched.DismissTip"));
 
+        AiModulesHelpText.Text = _text.Get("Library.AiModules.Help");
         EmptyAudioText.Text = _text.Get("Library.Empty.Audio");
         SetHeading(PackageSoundsHeading, LibrarySoundCommands.Get(_text, "Heading"));
         SetHeading(ResolutionHeading, _text.Get("Library.Column.Resolution"));
@@ -174,6 +176,8 @@ internal sealed partial class LibraryView : UserControl, IEditorView
     public ObservableCollection<ElementItem> Sounds { get; } = [];
 
     public ObservableCollection<ModuleItem> Modules { get; } = [];
+
+    internal string AiModulesHelp => AiModulesHelpText.Text;
 
     public void ShowMarkers(string? editMarkerId = null)
     {
@@ -358,9 +362,10 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         }
 
         Modules.Clear();
+        var moduleText = new PluginCatalogText(_text);
         foreach (PluginEntry entry in packages.Entries().Where(e => e.Kind == PackageKind.Module))
         {
-            Modules.Add(new ModuleItem(entry));
+            Modules.Add(new ModuleItem(entry, moduleText));
         }
 
         UpdateVisibility();

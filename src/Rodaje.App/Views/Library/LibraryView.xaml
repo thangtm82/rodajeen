@@ -349,8 +349,7 @@
                     </ListView.ItemTemplate>
                 </ListView>
                 <Border Grid.Row="1" Margin="0,4,0,0" Padding="0,8,0,4" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0">
-                    <TextBlock Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None"
-                               Text="Cada módulo es un programa aparte con sus modelos: se instala desde Complementos y funciona sin internet." />
+                    <TextBlock x:Name="AiModulesHelpText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
                 </Border>
             </Grid>
 
