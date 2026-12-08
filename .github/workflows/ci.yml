@@ -125,6 +125,26 @@ jobs:
             --logger 'console;verbosity=detailed' --logger 'trx;LogFilePrefix=paquete' --results-directory TestResults
           exit $LASTEXITCODE
 
+      - name: Generate Media add-on package smoke
+        shell: pwsh
+        run: |
+          ./build/empaquetar-modulo.ps1 -Modulo modulo-generar-media -Salida dist/generate-media
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-ChildItem dist/generate-media -Filter '*.paquete' | Select-Object -First 1
+          if (-not $package) { throw 'Generate Media package was not produced.' }
+          $staging = Join-Path ([System.IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($package.FullName, $staging)
+          $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $staging 'paquete.json') | ConvertFrom-Json
+          if ($manifest.id -ne 'modulo-generar-media') { throw 'Wrong module package.' }
+          $env:RODAJE_GENERATE_MEDIA_EXE = Join-Path $staging $manifest.module.entry
+          if ($IsLinux -or $IsMacOS) {
+            chmod +x $env:RODAJE_GENERATE_MEDIA_EXE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          dotnet test tests/Rodaje.Module.GenerateMedia.Tests --filter 'FullyQualifiedName~GenerateMediaProcessTests' `
+            --logger 'trx;LogFilePrefix=generate-media-package' --results-directory TestResults
+          exit $LASTEXITCODE
+
       - name: Resultados
         if: always()
         uses: actions/upload-artifact@v4
@@ -219,6 +239,26 @@ jobs:
           $env:RODAJE_PAQUETE_MODULO = (Get-ChildItem dist/modulos -Filter '*.paquete' | Select-Object -First 1).FullName
           dotnet test tests/Rodaje.Module.AudioAi.Tests/Rodaje.Module.AudioAi.Tests.csproj --filter 'FullyQualifiedName~PackagedModuleTests' `
             --logger 'console;verbosity=detailed' --logger 'trx;LogFilePrefix=paquete' --results-directory TestResults
+          exit $LASTEXITCODE
+
+      - name: Generate Media add-on package smoke
+        shell: pwsh
+        run: |
+          ./build/empaquetar-modulo.ps1 -Modulo modulo-generar-media -Salida dist/generate-media
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-ChildItem dist/generate-media -Filter '*.paquete' | Select-Object -First 1
+          if (-not $package) { throw 'Generate Media package was not produced.' }
+          $staging = Join-Path ([System.IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($package.FullName, $staging)
+          $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $staging 'paquete.json') | ConvertFrom-Json
+          if ($manifest.id -ne 'modulo-generar-media') { throw 'Wrong module package.' }
+          $env:RODAJE_GENERATE_MEDIA_EXE = Join-Path $staging $manifest.module.entry
+          if ($IsLinux -or $IsMacOS) {
+            chmod +x $env:RODAJE_GENERATE_MEDIA_EXE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          dotnet test tests/Rodaje.Module.GenerateMedia.Tests --filter 'FullyQualifiedName~GenerateMediaProcessTests' `
+            --logger 'trx;LogFilePrefix=generate-media-package' --results-directory TestResults
           exit $LASTEXITCODE
 
       - name: Resultados
@@ -323,6 +363,33 @@ jobs:
           & .entorno\dotnet\dotnet.exe test Rodaje.slnx --no-build -m:1 --filter $filtro --logger trx --results-directory TestResults `
             --blame-hang-timeout 10m --blame-hang-dump-type none
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate Media add-on package smoke
+        shell: pwsh
+        run: |
+          ./build/empaquetar-modulo.ps1 -Modulo modulo-generar-media -Salida dist/generate-media
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Get-ChildItem dist/generate-media -Filter '*.paquete' | Select-Object -First 1
+          if (-not $package) { throw 'Generate Media package was not produced.' }
+          $staging = Join-Path ([System.IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($package.FullName, $staging)
+          $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $staging 'paquete.json') | ConvertFrom-Json
+          if ($manifest.id -ne 'modulo-generar-media') { throw 'Wrong module package.' }
+          $env:RODAJE_GENERATE_MEDIA_EXE = Join-Path $staging $manifest.module.entry
+          if ($IsLinux -or $IsMacOS) {
+            chmod +x $env:RODAJE_GENERATE_MEDIA_EXE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & .entorno\dotnet\dotnet.exe test tests/Rodaje.Module.GenerateMedia.Tests --filter 'FullyQualifiedName~GenerateMediaProcessTests' `
+            --logger 'trx;LogFilePrefix=generate-media-package' --results-directory TestResults
+          exit $LASTEXITCODE
+
+      - name: Save Windows Generate Media add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: modulo-generar-media-windows
+          path: dist/generate-media/*.paquete
+          if-no-files-found: error
 
       - name: Resultados
         if: always()

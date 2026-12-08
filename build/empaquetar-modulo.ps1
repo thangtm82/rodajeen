@@ -50,7 +50,15 @@ Usar-DotnetLocal $E
 Agregar-Vswhere | Out-Null
 $hechos = @()
 try {
-    foreach ($dir in Get-ChildItem -LiteralPath (Join-Path $Raiz 'modules') -Directory) {
+    $directorios = @(Get-ChildItem -LiteralPath (Join-Path $Raiz 'modules') -Directory)
+    # Los complementos de instalación manual no pertenecen al catálogo oficial ni a la distribución completa.
+    if ($Modulo.Count -gt 0) {
+        $manuales = Join-Path $Raiz 'addons'
+        if (Test-Path -LiteralPath $manuales -PathType Container) {
+            $directorios += @(Get-ChildItem -LiteralPath $manuales -Directory)
+        }
+    }
+    foreach ($dir in $directorios) {
         $json = Join-Path $dir.FullName 'paquete.json'
         $csproj = Get-ChildItem -LiteralPath $dir.FullName -Filter '*.csproj' | Select-Object -First 1
         if (-not (Test-Path -LiteralPath $json) -or -not $csproj) { continue }

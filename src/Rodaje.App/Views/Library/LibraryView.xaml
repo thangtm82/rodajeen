@@ -205,11 +205,13 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="CategoryTitle" Style="{StaticResource PanelTitleTextStyle}" />
                 <Button x:Name="ImportButton" Grid.Column="1" Click="OnImportClick" />
-                <Button x:Name="NewFolderButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE8F4;" Click="OnNewFolderClick" />
-                <Button x:Name="PluginsButton" Grid.Column="3" Style="{StaticResource ToolButtonStyle}" Content="&#xEA86;" Click="OnPluginsClick" />
+                <Button x:Name="GenerateMediaButton" Grid.Column="2" Style="{StaticResource ToolButtonStyle}" Content="&#xE945;" Click="OnGenerateMediaClick" />
+                <Button x:Name="NewFolderButton" Grid.Column="3" Style="{StaticResource ToolButtonStyle}" Content="&#xE8F4;" Click="OnNewFolderClick" />
+                <Button x:Name="PluginsButton" Grid.Column="4" Style="{StaticResource ToolButtonStyle}" Content="&#xEA86;" Click="OnPluginsClick" />
             </Grid>
 
             <Grid x:Name="MediaPanel" Grid.Row="1" Visibility="Collapsed">

@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "modulo-generar-media",
+  "version": "1.0.0",
+  "kind": "module",
+  "name": "Generar medios con IA",
+  "description": "Genera imágenes y videos desde texto usando tu cuenta de fal.ai. Requiere conexión a internet y puede generar cargos.",
+  "author": "RodajeEN contributors",
+  "license": "GPL-3.0-only",
+  "repository": "https://github.com/thangtm82/rodajeen",
+  "apps": ["rodaje"],
+  "module": {
+    "entry": "Rodaje.Module.GenerateMedia.exe",
+    "protocol": 1,
+    "functions": ["generate-image", "generate-video"],
+    "runtime": "cpu",
+    "vramMb": 0
+  }
+}

@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/addons/">
+    <Project Path="addons/Rodaje.Module.GenerateMedia/Rodaje.Module.GenerateMedia.csproj" />
+  </Folder>
   <Folder Name="/modules/">
     <Project Path="modules/Rodaje.Module.AudioAi/Rodaje.Module.AudioAi.csproj" />
     <Project Path="externo/sala/modules/Rodaje.Module.Echo/Rodaje.Module.Echo.csproj" />
@@ -36,6 +39,7 @@
     <Project Path="tests/Rodaje.FakeFfmpeg/Rodaje.FakeFfmpeg.csproj" />
     <Project Path="tests/Rodaje.Media.Tests/Rodaje.Media.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.Voice.Tests/Rodaje.Module.Voice.Tests.csproj" />
+    <Project Path="tests/Rodaje.Module.GenerateMedia.Tests/Rodaje.Module.GenerateMedia.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.Subtitles.Tests/Rodaje.Module.Subtitles.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.AudioAi.Tests/Rodaje.Module.AudioAi.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.Raw.Tests/Rodaje.Module.Raw.Tests.csproj" />
