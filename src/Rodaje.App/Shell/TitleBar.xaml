@@ -181,7 +181,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock HorizontalAlignment="Right" Text="{x:Bind Session.ProjectName, Mode=OneWay, FallbackValue=''}" Style="{StaticResource BodyTextStyle}" />
+                <TextBlock x:Name="ProjectNameLabel" HorizontalAlignment="Right" Text="{x:Bind Session.ProjectDisplayName, Mode=OneWay, FallbackValue=''}" Style="{StaticResource BodyTextStyle}" />
                 <TextBlock Grid.Column="1" x:Name="SaveStateLabel" Style="{StaticResource CaptionTextStyle}" />
             </Grid>
         </Border>

@@ -470,6 +470,7 @@ internal sealed partial class MainWindow : Window, IShellHost
             _localizationProbe.Verify(Program.Metrics);
             Program.Metrics.Note("i18n-shell: file=" + TitleBar.FileMenuTitle);
             Program.Metrics.Note("i18n-shell: new=" + TitleBar.NewProjectMenuText);
+            Program.Metrics.Note("i18n-shell: project=" + TitleBar.ProjectNameText);
             if (_options.LocalizationProbeSave is { } tag)
             {
                 _settings.Current.UiLanguage = tag;
