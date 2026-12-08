@@ -13,7 +13,7 @@ V1 uses a separate **Generate Media (fal.ai)** module process. The editor owns t
 
 ## Setup and usage
 
-1. Build the add-on on the target operating system: `pwsh build/empaquetar-modulo.ps1 -Modulo modulo-generar-media`. In **Add-on Manager → Install from file…**, select the `.paquete` in `dist/modulos`. If the add-on is missing, the Media dialog opens Add-on Manager instead of contacting fal.ai. No signed catalog entry has been published.
+1. Build the add-on on the target operating system: `pwsh build/empaquetar-modulo.ps1 -Modulo modulo-generar-media`. In **Add-on Manager → Install from file…**, select the `.paquete` in `dist/modulos`. If the add-on is missing, the Media dialog opens Add-on Manager instead of contacting fal.ai. Unlike the official modules under `modules/`, this sideload-only add-on lives under `addons/` and must be selected explicitly with `-Modulo`. No signed catalog entry has been published.
 2. Obtain your own fal.ai API key and set `FAL_KEY` in the user or launch-process environment before starting RodajeEN. If the app was running, restart it from a process that has the new environment variable. Do not put the key in a project, command history, screenshot, or repository.
 3. In **Media**, open **Generate with AI…**, choose **Image** or **Video**, select an aspect ratio, and enter a prompt.
 4. Before starting, read the notice: **the prompt and generation settings are sent to fal.ai**, and generating may incur charges on the fal.ai account. Generating is the paid operation, not the later decision to import. Do not submit sensitive prompts unless you are comfortable sending them to the provider.

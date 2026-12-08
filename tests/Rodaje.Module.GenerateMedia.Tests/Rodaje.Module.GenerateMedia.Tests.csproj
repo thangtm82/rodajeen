@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
-    <ProjectReference Include="..\..\modules\Rodaje.Module.GenerateMedia\Rodaje.Module.GenerateMedia.csproj" />
+    <ProjectReference Include="..\..\addons\Rodaje.Module.GenerateMedia\Rodaje.Module.GenerateMedia.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.0">
