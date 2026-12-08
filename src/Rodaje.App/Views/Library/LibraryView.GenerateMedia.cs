@@ -60,15 +60,31 @@ internal sealed partial class LibraryView
                     Title = title,
                     Content = new TextBlock { Text = GenerationText("NeedsModule"), TextWrapping = TextWrapping.Wrap },
                     PrimaryButtonText = GenerationText("OpenAddOns"),
+                    SecondaryButtonText = GenerationText("Settings"),
                     CloseButtonText = GenerationText("Close"),
                 };
-                if (await DialogGate.ShowAsync(missing) == ContentDialogResult.Primary)
+                ContentDialogResult? action = await DialogGate.ShowAsync(missing);
+                if (action == ContentDialogResult.Primary)
                 {
                     services.Shortcuts.Invoke(ActionIds.ShowPlugins);
+                }
+                else if (action == ContentDialogResult.Secondary)
+                {
+                    await ShowAiMediaSettingsAsync(session, root);
                 }
 
                 return;
             }
+
+            bool supportsSavedKey = Version.TryParse(addon.Version, out Version? version) &&
+                version >= new Version(1, 1, 0);
+            bool hasSavedKey = Rodaje.AiMedia.FalCredential.Read() is not null;
+            bool canGenerate = hasSavedKey ? supportsSavedKey : Rodaje.AiMedia.FalCredential.EnvironmentKey() is not null;
+            var setupStatus = new TextBlock
+            {
+                Text = GenerationText(canGenerate ? "ProviderFal" : hasSavedKey ? "UpdateAddon" : "MissingKey"),
+                TextWrapping = TextWrapping.Wrap,
+            };
 
             Project project = session.Project;
             var kind = new ComboBox { Header = GenerationText("Kind"), SelectedIndex = -1 };
@@ -100,6 +116,7 @@ internal sealed partial class LibraryView
                 XamlRoot = root,
                 Title = title,
                 PrimaryButtonText = GenerationText("Start"),
+                SecondaryButtonText = GenerationText("Settings"),
                 CloseButtonText = GenerationText("Close"),
                 IsPrimaryButtonEnabled = false,
                 Content = new StackPanel
@@ -108,12 +125,19 @@ internal sealed partial class LibraryView
                     Children =
                     {
                         new TextBlock { Text = GenerationText("Explanation"), TextWrapping = TextWrapping.Wrap },
-                        kind, model, aspect, prompt,
+                        setupStatus, kind, model, aspect, prompt,
                     },
                 },
             };
-            prompt.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(prompt.Text);
-            if (await DialogGate.ShowAsync(dialog) != ContentDialogResult.Primary || aspect.SelectedIndex < 0 ||
+            prompt.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = canGenerate && !string.IsNullOrWhiteSpace(prompt.Text);
+            ContentDialogResult? choice = await DialogGate.ShowAsync(dialog);
+            if (choice == ContentDialogResult.Secondary)
+            {
+                await ShowAiMediaSettingsAsync(session, root);
+                return;
+            }
+
+            if (choice != ContentDialogResult.Primary || aspect.SelectedIndex < 0 ||
                 !ReferenceEquals(session.Project, project))
             {
                 return;
@@ -169,7 +193,7 @@ internal sealed partial class LibraryView
         {
             session.Notify(NotificationSeverity.Informational, title, GenerationText("Stopped"));
         }
-        catch (Exception ex) when (ex is ModuleException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is Win32Exception or ModuleException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {
             session.Notify(NotificationSeverity.Error, GenerationText("Failed"), GenerationText("CheckSetup"));
         }
@@ -194,7 +218,7 @@ internal sealed partial class LibraryView
         {
             error = key.GetString() switch
             {
-                "MissingKey" or "InvalidKey" or "InvalidPrompt" or "InvalidAspect" or "InvalidStaging" or
+                "MissingKey" or "InvalidKey" or "CredentialUnavailable" or "InvalidPrompt" or "InvalidAspect" or "InvalidStaging" or
                 "ProviderTimeout" or "CheckSetup" or "InvalidResponse" or "RateLimited" or "PaymentRequired" or
                 "ProviderFailed" or "InvalidMedia" or "NoImage" or "NoVideo" or "TooLarge" => key.GetString()!,
                 _ => "ProviderFailed",

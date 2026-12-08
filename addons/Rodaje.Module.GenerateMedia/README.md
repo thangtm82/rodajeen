@@ -21,3 +21,5 @@ confirm in the editor.
 This module is part of RodajeEN under the project's GPL-3.0-only licensing
 terms. It uses fal.ai as a remote service; neither its models nor their weights
 are distributed in this package.
+
+On Windows, version 1.1.0 also reads the key from Windows Credential Manager when configured in **Media → Generate with AI… → Settings**. That key takes precedence over the environment variable.

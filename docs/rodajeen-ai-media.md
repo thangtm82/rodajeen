@@ -14,7 +14,7 @@ V1 uses a separate **Generate Media (fal.ai)** module process. The editor owns t
 ## Setup and usage
 
 1. Build the add-on on the target operating system: `pwsh build/empaquetar-modulo.ps1 -Modulo modulo-generar-media`. In **Add-on Manager → Install from file…**, select the `.paquete` in `dist/modulos`. If the add-on is missing, the Media dialog opens Add-on Manager instead of contacting fal.ai. Unlike the official modules under `modules/`, this sideload-only add-on lives under `addons/` and must be selected explicitly with `-Modulo`. No signed catalog entry has been published.
-2. Obtain your own fal.ai API key and set `FAL_KEY` in the user or launch-process environment before starting RodajeEN. If the app was running, restart it from a process that has the new environment variable. Do not put the key in a project, command history, screenshot, or repository.
+2. Create a key in [fal.ai API Keys](https://fal.ai/dashboard/keys). In RodajeEN, open **Media → Generate with AI… → Settings**, select **fal.ai**, paste the key, and choose **Save key**. On Windows, add-on version 1.1.0 or later reads the key from Windows Credential Manager. You can replace or remove it in the same screen without restarting RodajeEN. On other systems use `FAL_KEY` in the environment RodajeEN starts from; on Windows it is also a fallback when no key is saved. Do not put the key in a project, command history, screenshot, or repository.
 3. In **Media**, open **Generate with AI…**, choose **Image** or **Video**, select an aspect ratio, and enter a prompt.
 4. Before starting, read the notice: **the prompt and generation settings are sent to fal.ai**, and generating may incur charges on the fal.ai account. Generating is the paid operation, not the later decision to import. Do not submit sensitive prompts unless you are comfortable sending them to the provider.
 5. Review the result and choose **Add to Media** to save it as a project asset. Dismissing the result does not import it or reverse any provider charge.
@@ -22,7 +22,7 @@ V1 uses a separate **Generate Media (fal.ai)** module process. The editor owns t
 ## Integration and error handling
 
 - **Protocol:** RodajeEN invokes `generate-image` or `generate-video` on `modulo-generar-media` through ModuleManager. It passes prompt, aspect ratio, and its private temporary directory. The module returns a filename or an application error key. RodajeEN rejects a filename outside the staging directory or with an unexpected type. The key is not sent over the module protocol.
-- **Credentials:** The add-on reads `FAL_KEY` from the environment. Do not embed it in the app or write it to the project, settings, URLs, diagnostics, or logs. Attach it only to the configured fal.ai API requests, never to the returned media download request.
+- **Credentials:** The add-on reads the current Windows user’s RodajeEN credential first, then falls back to `FAL_KEY` from the environment. Do not embed it in the app or write it to the project, settings, URLs, diagnostics, or logs. Attach it only to the configured fal.ai API requests, never to the returned media download request.
 - **Queue:** Submit to the selected model via the [fal.ai Queue API](https://docs.fal.ai/model-apis/model-endpoints/queue). Track the returned request ID and wait for completion without blocking the UI. Retrieve and review only the matching, supported output; treat malformed results, missing media, and provider errors as failures.
 - **Import:** Stage the result outside the project until the user accepts it. On acceptance, copy it to the project's generated-media location and use the existing media import flow. Leave the original timeline and project format unchanged.
 - **Cancellation:** Cancel stops RodajeEN from waiting or importing. It does not guarantee termination of the submitted provider job or prevent charges. A subsequent generation is a new, potentially billable submission.
@@ -35,7 +35,8 @@ Start with a mocked fal.ai HTTP flow to verify the request and response contract
 | Scenario | Expected behavior |
 | --- | --- |
 | Add-on missing or disabled | Open Add-on Manager without contacting fal.ai. |
-| Missing `FAL_KEY` | Local setup guidance; no provider request. |
+| No saved key or `FAL_KEY` | Local setup guidance; no provider request. |
+| Save, replace or remove a key on Windows | Status changes without revealing key contents; no network request until Generate. |
 | Image flow with each aspect ratio | Correct model and ratio mapping; accepted result is exactly one usable library image. |
 | Video flow with each aspect ratio | Correct model and ratio; duration is five seconds and generated audio is disabled. |
 | Prompt with accents, Vietnamese text, quotation marks, or line breaks | Correct JSON encoding; the model receives the original text. |
