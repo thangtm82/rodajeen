@@ -48,6 +48,58 @@ public sealed class PluginCatalogLocalizationTests
         Assert.Equal(bundled + " · 2.3.4", ui.State(entry with { Installed = local with { Origin = PackageOrigin.Bundled } }, 3L << 29));
     }
 
+    [Fact]
+    public void EveryBundledModuleCardHasEnglishTextAndKeepsTheSpanishOriginal()
+    {
+        var english = new PluginCatalogText(new UiText("en"));
+        var spanish = new PluginCatalogText(new UiText("es"));
+        PackageCatalog catalog = PackageService.LoadBundledCatalog();
+        CatalogEntry[] modules = [.. catalog.Entries.Where(e => e.Kind == PackageKind.Module)];
+        Assert.NotEmpty(modules);
+        foreach (CatalogEntry module in modules)
+        {
+            var entry = new PluginEntry(module.Id, module.Kind, module.Name, module.Description, module.Repository, [], null, module);
+
+            Assert.NotEqual(entry.Name, english.DisplayName(entry));
+            Assert.NotEqual(entry.Description, english.DisplayDescription(entry));
+            Assert.Equal(entry.Name, spanish.DisplayName(entry));
+            Assert.Equal(entry.Description, spanish.DisplayDescription(entry));
+            Assert.Equal("Not installed", english.LibraryState(entry));
+            Assert.Equal("No instalado", spanish.LibraryState(entry));
+
+            // Unknown/locally installed modules and non-official catalog sources retain both authored fields.
+            Assert.Equal(entry.Name, english.DisplayName(entry with { Catalog = null }));
+            Assert.Equal(entry.Description, english.DisplayDescription(entry with { Catalog = null }));
+            var otherSource = entry with { Catalog = module with { Repository = new Uri("https://github.com/example/custom") } };
+            Assert.Equal(entry.Name, english.DisplayName(otherSource));
+            Assert.Equal(entry.Description, english.DisplayDescription(otherSource));
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "AI Vision", "Installed · 2.3.4")]
+    [InlineData("es", "Visión con IA", "Instalado · 2.3.4")]
+    public void InstalledModuleCardLocalizesStatusButRetainsAnAuthoredCustomName(string locale, string name, string status)
+    {
+        var ui = new PluginCatalogText(new UiText(locale));
+        CatalogEntry module = Assert.IsType<CatalogEntry>(PackageService.LoadBundledCatalog().Find("modulo-vision"));
+        var entry = new PluginEntry(module.Id, module.Kind, module.Name, module.Description, module.Repository, [], null, module);
+        Assert.Equal(name, ui.DisplayName(entry));
+        const string metadata = """
+            {
+              "formatVersion": 1, "id": "modulo-vision", "version": "2.3.4", "kind": "module",
+              "name": "Hình ảnh {0}", "author": "Autor", "license": "MIT", "apps": ["rodaje"],
+              "module": { "entry": "vision.exe", "protocol": 1, "functions": ["matte"] }
+            }
+            """;
+        var manifest = Assert.IsType<PackageManifest>(ManifestReader.Read(metadata).Manifest);
+        var installed = new InstalledPackage(manifest, "Dự án", PackageOrigin.Installed);
+        var custom = entry with { Installed = installed, Name = manifest.Name };
+        Assert.Equal("Hình ảnh {0}", ui.DisplayName(custom));
+        Assert.Equal(status, ui.LibraryState(custom));
+        Assert.Equal("modulo-vision", custom.Id);
+    }
+
     [Theory]
     [InlineData("en", "Download models", "Update", "Install", "Technical details:")]
     [InlineData("es", "Bajar modelos", "Actualizar", "Instalar", "Detalles técnicos:")]

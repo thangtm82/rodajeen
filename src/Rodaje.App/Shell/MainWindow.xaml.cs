@@ -471,6 +471,13 @@ internal sealed partial class MainWindow : Window, IShellHost
             Program.Metrics.Note("i18n-shell: file=" + TitleBar.FileMenuTitle);
             Program.Metrics.Note("i18n-shell: new=" + TitleBar.NewProjectMenuText);
             Program.Metrics.Note("i18n-shell: project=" + TitleBar.ProjectNameText);
+            if (Library.Modules.FirstOrDefault(module => module.Id == "modulo-audio-ia") is not { } audioModule)
+            {
+                return "Localization probe could not find the AI Audio library card.";
+            }
+
+            Program.Metrics.Note("i18n-modules: name=" + audioModule.Name);
+            Program.Metrics.Note("i18n-modules: help=" + Library.AiModulesHelp);
             if (_options.LocalizationProbeSave is { } tag)
             {
                 _settings.Current.UiLanguage = tag;

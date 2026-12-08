@@ -54,7 +54,7 @@ public sealed class CinemaDngLocalizationTests
         Assert.Equal(cancel, text.Cancel);
         Assert.Contains(cpu, text.DevelopPath(CinemaDngDevelopPath.Cpu));
         Assert.Contains("GPU", text.DevelopPath(CinemaDngDevelopPath.PendingFrame));
-        Assert.Contains("RAW de cine", text.Get("NeedsModule"));
+        Assert.Contains(locale == "es" ? "RAW de cine" : "Cinema RAW", text.Get("NeedsModule"));
         Assert.Contains("ProRes 422 HQ", text.Get("IntermediateSdr"));
         Assert.Contains("FFV1", text.Get("IntermediateHdr"));
 

@@ -45,9 +45,9 @@ internal sealed partial class PluginRow(PluginEntry entry, IPackageDownloader do
 
     public PluginEntry Entry { get; } = entry;
 
-    public string Name { get; } = entry.Name;
+    public string Name { get; } = PluginCatalogText.Current.DisplayName(entry);
 
-    public string Description { get; } = entry.Description;
+    public string Description { get; } = PluginCatalogText.Current.DisplayDescription(entry);
 
     public string Glyph { get; } = entry.Kind == PackageKind.Module ? "\uE945" : "\uE7B8";
 
