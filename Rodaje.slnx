@@ -4,6 +4,7 @@
     <Project Path="externo/sala/modules/Rodaje.Module.Echo/Rodaje.Module.Echo.csproj" />
     <Project Path="modules/Rodaje.Module.Raw/Rodaje.Module.Raw.csproj" />
     <Project Path="modules/Rodaje.Module.Voice/Rodaje.Module.Voice.csproj" />
+    <Project Path="modules/Rodaje.Module.GenerateMedia/Rodaje.Module.GenerateMedia.csproj" />
     <Project Path="modules/Rodaje.Module.Subtitles/Rodaje.Module.Subtitles.csproj" />
     <Project Path="modules/Rodaje.Module.Translate/Rodaje.Module.Translate.csproj" />
     <Project Path="modules/Rodaje.Module.Vision/Rodaje.Module.Vision.csproj" />
@@ -36,6 +37,7 @@
     <Project Path="tests/Rodaje.FakeFfmpeg/Rodaje.FakeFfmpeg.csproj" />
     <Project Path="tests/Rodaje.Media.Tests/Rodaje.Media.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.Voice.Tests/Rodaje.Module.Voice.Tests.csproj" />
+    <Project Path="tests/Rodaje.Module.GenerateMedia.Tests/Rodaje.Module.GenerateMedia.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.Subtitles.Tests/Rodaje.Module.Subtitles.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.AudioAi.Tests/Rodaje.Module.AudioAi.Tests.csproj" />
     <Project Path="tests/Rodaje.Module.Raw.Tests/Rodaje.Module.Raw.Tests.csproj" />

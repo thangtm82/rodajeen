@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
-using Rodaje.App.Services.Media;
+using Rodaje.Module.GenerateMedia;
 
-namespace Rodaje.App.Tests;
+namespace Rodaje.Module.GenerateMedia.Tests;
 
 public sealed class FalMediaGeneratorTests
 {

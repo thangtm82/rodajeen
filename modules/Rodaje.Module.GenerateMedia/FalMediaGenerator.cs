@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Rodaje.App.Services.Media;
+namespace Rodaje.Module.GenerateMedia;
 
 internal sealed class MediaProviderException(string key) : Exception(key)
 {

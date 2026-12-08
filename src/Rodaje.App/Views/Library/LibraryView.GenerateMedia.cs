@@ -1,19 +1,25 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Rodaje.App.Services;
 using Rodaje.App.Services.Crashes;
-using Rodaje.App.Services.LongActions;
-using Rodaje.App.Services.Media;
+using Rodaje.App.Services.Modules;
+using Rodaje.App.Services.Shortcuts;
 using Rodaje.App.Shell;
+using Rodaje.App.Views.Inspector;
 using Rodaje.Core.Model;
+using Rodaje.Modules.Protocol;
 
 namespace Rodaje.App.Views.Library;
 
 internal sealed partial class LibraryView
 {
+    private const string GenerateModule = "modulo-generar-media";
+    private const string GenerateImage = "generate-image";
+    private const string GenerateVideo = "generate-video";
     private bool _generatingMedia;
     private (string Path, Project Project)? _generatedMedia;
 
@@ -45,10 +51,22 @@ internal sealed partial class LibraryView
                 ClearGeneratedMedia();
             }
 
-            string? apiKey = Environment.GetEnvironmentVariable("FAL_KEY")?.Trim();
-            if (string.IsNullOrWhiteSpace(apiKey))
+            if (services.Modules is not { } modules || modules.Find(GenerateModule) is not { } addon ||
+                !addon.Offers(GenerateImage) || !addon.Offers(GenerateVideo))
             {
-                session.Notify(NotificationSeverity.Informational, title, GenerationText("MissingKey"));
+                var missing = new ContentDialog
+                {
+                    XamlRoot = root,
+                    Title = title,
+                    Content = new TextBlock { Text = GenerationText("NeedsModule"), TextWrapping = TextWrapping.Wrap },
+                    PrimaryButtonText = GenerationText("OpenAddOns"),
+                    CloseButtonText = GenerationText("Close"),
+                };
+                if (await DialogGate.ShowAsync(missing) == ContentDialogResult.Primary)
+                {
+                    services.Shortcuts.Invoke(ActionIds.ShowPlugins);
+                }
+
                 return;
             }
 
@@ -76,7 +94,7 @@ internal sealed partial class LibraryView
             var model = new TextBlock { TextWrapping = TextWrapping.Wrap };
             void ShowModel() => model.Text = GenerationText(kind.SelectedIndex == 1 ? "VideoModel" : "ImageModel");
             ShowModel();
-            kind.SelectionChanged += (_, _) => ShowModel();
+            kind.SelectionChanged += (_, _) => kind.DispatcherQueue.RunAfterEvent(ShowModel);
             var dialog = new ContentDialog
             {
                 XamlRoot = root,
@@ -101,33 +119,37 @@ internal sealed partial class LibraryView
                 return;
             }
 
-            using (LongActionScope? scope = services.LongActions.TryBegin(
-                "media.generate-ai", title, GenerationText("Working"), canCancel: true))
+            string staging = Directory.CreateTempSubdirectory("rodaje-ai-").FullName;
+            bool retain = false;
+            try
             {
-                if (scope is null)
+                bool video = kind.SelectedIndex == 1;
+                var request = new JsonObject
                 {
+                    ["prompt"] = prompt.Text.Trim(),
+                    ["aspectRatio"] = aspectRatios[aspect.SelectedIndex],
+                    ["staging"] = staging,
+                };
+                using JsonDocument parameters = JsonDocument.Parse(request.ToJsonString());
+                ModuleResult result = await modules.InvokeAsync(addon.Id, video ? GenerateVideo : GenerateImage,
+                    parameters.RootElement, GenerationText("Working"));
+                if (!TryReadGeneratedMedia(result.Value, staging, video, out string? path, out string error))
+                {
+                    session.Notify(NotificationSeverity.Error, GenerationText("Failed"), GenerationText(error));
                     return;
                 }
 
-                string staging = Directory.CreateTempSubdirectory("rodaje-ai-").FullName;
-                bool retain = false;
-                try
+                if (path is not null && ReferenceEquals(session.Project, project))
                 {
-                    string path = await FalMediaGenerator.GenerateAsync(apiKey, prompt.Text.Trim(), kind.SelectedIndex == 1,
-                        aspectRatios[aspect.SelectedIndex], staging, scope.Token);
-                    scope.Token.ThrowIfCancellationRequested();
-                    if (ReferenceEquals(session.Project, project))
-                    {
-                        _generatedMedia = (path, project);
-                        retain = true;
-                    }
+                    _generatedMedia = (path, project);
+                    retain = true;
                 }
-                finally
+            }
+            finally
+            {
+                if (!retain)
                 {
-                    if (!retain)
-                    {
-                        RemoveStaging(staging);
-                    }
+                    RemoveStaging(staging);
                 }
             }
 
@@ -147,11 +169,7 @@ internal sealed partial class LibraryView
         {
             session.Notify(NotificationSeverity.Informational, title, GenerationText("Stopped"));
         }
-        catch (MediaProviderException ex)
-        {
-            session.Notify(NotificationSeverity.Error, GenerationText("Failed"), GenerationText(ex.Key));
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is ModuleException or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {
             session.Notify(NotificationSeverity.Error, GenerationText("Failed"), GenerationText("CheckSetup"));
         }
@@ -160,6 +178,47 @@ internal sealed partial class LibraryView
             _generatingMedia = false;
             GenerateMediaButton.IsEnabled = true;
         }
+    }
+
+    private static bool TryReadGeneratedMedia(JsonElement? value, string staging, bool video,
+        out string? path, out string error)
+    {
+        path = null;
+        error = "InvalidResponse";
+        if (value is not { ValueKind: JsonValueKind.Object } output)
+        {
+            return false;
+        }
+
+        if (output.TryGetProperty("errorKey", out JsonElement key) && key.ValueKind == JsonValueKind.String)
+        {
+            error = key.GetString() switch
+            {
+                "MissingKey" or "InvalidKey" or "InvalidPrompt" or "InvalidAspect" or "InvalidStaging" or
+                "ProviderTimeout" or "CheckSetup" or "InvalidResponse" or "RateLimited" or "PaymentRequired" or
+                "ProviderFailed" or "InvalidMedia" or "NoImage" or "NoVideo" or "TooLarge" => key.GetString()!,
+                _ => "ProviderFailed",
+            };
+            return false;
+        }
+
+        if (!output.TryGetProperty("fileName", out JsonElement name) || name.ValueKind != JsonValueKind.String ||
+            name.GetString() is not { Length: > 0 and <= 128 } file ||
+            file.IndexOfAny(['/', '\\', ':']) >= 0 ||
+            !file.StartsWith("rodaje-ai-", StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(file), video ? ".mp4" : ".png", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string candidate = Path.Combine(staging, file);
+        if (!File.Exists(candidate) || (File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+        {
+            return false;
+        }
+
+        path = candidate;
+        return true;
     }
 
     private async Task ReviewGeneratedMediaAsync(EditorServices services, XamlRoot root)
