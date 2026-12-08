@@ -124,6 +124,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
 
         CategoryTitle.Text = _text.Get("Library.Category." + _category);
         ImportButton.Content = _text.Get("Library.Control.Import");
+        SetLabel(GenerateMediaButton, GenerationText("Title"), GenerationText("Title"));
         SetLabel(ImportButton, _text.Get("Library.Control.Import"), _text.Get("Library.Control.ImportTip"));
         SetLabel(NewFolderButton, _text.Get("Library.Control.NewFolder"), _text.Get("Library.Control.NewFolderTip"));
         SetLabel(PluginsButton, _text.Get("Library.Control.Plugins"), _text.Get("Library.Control.PluginsTip"));
@@ -400,6 +401,7 @@ internal sealed partial class LibraryView : UserControl, IEditorView
         ElementsPanel.Visibility = elements && Elements.Count + OwnElements.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         OwnPanel.Visibility = OwnElements.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AiPanel.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
+        GenerateMediaButton.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
         ImportButton.Visibility = media || audio ? Visibility.Visible : Visibility.Collapsed;
         string? empty = special ? null : _category switch
         {
