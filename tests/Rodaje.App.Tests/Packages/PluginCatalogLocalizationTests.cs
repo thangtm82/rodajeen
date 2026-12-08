@@ -19,7 +19,7 @@ public sealed class PluginCatalogLocalizationTests
         string[] apps = [.. item.Apps.Select(catalog.AppName)];
         var entry = new PluginEntry(item.Id, item.Kind, item.Name, item.Description, item.Repository, apps, null, item);
         Assert.Equal(absent, ui.State(entry, 0));
-        Assert.Equal(worksIn + " " + string.Join(", ", apps), ui.WorksIn(entry));
+        Assert.Equal(worksIn + (locale == "es" ? " Rodaje, Editor de fotos (en planes)" : " Rodaje, Photo Editor (planned)"), ui.WorksIn(entry));
         Assert.Equal("modulo-vision", entry.Id);
         Assert.Equal("https://github.com/Dathinel/modulo-vision", entry.Repository!.AbsoluteUri);
         Assert.Equal(item.Name, entry.Name);
@@ -98,6 +98,42 @@ public sealed class PluginCatalogLocalizationTests
         Assert.Equal("Hình ảnh {0}", ui.DisplayName(custom));
         Assert.Equal(status, ui.LibraryState(custom));
         Assert.Equal("modulo-vision", custom.Id);
+    }
+
+    [Fact]
+    public void AllBundledPacksHaveEnglishCardCopyWithoutRenamingAuthoredMetadata()
+    {
+        var en = new PluginCatalogText(new UiText("en"));
+        var es = new PluginCatalogText(new UiText("es"));
+        PackageCatalog catalog = PackageService.LoadBundledCatalog();
+        CatalogEntry[] packs = [.. catalog.Entries.Where(e => e.Kind == PackageKind.Content)];
+        Assert.NotEmpty(packs);
+        foreach (CatalogEntry pack in packs)
+        {
+            var entry = new PluginEntry(pack.Id, pack.Kind, pack.Name, pack.Description, pack.Repository, [], null, pack);
+            Assert.NotEqual(entry.Description, en.DisplayDescription(entry));
+            Assert.Equal(entry.Name, es.DisplayName(entry));
+            Assert.Equal(entry.Description, es.DisplayDescription(entry));
+            Assert.Equal(entry.Name, en.DisplayName(entry with { Catalog = null }));
+            Assert.Equal(entry.Description, en.DisplayDescription(entry with { Catalog = null }));
+            Assert.Equal("Tên gói {0}", en.DisplayName(entry with { Name = "Tên gói {0}" }));
+        }
+
+        CatalogEntry camera = Assert.IsType<CatalogEntry>(catalog.Find("rodaje-camaras"));
+        const string text = """
+            {
+              "formatVersion": 1, "id": "rodaje-camaras", "version": "1.0.0", "kind": "content",
+              "name": "Cámaras", "author": "Dathinel", "license": "MIT", "apps": ["rodaje"],
+              "items": [{ "id": "prueba", "kind": "text-style", "name": "Prueba" }]
+            }
+            """;
+        var manifest = Assert.IsType<PackageManifest>(ManifestReader.Read(text).Manifest);
+        Assert.Equal("Camera Looks", en.InstalledName(manifest, catalog));
+        Assert.Equal("Cámaras", es.InstalledName(manifest, catalog));
+        var row = new PluginEntry(camera.Id, camera.Kind, manifest.Name, camera.Description, camera.Repository, [],
+            new InstalledPackage(manifest, "Cameras", PackageOrigin.Installed), camera);
+        Assert.Equal("Camera Looks", en.DisplayName(row));
+        Assert.Equal("Cámaras", row.Installed!.Manifest.Name);
     }
 
     [Theory]

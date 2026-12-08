@@ -67,7 +67,7 @@
             <Button Grid.Column="1" Content="{x:Bind OpenFolderLabel}" Click="OnOpenFolderClick" ToolTipService.ToolTip="{x:Bind OpenFolderHelp}" />
             <Button Grid.Column="2" Content="{x:Bind RefreshLabel}" Click="OnRefreshClick"
                     ToolTipService.ToolTip="{x:Bind RefreshHelp}" />
-            <Button x:Name="InstallFileButton" Grid.Column="3" Style="{StaticResource AccentButtonStyle}" Content="{x:Bind InstallFromFileLabel}" Click="OnInstallFileClick" />
+            <Button x:Name="InstallFileButton" Grid.Column="3" Style="{StaticResource AccentButtonStyle}" Click="OnInstallFileClick" />
         </Grid>
 
         <Border Grid.Row="1" Background="{StaticResource AccentSubtleBrush}" CornerRadius="{StaticResource ControlCornerRadius}" Padding="12,8">
@@ -120,6 +120,9 @@
                                 <StackPanel Padding="0,4">
                                     <TextBlock Text="{x:Bind Folder}" Style="{StaticResource CaptionTextStyle}" />
                                     <TextBlock Text="{x:Bind Message}" Style="{StaticResource LabelTextStyle}" TextWrapping="Wrap" TextTrimming="None" />
+                                    <Expander Header="{x:Bind DetailsLabel}" HorizontalAlignment="Stretch">
+                                        <TextBlock Text="{x:Bind Diagnostic}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    </Expander>
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
