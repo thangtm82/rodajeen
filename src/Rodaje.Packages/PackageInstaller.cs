@@ -264,6 +264,7 @@ public sealed class PackageInstaller(PackageLocations locations, string appId, I
     private const int MoveAttempts = 20;
 
     private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly uint[] ZipCrcTable = BuildZipCrcTable();
 
     /// <summary>Borra un paquete instalado por la persona. Los incluidos con el programa y los propios no se tocan.</summary>
     /// <exception cref="PackageInstallException">No está instalado o no se pudo borrar.</exception>
@@ -591,7 +592,7 @@ public sealed class PackageInstaller(PackageLocations locations, string appId, I
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using Stream source = entry.Open();
             using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            CopyLimited(source, target, entry.Length, cancellationToken);
+            CopyLimited(source, target, entry.Length, entry.Crc32, cancellationToken);
             written.Add(path);
         }
 
@@ -724,10 +725,11 @@ public sealed class PackageInstaller(PackageLocations locations, string appId, I
             : "";
     }
 
-    /// <summary>Copia sin pasar del tamaño declarado: un zip que miente sobre el tamaño no llena el disco.</summary>
-    private static void CopyLimited(Stream source, Stream target, long declared, CancellationToken cancellationToken)
+    /// <summary>Copia sin pasar del tamaño declarado y comprueba la integridad ZIP antes de instalar.</summary>
+    private static void CopyLimited(Stream source, Stream target, long declared, uint expectedCrc, CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[81920];
+        uint crc = uint.MaxValue;
         long copied = 0;
         int read;
         while ((read = source.Read(buffer)) > 0)
@@ -739,8 +741,37 @@ public sealed class PackageInstaller(PackageLocations locations, string appId, I
                 throw new PackageInstallException("Una entrada del paquete es más grande de lo que declara.");
             }
 
+            foreach (byte value in buffer.AsSpan(0, read))
+            {
+                crc = ZipCrcTable[(byte)(crc ^ value)] ^ (crc >> 8);
+            }
+
             target.Write(buffer, 0, read);
         }
+
+        // Algunas implementaciones devuelven un flujo recortado; no basta con comprobar el número de bytes leídos.
+        if (copied != declared || ~crc != expectedCrc)
+        {
+            throw new PackageInstallException("El tamaño o el CRC de una entrada del paquete no coincide.");
+        }
+    }
+
+    private static uint[] BuildZipCrcTable()
+    {
+        const uint polynomial = 0xedb88320;
+        uint[] table = new uint[256];
+        for (uint index = 0; index < table.Length; index++)
+        {
+            uint crc = index;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                crc = (crc >> 1) ^ ((crc & 1) != 0 ? polynomial : 0);
+            }
+
+            table[index] = crc;
+        }
+
+        return table;
     }
 
     private static bool TryDelete(string directory)
