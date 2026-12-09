@@ -22,17 +22,15 @@ internal static class AiMediaProviders
         UseDefaultCredentials = false,
     }) { Timeout = TimeSpan.FromSeconds(30) };
 
-    private static readonly HttpClient LoopbackClient = new(new HttpClientHandler
+    private static readonly HttpClient PlainHttpClient = new(new HttpClientHandler
     {
         AllowAutoRedirect = false, UseCookies = false, UseProxy = false,
     }) { Timeout = TimeSpan.FromSeconds(30) };
 
-    internal static HttpClient ClientFor(Uri? url) => url is not null && NoKey(url) ? LoopbackClient : Client;
+    internal static HttpClient ClientFor(Uri? url) => url is not null && NoKey(url) ? PlainHttpClient : Client;
 
-    private static bool IsLocal(Uri url) => url.IdnHost == "localhost" ||
-        (IPAddress.TryParse(url.IdnHost.Trim('[', ']'), out IPAddress? address) && IPAddress.IsLoopback(address));
-
-    internal static bool NoKey(Uri url) => url.Scheme == Uri.UriSchemeHttp && IsLocal(url);
+    // HTTP is an explicit, unauthenticated opt-in. Never attach stored or typed credentials.
+    internal static bool NoKey(Uri url) => url.Scheme == Uri.UriSchemeHttp;
 
     internal static bool ValidProfileId(string? id) => id == Custom || Guid.TryParseExact(id, "N", out _);
 
@@ -44,7 +42,7 @@ internal static class AiMediaProviders
         if (type != Custom) return null;
         if (url is not null) return url;
         if (value is null || value.Length > 512 || !Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri? local) ||
-            local.Scheme != Uri.UriSchemeHttp || !IsLocal(local) || local.UserInfo.Length != 0 ||
+            local.Scheme != Uri.UriSchemeHttp || local.Host.Length == 0 || local.UserInfo.Length != 0 ||
             local.Query.Length != 0 || local.Fragment.Length != 0) return null;
         var normalized = new UriBuilder(local);
         if (local.Host == "localhost") normalized.Host = "127.0.0.1";

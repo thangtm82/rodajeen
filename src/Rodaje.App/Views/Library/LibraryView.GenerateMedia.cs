@@ -145,6 +145,8 @@ internal sealed partial class LibraryView
                     custom && Url(profile, video) is null ? "CustomNeedsUrl" :
                     !HasKey(profile, video) ? "MissingKey" :
                     profile.Type == AiMediaProviders.Custom && !video ? "ApproximateRatio" : "ProviderReady");
+                if (profile is not null && Url(profile, video) is { } endpoint && AiMediaProviders.NoKey(endpoint))
+                    setupStatus.Text += "\n" + GenerationText("PlainHttpWarning");
                 if (dialog is not null) dialog.IsPrimaryButtonEnabled = CanGenerate();
             }
 

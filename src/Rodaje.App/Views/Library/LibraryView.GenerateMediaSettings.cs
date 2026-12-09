@@ -128,7 +128,10 @@ internal sealed partial class LibraryView
                 {
                     bool valid = Valid();
                     bool ready = valid && AiMediaOutputKinds.All(v => Models(v).Length == 0 || Credential(v) is not null);
-                    status.Text = GenerationText(!valid ? "ProfilesInvalid" : ready ? "ProfileKeysReady" : "NoKey");
+                    bool plainHttp = AiMediaOutputKinds.Any(v => Models(v).Length != 0 &&
+                        Url(v) is { } endpoint && AiMediaProviders.NoKey(endpoint));
+                    status.Text = GenerationText(!valid ? "ProfilesInvalid" : ready ? "ProfileKeysReady" : "NoKey") +
+                        (plainHttp ? "\n" + GenerationText("PlainHttpWarning") : "");
                     test.IsEnabled = !testing && ready;
                     removeKey.IsEnabled = !testing && windows && AiMediaOutputKinds.Any(v =>
                         Target(v) is { } target && FalCredential.Read(target) is not null);
@@ -174,6 +177,13 @@ internal sealed partial class LibraryView
             void Changed()
             {
                 if (loading || testing || active.IsCancellationRequested) return;
+                if (!BuiltIn())
+                {
+                    if (Url(false) is { } imageEndpoint && AiMediaProviders.NoKey(imageEndpoint) && imageKey.Password.Length != 0)
+                        imageKey.Password = "";
+                    if (Url(true) is { } videoEndpoint && AiMediaProviders.NoKey(videoEndpoint) && videoKey.Password.Length != 0)
+                        videoKey.Password = "";
+                }
                 testResult.Text = "";
                 Refresh();
             }

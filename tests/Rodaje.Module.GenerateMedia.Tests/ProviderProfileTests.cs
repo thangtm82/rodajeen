@@ -7,9 +7,11 @@ namespace Rodaje.Module.GenerateMedia.Tests;
 public sealed class ProviderProfileTests
 {
     [Theory]
+    [InlineData("http://192.168.1.2:8123/v1", "http://192.168.1.2:8123/v1/")]
+    [InlineData("http://api.example.com:8123/v1", "http://api.example.com:8123/v1/")]
     [InlineData("http://localhost:8123/v1", "http://127.0.0.1:8123/v1/")]
     [InlineData("http://[::1]:8124/v1/", "http://[::1]:8124/v1/")]
-    public static void LoopbackUsesNoCredentials(string raw, string expected)
+    public static void PlainHttpUsesNoCredentials(string raw, string expected)
     {
         Uri endpoint = AiMediaProviders.Endpoint(raw, AiMediaProviders.Custom)!;
         Assert.Equal(expected, endpoint.AbsoluteUri);
@@ -19,11 +21,11 @@ public sealed class ProviderProfileTests
     }
 
     [Theory]
-    [InlineData("http://192.168.1.2:8123/v1")]
-    [InlineData("http://localhost.example.com/v1")]
+    [InlineData("ftp://example.com/v1")]
+    [InlineData("http://localhost/v1#secret")]
     [InlineData("http://localhost/v1?token=secret")]
     [InlineData("http://localhost@external.example.com/v1")]
-    public static void RejectsOtherPlaintextDestinations(string url) =>
+    public static void RejectsInvalidOrSensitiveEndpoints(string url) =>
         Assert.Null(AiMediaProviders.Endpoint(url, AiMediaProviders.Custom));
 
     [Fact]
