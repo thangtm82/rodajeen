@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "id": "modulo-generar-media",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "kind": "module",
   "name": "Generar medios con IA",
   "description": "Genera imágenes y videos desde texto usando tu cuenta de fal.ai. Requiere conexión a internet y puede generar cargos.",

@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Rodaje.AiMedia;
 
 namespace Rodaje.Module.GenerateMedia;
 
@@ -15,8 +16,8 @@ internal sealed class MediaProviderException(string key) : Exception(key)
 /// <summary>fal queue integration. Only the queue receives the API credential.</summary>
 internal static class FalMediaGenerator
 {
-    internal const string ImageModel = "fal-ai/flux/schnell";
-    internal const string VideoModel = "fal-ai/kling-video/v2.6/pro/text-to-video";
+    internal const string ImageModel = AiMediaProviders.Image;
+    internal const string VideoModel = AiMediaProviders.Video;
     private const int MaxJsonBytes = 2 * 1024 * 1024;
     private static readonly HttpClient Client = new(new HttpClientHandler
     {
@@ -62,8 +63,12 @@ internal static class FalMediaGenerator
         string staging, CancellationToken token) =>
         GenerateAsync(Client, TimeSpan.FromSeconds(2), apiKey, prompt, video, aspectRatio, staging, token);
 
+    internal static Task<string> GenerateModelAsync(string model, string apiKey, string prompt, bool video, string ratio,
+        string staging, CancellationToken token) =>
+        GenerateAsync(Client, TimeSpan.FromSeconds(2), apiKey, prompt, video, ratio, staging, token, model);
+
     internal static async Task<string> GenerateAsync(HttpClient client, TimeSpan pollInterval, string apiKey, string prompt,
-        bool video, string aspectRatio, string staging, CancellationToken token)
+        bool video, string aspectRatio, string staging, CancellationToken token, string? selected = null)
     {
         if (string.IsNullOrWhiteSpace(apiKey) || apiKey.Any(char.IsControl))
         {
@@ -75,7 +80,8 @@ internal static class FalMediaGenerator
         deadline.CancelAfter(TimeSpan.FromMinutes(20));
         CancellationToken job = deadline.Token;
 
-        string model = video ? VideoModel : ImageModel;
+        string model = selected ?? (video ? VideoModel : ImageModel);
+        if (!AiMediaProviders.IsModel(model, fal: true)) throw new MediaProviderException("ModelMissing");
         using var submit = new HttpRequestMessage(HttpMethod.Post, new Uri("https://queue.fal.run/" + model))
         {
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
