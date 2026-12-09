@@ -82,10 +82,10 @@ internal sealed partial class LibraryView
             bool newAddon = Version.TryParse(addon.Version, out Version? version) &&
                 version >= Version.Parse(AiMediaProviders.AddonVersion);
             bool supportsSavedKey = version >= new Version(1, 1, 0);
-            Uri? customUrl = AiMediaProviders.BaseUrl(settings.AiMediaCustomUrl);
+            var profiles = MediaProfiles(settings);
             bool falSavedKey = FalCredential.Read() is not null;
             bool falKey = falSavedKey || FalCredential.EnvironmentKey() is not null;
-            bool customKey = AiMediaProviders.Key(AiMediaProviders.Custom, customUrl) is not null;
+
 
             Project project = session.Project;
             var kind = new ComboBox { Header = GenerationText("Kind") };
@@ -93,9 +93,14 @@ internal sealed partial class LibraryView
             kind.Items.Add(GenerationText("Video"));
             kind.SelectedIndex = 0;
             var provider = new ComboBox { Header = GenerationText("Provider") };
-            provider.Items.Add("fal.ai");
-            provider.Items.Add(GenerationText("CustomProvider"));
-            provider.SelectedIndex = settings.AiMediaPreferredProvider == AiMediaProviders.Custom ? 1 : 0;
+            AiMediaProviderProfile[] available = [];
+            string? selectedId = settings.AiMediaPreferredProvider;
+            bool refreshProviders = false;
+            AiMediaProviderProfile? Choice() => provider.SelectedIndex >= 0 && provider.SelectedIndex < available.Length
+                ? available[provider.SelectedIndex] : null;
+            string[] Models(AiMediaProviderProfile profile, bool video) =>
+                AiMediaProviders.Models(profile.Models(video), profile.Type == AiMediaProviders.Fal);
+            Uri? Url(AiMediaProviderProfile profile, bool video) => AiMediaProviders.Endpoint(profile.Url(video), profile.Type);
             var model = new ComboBox { Header = GenerationText("Models"), MaxWidth = 235 };
             var setupStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var prompt = new TextBox
@@ -108,39 +113,67 @@ internal sealed partial class LibraryView
             };
             var aspect = new ComboBox { Header = GenerationText("AspectRatio") };
             ContentDialog? dialog = null;
+            bool HasKey(AiMediaProviderProfile profile, bool video) => profile.Type == AiMediaProviders.Fal
+                ? falKey : Url(profile, video) is { } endpoint && AiMediaProviders.ProfileKey(profile.Id, endpoint) is not null;
+
             bool CanGenerate()
             {
-                bool custom = provider.SelectedIndex == 1;
-                return (custom ? customKey && newAddon : falKey &&
-                        (supportsSavedKey || !falSavedKey)) &&
-                    model.SelectedItem is string chosen &&
-                    (newAddon || chosen == (kind.SelectedIndex == 1 ? AiMediaProviders.Video : AiMediaProviders.Image)) &&
-                    !string.IsNullOrWhiteSpace(prompt.Text);
+                bool video = kind.SelectedIndex == 1;
+                return Choice() is { } profile && model.SelectedItem is string chosen &&
+                    Models(profile, video).Contains(chosen, StringComparer.Ordinal) &&
+                    (profile.Type == AiMediaProviders.Fal ? (supportsSavedKey || !falSavedKey) &&
+                        (version >= new Version(1, 2, 0) || chosen == (video ? AiMediaProviders.Video : AiMediaProviders.Image)) : newAddon) &&
+                    HasKey(profile, video) && !string.IsNullOrWhiteSpace(prompt.Text);
             }
 
             void RefreshChoices()
             {
-                bool custom = provider.SelectedIndex == 1;
                 bool video = kind.SelectedIndex == 1;
+                var profile = Choice();
+                bool custom = profile?.Type != AiMediaProviders.Fal;
                 model.Items.Clear();
-                foreach (string id in ProviderModels(settings, custom, video)) model.Items.Add(id);
+                if (profile is not null)
+                    foreach (string id in Models(profile, video)) model.Items.Add(id);
                 model.SelectedIndex = model.Items.Count == 0 ? -1 : 0;
                 aspect.Items.Clear();
                 aspect.Items.Add("9:16");
                 aspect.Items.Add("16:9");
                 if (!custom || !video) aspect.Items.Add("1:1");
                 aspect.SelectedIndex = 0;
-                setupStatus.Text = GenerationText((custom && !newAddon) || (!custom && falSavedKey && !supportsSavedKey) ? "UpdateAddon" :
-                    custom && customUrl is null ? "CustomNeedsUrl" :
-                    !(custom ? customKey : falKey) ? "MissingKey" :
-                    model.Items.Count == 0 ? "ModelMissing" :
-                    custom && !video ? "ApproximateRatio" : "ProviderReady");
+                setupStatus.Text = GenerationText(profile is null ? "NoOutputProviders" :
+                    (custom && !newAddon) || (!custom && falSavedKey && !supportsSavedKey) ? "UpdateAddon" :
+                    custom && Url(profile, video) is null ? "CustomNeedsUrl" :
+                    !HasKey(profile, video) ? "MissingKey" :
+                    profile.Type == AiMediaProviders.Custom && !video ? "ApproximateRatio" : "ProviderReady");
+                if (profile is not null && Url(profile, video) is { } endpoint && AiMediaProviders.NoKey(endpoint))
+                    setupStatus.Text += "\n" + GenerationText("PlainHttpWarning");
                 if (dialog is not null) dialog.IsPrimaryButtonEnabled = CanGenerate();
             }
 
-            RefreshChoices();
-            kind.SelectionChanged += (_, _) => kind.DispatcherQueue.RunAfterEvent(RefreshChoices);
-            provider.SelectionChanged += (_, _) => provider.DispatcherQueue.RunAfterEvent(RefreshChoices);
+            void FilterProviders()
+            {
+                bool video = kind.SelectedIndex == 1;
+                refreshProviders = true;
+                available = profiles.Where(p => Models(p, video).Length != 0).ToArray();
+                provider.Items.Clear();
+                foreach (var profile in available) provider.Items.Add(ProfileName(profile));
+                provider.SelectedIndex = available.Length == 0 ? -1 :
+                    Math.Max(0, Array.FindIndex(available, p => p.Id == selectedId));
+                refreshProviders = false;
+                RefreshChoices();
+            }
+
+            FilterProviders();
+            kind.SelectionChanged += (_, _) => kind.DispatcherQueue.RunAfterEvent(FilterProviders);
+            provider.SelectionChanged += (_, _) =>
+            {
+                if (refreshProviders) return;
+                provider.DispatcherQueue.RunAfterEvent(() =>
+                {
+                    selectedId = Choice()?.Id;
+                    RefreshChoices();
+                });
+            };
             model.SelectionChanged += (_, _) => model.DispatcherQueue.RunAfterEvent(() =>
             {
                 if (dialog is not null) dialog.IsPrimaryButtonEnabled = CanGenerate();
@@ -171,7 +204,7 @@ internal sealed partial class LibraryView
                 return;
             }
 
-            if (choice != ContentDialogResult.Primary || !CanGenerate() ||
+            if (choice != ContentDialogResult.Primary || !CanGenerate() || Choice() is not { } selected ||
                 model.SelectedItem is not string modelId || aspect.SelectedItem is not string ratio ||
                 !ReferenceEquals(session.Project, project))
             {
@@ -187,11 +220,15 @@ internal sealed partial class LibraryView
                 {
                     ["prompt"] = prompt.Text.Trim(),
                     ["aspectRatio"] = ratio,
-                    ["provider"] = provider.SelectedIndex == 1 ? AiMediaProviders.Custom : AiMediaProviders.Fal,
+                    ["provider"] = selected.Type,
                     ["model"] = modelId,
                     ["staging"] = staging,
                 };
-                if (provider.SelectedIndex == 1) request["baseUrl"] = customUrl!.AbsoluteUri;
+                if (selected.Type != AiMediaProviders.Fal)
+                {
+                    request["profile"] = selected.Id;
+                    request["baseUrl"] = Url(selected, video)!.AbsoluteUri;
+                }
                 using JsonDocument parameters = JsonDocument.Parse(request.ToJsonString());
                 ModuleResult result = await modules.InvokeAsync(addon.Id, video ? GenerateVideo : GenerateImage,
                     parameters.RootElement, GenerationText("WorkingAny"));
@@ -268,7 +305,7 @@ internal sealed partial class LibraryView
             name.GetString() is not { Length: > 0 and <= 128 } file ||
             file.IndexOfAny(['/', '\\', ':']) >= 0 ||
             !file.StartsWith("rodaje-ai-", StringComparison.Ordinal) ||
-            !string.Equals(Path.GetExtension(file), video ? ".mp4" : ".png", StringComparison.Ordinal))
+            (video ? Path.GetExtension(file) != ".mp4" : Path.GetExtension(file) is not (".png" or ".jpg")))
         {
             return false;
         }
