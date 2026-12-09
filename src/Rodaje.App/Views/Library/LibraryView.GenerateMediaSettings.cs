@@ -12,6 +12,8 @@ namespace Rodaje.App.Views.Library;
 
 internal sealed partial class LibraryView
 {
+    private static readonly bool[] AiMediaOutputKinds = [false, true];
+
     private static Grid AiMediaColumns(params FrameworkElement[] controls)
     {
         var row = new Grid { ColumnSpacing = 10 };
@@ -125,10 +127,10 @@ internal sealed partial class LibraryView
                 try
                 {
                     bool valid = Valid();
-                    bool ready = valid && new[] { false, true }.All(v => Models(v).Length == 0 || Credential(v) is not null);
+                    bool ready = valid && AiMediaOutputKinds.All(v => Models(v).Length == 0 || Credential(v) is not null);
                     status.Text = GenerationText(!valid ? "ProfilesInvalid" : ready ? "ProfileKeysReady" : "NoKey");
                     test.IsEnabled = !testing && ready;
-                    removeKey.IsEnabled = !testing && windows && new[] { false, true }.Any(v =>
+                    removeKey.IsEnabled = !testing && windows && AiMediaOutputKinds.Any(v =>
                         Target(v) is { } target && FalCredential.Read(target) is not null);
                     dialog.IsPrimaryButtonEnabled = !testing && valid;
                     dialog.SecondaryButtonText = BuiltIn() ? "" : GenerationText("DeleteProvider");
@@ -187,7 +189,7 @@ internal sealed partial class LibraryView
                 {
                     Refresh();
                     var results = new List<string>();
-                    foreach (bool video in new[] { false, true })
+                    foreach (bool video in AiMediaOutputKinds)
                     {
                         var models = Models(video);
                         if (models.Length == 0) continue;
@@ -255,7 +257,7 @@ internal sealed partial class LibraryView
                 {
                     AppSettings current = services.Settings.Current;
                     var profile = Selected();
-                    foreach (bool video in new[] { false, true })
+                    foreach (bool video in AiMediaOutputKinds)
                         if (Typed(video) is { } key && Target(video) is { } target) FalCredential.Save(key, target);
                     var imageList = string.Join(", ", Models(false));
                     var videoList = string.Join(", ", Models(true));
