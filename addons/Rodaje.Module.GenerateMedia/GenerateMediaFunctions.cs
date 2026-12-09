@@ -25,16 +25,21 @@ internal static class GenerateMediaFunctions
                 return ValueTask.FromResult(Output("errorKey", "InvalidResponse"));
 
             string provider = ReadString(request, "provider") ?? AiMediaProviders.Fal;
-            if (provider == AiMediaProviders.Custom)
+            if (provider is AiMediaProviders.Custom or AiMediaProviders.Gemini)
             {
-                Uri? url = AiMediaProviders.BaseUrl(ReadString(request, "baseUrl"));
+                string? profile = ReadString(request, "profile");
+                Uri? url = AiMediaProviders.Endpoint(ReadString(request, "baseUrl"), provider);
                 string? model = ReadString(request, "model");
-                if (url is null || model is null || !AiMediaProviders.IsModel(model, fal: false))
+                if (url is null || model is null || !AiMediaProviders.IsModel(model, fal: false) ||
+                    (provider == AiMediaProviders.Gemini && !AiMediaProviders.GeminiModel(model)) ||
+                    (profile is not null && !AiMediaProviders.ValidProfileId(profile)))
                     return ValueTask.FromResult(Output("errorKey", "ModelMissing"));
 
-                return InvokeAsync(call.Function, request, AiMediaProviders.Key(provider, url),
-                    (key, prompt, video, ratio, staging, ct) => CompatibleMediaGenerator.GenerateAsync(
-                        AiMediaProviders.Client, url, key, model, prompt, video, ratio, staging, TimeSpan.FromSeconds(2), ct), token);
+                return InvokeAsync(call.Function, request, AiMediaProviders.ProfileKey(profile, url),
+                    (key, prompt, video, ratio, staging, ct) => provider == AiMediaProviders.Gemini
+                        ? GeminiMediaGenerator.GenerateAsync(AiMediaProviders.ClientFor(url), url, key, model, prompt, video, ratio, staging, TimeSpan.FromSeconds(2), ct)
+                        : CompatibleMediaGenerator.GenerateAsync(AiMediaProviders.ClientFor(url), url, key, model, prompt, video, ratio, staging, TimeSpan.FromSeconds(2), ct),
+                    token, allowEmptyKey: AiMediaProviders.NoKey(url));
             }
             if (provider != AiMediaProviders.Fal)
                 return ValueTask.FromResult(Output("errorKey", "InvalidResponse"));
@@ -50,7 +55,7 @@ internal static class GenerateMediaFunctions
     }
 
     internal static async ValueTask<ModuleOutput> InvokeAsync(string function, JsonElement? parameters, string? apiKey,
-        Func<string, string, bool, string, string, CancellationToken, Task<string>> generate, CancellationToken token)
+        Func<string, string, bool, string, string, CancellationToken, Task<string>> generate, CancellationToken token, bool allowEmptyKey = false)
     {
         if (function is not (Image or Video) || parameters is not { ValueKind: JsonValueKind.Object } request)
         {
@@ -77,13 +82,13 @@ internal static class GenerateMediaFunctions
                 return Output("errorKey", "InvalidStaging");
             }
 
-            if (string.IsNullOrWhiteSpace(apiKey))
+            if (string.IsNullOrWhiteSpace(apiKey) && !allowEmptyKey)
             {
                 return Output("errorKey", "MissingKey");
             }
 
             token.ThrowIfCancellationRequested();
-            string file = await generate(apiKey, prompt, function == Video, aspect, directory, token).ConfigureAwait(false);
+            string file = await generate(apiKey ?? "", prompt, function == Video, aspect, directory, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             return Output("fileName", Path.GetFileName(file));
         }
