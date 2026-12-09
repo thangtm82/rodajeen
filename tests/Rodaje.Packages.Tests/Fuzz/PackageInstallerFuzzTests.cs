@@ -393,6 +393,11 @@ public class PackageInstallerFuzzTests(ITestOutputHelper output)
             return "tamaño o compresión";
         }
 
+        if (string.Equals(m, "El tamaño o el CRC de una entrada del paquete no coincide.", StringComparison.Ordinal))
+        {
+            return "integridad zip";
+        }
+
         if (m.StartsWith("El paquete no es válido", StringComparison.Ordinal) || m.Contains("funciona en", StringComparison.Ordinal)
             || m.Contains("está reservado", StringComparison.Ordinal) || m.Contains("distinto tipo", StringComparison.Ordinal))
         {
