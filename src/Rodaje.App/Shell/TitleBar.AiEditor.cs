@@ -63,8 +63,8 @@ internal sealed partial class TitleBar
         var position = session.EditPosition;
         var prompt = new TextBox
         {
-            Header = es ? "Escala, rotación u opacidad" : "Scale, rotation or opacity",
-            PlaceholderText = es ? "Escala al 120 % y gira 15 grados" : "Set scale to 120% and rotate 15 degrees",
+            Header = es ? "Instrucciones de edición de video" : "Video editing instructions",
+            PlaceholderText = es ? "Escala al 125 %, gira 15 grados y aumenta la exposición 0,5 EV" : "Set scale to 125%, rotate 15 degrees and increase exposure by 0.5 EV",
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 1000, Height = 100,
         };
         var generate = new Button { Content = es ? "Proponer cambios" : "Generate edits", IsEnabled = false };
@@ -72,8 +72,8 @@ internal sealed partial class TitleBar
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(new TextBlock
         {
-            Text = es ? "Solo se envía el texto a Ollama local (qwen2.5:3b). Los parámetros animados se ajustan en el cursor."
-                      : "Only the prompt goes to local Ollama (qwen2.5:3b). Animated properties change at the playhead.",
+            Text = es ? "Solo se envía el texto a Ollama local (qwen2.5:3b). Puedes ajustar transformación, color, viñeta y desenfoque."
+                      : "Only the prompt goes to local Ollama (qwen2.5:3b). You can adjust transform, color, vignette and blur.",
             TextWrapping = TextWrapping.Wrap,
         });
         panel.Children.Add(prompt);
