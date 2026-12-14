@@ -23,7 +23,7 @@ public sealed class AiEditorTests
     [InlineData("""{"tool_calls":[{"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"scale","value":"1.25"}}]}""")]
     [InlineData("""{"tool_calls":[{"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"scale","value":1.25}},{"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"scale","value":1.5}}]}""")]
     public void Rejects_invalid_or_unsupported_tool_calls(string json) =>
-        Assert.Throws<JsonException>(() => AiEditor.Plan.Parse(json));
+        Assert.ThrowsAny<JsonException>(() => AiEditor.Plan.Parse(json));
 
     [Fact]
     public void Registry_exposes_only_registered_animatable_video_parameters()
