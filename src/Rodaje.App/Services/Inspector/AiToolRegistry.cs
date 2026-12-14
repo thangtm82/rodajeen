@@ -1,0 +1,126 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Rodaje.App.Services.Effects;
+using Rodaje.Core.Commands;
+using Rodaje.Core.Editing;
+using Rodaje.Core.Effects;
+using Rodaje.Core.Model;
+using Rodaje.Core.Timing;
+
+namespace Rodaje.App.Services.Inspector;
+
+/// <summary>Allow-list of AI tools backed by the editor's real effect definitions.</summary>
+internal static class AiToolRegistry
+{
+    private static readonly string[] EditableEffects =
+    [
+        BuiltInEffects.Transform,
+        BuiltInEffects.Color,
+        BuiltInEffects.Vignette,
+        BuiltInEffects.Blur,
+    ];
+
+    private const int MaxCalls = 24;
+    private const string ToolName = "set_video_effect_parameter";
+
+    internal sealed record ToolCall(string Effect, string Parameter, double Value);
+
+    internal static string ModelInstructions()
+    {
+        var effects = new JsonArray();
+        foreach (string type in EditableEffects)
+        {
+            EffectDefinition definition = EffectRegistry.Find(type)!;
+            var parameters = new JsonArray();
+            foreach (ParameterDefinition parameter in definition.Parameters.Where(p => p.Animatable))
+            {
+                parameters.Add(new JsonObject
+                {
+                    ["name"] = parameter.Name,
+                    ["minimum"] = parameter.Minimum,
+                    ["maximum"] = parameter.Maximum,
+                    ["default"] = parameter.DefaultValue,
+                });
+            }
+
+            effects.Add(new JsonObject { ["effect"] = type, ["parameters"] = parameters });
+        }
+
+        return $$"""
+            You are a video-edit planning assistant. Return only JSON:
+            {"tool_calls":[{"name":"{{ToolName}}","arguments":{"effect":"...","parameter":"...","value":0.0}}]}
+            Each call sets one numeric parameter on the selected video clip. Multiple calls are allowed.
+            Only use the registered effects and parameters listed here:
+            {{effects.ToJsonString()}}
+            Values use native Rodaje project units: scale and opacity are fractions (1.0 = 100%),
+            rotation is clockwise degrees, exposure is EV, blur radius is pixels; all other values use
+            their native model units. Convert the user's request to absolute values.
+            If any requested edit is unsupported, ambiguous, relative without a known baseline, or out of range,
+            return {"tool_calls":[]}. Do not add explanations or extra JSON properties.
+            """;
+    }
+
+    internal static IReadOnlyList<ToolCall> Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1 ||
+            !root.TryGetProperty("tool_calls", out JsonElement calls) || calls.ValueKind != JsonValueKind.Array ||
+            calls.GetArrayLength() is < 1 or > MaxCalls)
+            throw new JsonException("Invalid AI tool call envelope.");
+
+        List<ToolCall> parsed = [];
+        HashSet<string> unique = new(StringComparer.Ordinal);
+        foreach (JsonElement call in calls.EnumerateArray())
+        {
+            if (call.ValueKind != JsonValueKind.Object || call.EnumerateObject().Count() != 2 ||
+                !call.TryGetProperty("name", out JsonElement name) || name.ValueKind != JsonValueKind.String ||
+                name.GetString() != ToolName ||
+                !call.TryGetProperty("arguments", out JsonElement args) || args.ValueKind != JsonValueKind.Object ||
+                args.EnumerateObject().Count() != 3 ||
+                !args.TryGetProperty("effect", out JsonElement effectJson) || effectJson.ValueKind != JsonValueKind.String ||
+                !args.TryGetProperty("parameter", out JsonElement parameterJson) || parameterJson.ValueKind != JsonValueKind.String ||
+                !args.TryGetProperty("value", out JsonElement number) || number.ValueKind != JsonValueKind.Number ||
+                !number.TryGetDouble(out double value) || !double.IsFinite(value))
+                throw new JsonException("Malformed AI tool call.");
+
+            string effect = effectJson.GetString()!;
+            string parameter = parameterJson.GetString()!;
+            if (!EditableEffects.Contains(effect, StringComparer.Ordinal) || !unique.Add(effect + "\n" + parameter))
+                throw new JsonException("Unknown or duplicate AI tool call.");
+
+            ParameterDefinition? definition = EffectRegistry.Find(effect)?.FindParameter(parameter);
+            if (definition is null || !definition.Animatable || value < definition.Minimum || value > definition.Maximum)
+                throw new JsonException("AI tool argument is outside the registered contract.");
+
+            parsed.Add(new ToolCall(effect, parameter, value));
+        }
+        return parsed;
+    }
+
+    internal static string Describe(IReadOnlyList<ToolCall> calls, bool spanish) =>
+        string.Join(Environment.NewLine, calls.Select(c =>
+            $"{c.Effect} · {c.Parameter}: {c.Value.ToString("G", System.Globalization.CultureInfo.InvariantCulture)}"));
+
+    internal static SequenceEditCommand CreateCommand(IReadOnlyList<ToolCall> calls, string sequenceId, string clipId, Time position)
+    {
+        ArgumentNullException.ThrowIfNull(calls);
+        if (calls.Count is < 1 or > MaxCalls) throw new ArgumentOutOfRangeException(nameof(calls));
+        ToolCall[] snapshot = [.. calls];
+        return new SequenceEditCommand("AiEditor", sequenceId, ctx =>
+        {
+            List<string> created = [];
+            foreach (ToolCall call in snapshot)
+            {
+                if (EffectEdits.EnsureEffect(ctx, clipId, call.Effect) is { } id) created.Add(id);
+                Clip clip = ctx.Sequence.GetClip(clipId).Clip;
+                EffectInstance effect = clip.Effects.Find(e => e.Type == call.Effect && e.Enabled)
+                    ?? clip.Effects.Find(e => e.Type == call.Effect)
+                    ?? throw new EditException($"Missing effect {call.Effect}.");
+                EffectEdits.SetParameter(ctx, clipId, effect.Id, call.Parameter, call.Value,
+                    EffectCommands.KeyframeTime(clip, position));
+            }
+            return created;
+        });
+    }
+}
