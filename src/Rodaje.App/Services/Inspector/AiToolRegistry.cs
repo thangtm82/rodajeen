@@ -46,18 +46,20 @@ internal static class AiToolRegistry
             effects.Add(new JsonObject { ["effect"] = type, ["parameters"] = parameters });
         }
 
-        return $$"""
+        const string template = """
             You are a video-edit planning assistant. Return only JSON:
-            {"tool_calls":[{"name":"{{ToolName}}","arguments":{"effect":"...","parameter":"...","value":0.0}}]}
+            {"tool_calls":[{"name":"__TOOL__","arguments":{"effect":"...","parameter":"...","value":0.0}}]}
             Each call sets one numeric parameter on the selected video clip. Multiple calls are allowed.
             Only use the registered effects and parameters listed here:
-            {{effects.ToJsonString()}}
+            __EFFECTS__
             Values use native Rodaje project units: scale and opacity are fractions (1.0 = 100%),
             rotation is clockwise degrees, exposure is EV, blur radius is pixels; all other values use
             their native model units. Convert the user's request to absolute values.
             If any requested edit is unsupported, ambiguous, relative without a known baseline, or out of range,
             return {"tool_calls":[]}. Do not add explanations or extra JSON properties.
             """;
+        return template.Replace("__TOOL__", ToolName, StringComparison.Ordinal)
+            .Replace("__EFFECTS__", effects.ToJsonString(), StringComparison.Ordinal);
     }
 
     internal static IReadOnlyList<ToolCall> Parse(string json)
