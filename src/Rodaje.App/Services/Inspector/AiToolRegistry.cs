@@ -1,5 +1,6 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Buffers;
+using System.Text;
 using Rodaje.App.Services.Effects;
 using Rodaje.Core.Commands;
 using Rodaje.Core.Editing;
@@ -27,25 +28,6 @@ internal static class AiToolRegistry
 
     internal static string ModelInstructions()
     {
-        var effects = new JsonArray();
-        foreach (string type in EditableEffects)
-        {
-            EffectDefinition definition = EffectRegistry.Find(type)!;
-            var parameters = new JsonArray();
-            foreach (ParameterDefinition parameter in definition.Parameters.Where(p => p.Animatable))
-            {
-                parameters.Add(new JsonObject
-                {
-                    ["name"] = parameter.Name,
-                    ["minimum"] = parameter.Minimum,
-                    ["maximum"] = parameter.Maximum,
-                    ["default"] = parameter.DefaultValue,
-                });
-            }
-
-            effects.Add(new JsonObject { ["effect"] = type, ["parameters"] = parameters });
-        }
-
         const string template = """
             You are a video-edit planning assistant. Return only JSON:
             {"tool_calls":[{"name":"__TOOL__","arguments":{"effect":"...","parameter":"...","value":0.0}}]}
@@ -59,7 +41,37 @@ internal static class AiToolRegistry
             return {"tool_calls":[]}. Do not add explanations or extra JSON properties.
             """;
         return template.Replace("__TOOL__", ToolName, StringComparison.Ordinal)
-            .Replace("__EFFECTS__", effects.ToJsonString(), StringComparison.Ordinal);
+            .Replace("__EFFECTS__", BuildEffectCatalogJson(), StringComparison.Ordinal);
+    }
+
+    private static string BuildEffectCatalogJson()
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartArray();
+            foreach (string type in EditableEffects)
+            {
+                EffectDefinition definition = EffectRegistry.Find(type)!;
+                writer.WriteStartObject();
+                writer.WriteString("effect", type);
+                writer.WriteStartArray("parameters");
+                foreach (ParameterDefinition parameter in definition.Parameters.Where(p => p.Animatable))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("name", parameter.Name);
+                    writer.WriteNumber("minimum", parameter.Minimum);
+                    writer.WriteNumber("maximum", parameter.Maximum);
+                    writer.WriteNumber("default", parameter.DefaultValue);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     internal static IReadOnlyList<ToolCall> Parse(string json)
