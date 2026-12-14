@@ -49,7 +49,7 @@ internal sealed partial class TitleBar
 
         var session = services.Session;
         bool es = UiText.Current.Language == "es";
-        var dialog = new ContentDialog { XamlRoot = root, Title = "AiEditor", CloseButtonText = es ? "Cerrar" : "Close" };
+        var dialog = new ContentDialog { XamlRoot = root, Title = UiText.Current.Get("AiEditor.Title"), CloseButtonText = es ? "Cerrar" : "Close" };
         if (AiTarget(session) is not { } clip)
         {
             dialog.Content = es
@@ -134,7 +134,7 @@ internal sealed partial class TitleBar
         {
             await DialogGate.ShowAsync(new ContentDialog
             {
-                XamlRoot = root, Title = "AiEditor", CloseButtonText = es ? "Cerrar" : "Close",
+                XamlRoot = root, Title = UiText.Current.Get("AiEditor.Title"), CloseButtonText = es ? "Cerrar" : "Close",
                 Content = es ? "No se aplicaron cambios. Comprueba la selección." : "No edits applied. Check the selection.",
             });
         }
