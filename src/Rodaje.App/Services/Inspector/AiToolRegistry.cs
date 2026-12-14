@@ -28,19 +28,7 @@ internal static class AiToolRegistry
 
     internal static string ModelInstructions()
     {
-        var example = new JsonObject
-        {
-            ["tool_calls"] = new JsonArray(new JsonObject
-            {
-                ["name"] = ToolName,
-                ["arguments"] = new JsonObject
-                {
-                    ["effect"] = "registered-effect-id",
-                    ["parameter"] = "registered-parameter-id",
-                    ["value"] = 0.0,
-                },
-            }),
-        };
+        string example = BuildToolCallExampleJson();
         const string template = """
             You are a video-edit planning assistant. Return only JSON matching this example:
             __EXAMPLE__
@@ -53,8 +41,30 @@ internal static class AiToolRegistry
             If any requested edit is unsupported, ambiguous, relative without a known baseline, or out of range,
             return an object with an empty tool_calls array. Do not add explanations or extra JSON properties.
             """;
-        return template.Replace("__EXAMPLE__", example.ToJsonString(), StringComparison.Ordinal)
+        return template.Replace("__EXAMPLE__", example, StringComparison.Ordinal)
             .Replace("__EFFECTS__", BuildEffectCatalogJson(), StringComparison.Ordinal);
+    }
+
+    private static string BuildToolCallExampleJson()
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteStartArray("tool_calls");
+            writer.WriteStartObject();
+            writer.WriteString("name", ToolName);
+            writer.WriteStartObject("arguments");
+            writer.WriteString("effect", "registered-effect-id");
+            writer.WriteString("parameter", "registered-parameter-id");
+            writer.WriteNumber("value", 0);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     private static string BuildEffectCatalogJson()
