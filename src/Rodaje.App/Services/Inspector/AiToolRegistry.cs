@@ -28,9 +28,22 @@ internal static class AiToolRegistry
 
     internal static string ModelInstructions()
     {
+        var example = new JsonObject
+        {
+            ["tool_calls"] = new JsonArray(new JsonObject
+            {
+                ["name"] = ToolName,
+                ["arguments"] = new JsonObject
+                {
+                    ["effect"] = "registered-effect-id",
+                    ["parameter"] = "registered-parameter-id",
+                    ["value"] = 0.0,
+                },
+            }),
+        };
         const string template = """
-            You are a video-edit planning assistant. Return only JSON:
-            {"tool_calls":[{"name":"__TOOL__","arguments":{"effect":"...","parameter":"...","value":0.0}}]}
+            You are a video-edit planning assistant. Return only JSON matching this example:
+            __EXAMPLE__
             Each call sets one numeric parameter on the selected video clip. Multiple calls are allowed.
             Only use the registered effects and parameters listed here:
             __EFFECTS__
@@ -38,9 +51,9 @@ internal static class AiToolRegistry
             rotation is clockwise degrees, exposure is EV, blur radius is pixels; all other values use
             their native model units. Convert the user's request to absolute values.
             If any requested edit is unsupported, ambiguous, relative without a known baseline, or out of range,
-            return {"tool_calls":[]}. Do not add explanations or extra JSON properties.
+            return an object with an empty tool_calls array. Do not add explanations or extra JSON properties.
             """;
-        return template.Replace("__TOOL__", ToolName, StringComparison.Ordinal)
+        return template.Replace("__EXAMPLE__", example.ToJsonString(), StringComparison.Ordinal)
             .Replace("__EFFECTS__", BuildEffectCatalogJson(), StringComparison.Ordinal);
     }
 
