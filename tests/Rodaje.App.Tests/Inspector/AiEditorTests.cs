@@ -62,7 +62,8 @@ public sealed class AiEditorTests
             {"tool_calls":[
               {"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"scale","value":1.25}},
               {"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"rotation","value":-15}},
-              {"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"opacity","value":0.6}}
+              {"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.transform","parameter":"opacity","value":0.6}},
+              {"name":"set_video_effect_parameter","arguments":{"effect":"rodaje.color","parameter":"exposure","value":1.0}}
             ]}
             """);
         Assert.Equal(before, session.History.Count);
@@ -72,7 +73,10 @@ public sealed class AiEditorTests
         Assert.Equal(1.25, transform.Parameters[T.Scale].Value);
         Assert.Equal(-15, transform.Parameters[T.Rotation].Value);
         Assert.Equal(0.6, transform.Parameters[T.Opacity].Value);
+        var color = ClipPropertyEditor.FindEffect(session.Sequence.GetClip(id).Clip, BuiltInEffects.Color)!;
+        Assert.Equal(1.0, color.Parameters[BuiltInEffects.ColorParameters.Exposure].Value);
         session.Undo();
         Assert.Null(ClipPropertyEditor.FindEffect(session.Sequence.GetClip(id).Clip, BuiltInEffects.Transform));
+        Assert.Null(ClipPropertyEditor.FindEffect(session.Sequence.GetClip(id).Clip, BuiltInEffects.Color));
     });
 }
