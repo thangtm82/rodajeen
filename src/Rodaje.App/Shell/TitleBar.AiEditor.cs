@@ -158,7 +158,7 @@ internal sealed partial class TitleBar
     private async Task ShowAiEditorSettingsAsync(XamlRoot root, bool es)
     {
         if (_services is not { } services) return;
-        var model = new TextBox { Header = "Ollama model", MaxLength = 128,
+        var model = new TextBox { Header = UiText.Current.Get("AiEditor.Settings.Model"), MaxLength = 128,
             Text = services.Settings.Current.AiEditorModel ?? AiEditor.DefaultModel };
         var dialog = new ContentDialog
         {
@@ -166,7 +166,7 @@ internal sealed partial class TitleBar
             PrimaryButtonText = es ? "Guardar" : "Save", CloseButtonText = es ? "Cancelar" : "Cancel",
             IsPrimaryButtonEnabled = AiEditor.ValidModel(model.Text.Trim()),
             Content = new StackPanel { Spacing = 8, Children = {
-                new TextBlock { Text = "Ollama · http://127.0.0.1:11434", TextWrapping = TextWrapping.Wrap }, model } },
+                new TextBlock { Text = UiText.Current.Get("AiEditor.Settings.Endpoint"), TextWrapping = TextWrapping.Wrap }, model } },
         };
         model.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = AiEditor.ValidModel(model.Text.Trim());
         if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary && AiEditor.ValidModel(model.Text.Trim()))
