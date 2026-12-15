@@ -94,6 +94,7 @@
                 </MenuFlyoutSubItem>
             </MenuBarItem>
             <MenuBarItem x:Name="ToolsMenuRoot" Title="Herramientas">
+                <MenuFlyoutItem x:Name="AiEditorMenuItem" Click="OnAiEditorClick" />
                 <MenuFlyoutSubItem x:Name="ShellMenuAudioTools" Text="Audio">
                     <MenuFlyoutItem Text="Quitar silencios..." Tag="analysis.silences" Click="OnActionClick" />
                     <MenuFlyoutItem Text="Detectar ritmo..." Tag="analysis.beats" Click="OnActionClick" />
