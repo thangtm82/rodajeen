@@ -1,4 +1,6 @@
-using System.Net.Http;
+using Rodaje.App.Services.Modules;
+using Rodaje.App.Services.Shortcuts;
+using Rodaje.Modules.Protocol;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -50,15 +52,27 @@ internal sealed partial class TitleBar
         var session = services.Session;
         bool es = UiText.Current.Language == "es";
         var dialog = new ContentDialog { XamlRoot = root, Title = UiText.Current.Get("AiEditor.Title"), CloseButtonText = es ? "Cerrar" : "Close" };
+        if (services.Modules is not { } modules || modules.Find(AiEditor.ModuleId) is not { } addon || !addon.Offers(AiEditor.Function))
+        {
+            dialog.Content = es ? "Instala el complemento AiEditor desde Complementos." : "Install the AiEditor add-on from Add-ons.";
+            dialog.PrimaryButtonText = es ? "Complementos" : "Add-ons";
+            dialog.SecondaryButtonText = es ? "Ajustes" : "Settings";
+            var action = await DialogGate.ShowAsync(dialog);
+            if (action == ContentDialogResult.Primary) services.Shortcuts.Invoke(ActionIds.ShowPlugins);
+            else if (action == ContentDialogResult.Secondary) await ShowAiEditorSettingsAsync(root, es);
+            return;
+        }
+        dialog.SecondaryButtonText = es ? "Ajustes" : "Settings";
         if (AiTarget(session) is not { } clip)
         {
             dialog.Content = es
                 ? "Pausa la línea de tiempo y coloca el cursor sobre un único clip de video seleccionado, desbloqueado y con transformación activa."
                 : "Pause the timeline and place the playhead over one selected, unlocked video clip with transforms enabled.";
-            await DialogGate.ShowAsync(dialog);
+            if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Secondary) await ShowAiEditorSettingsAsync(root, es);
             return;
         }
 
+        string model = services.Settings.Current.AiEditorModel is { } saved && AiEditor.ValidModel(saved) ? saved : AiEditor.DefaultModel;
         var sequence = session.Sequence;
         var position = session.EditPosition;
         var prompt = new TextBox
@@ -72,8 +86,7 @@ internal sealed partial class TitleBar
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(new TextBlock
         {
-            Text = es ? "Solo se envía el texto a Ollama local (qwen2.5:3b). Puedes ajustar transformación, color, viñeta y desenfoque."
-                      : "Only the prompt goes to local Ollama (qwen2.5:3b). You can adjust transform, color, vignette and blur.",
+            Text = es ? $"Solo se envía texto a Ollama local ({model})." : $"Only text is sent to local Ollama ({model}).",
             TextWrapping = TextWrapping.Wrap,
         });
         panel.Children.Add(prompt);
@@ -100,7 +113,7 @@ internal sealed partial class TitleBar
             preview.Text = es ? "Generando…" : "Generating…";
             try
             {
-                var proposal = await AiEditor.GenerateAsync(prompt.Text, cancel.Token);
+                var proposal = await AiEditor.GenerateAsync(modules, model, prompt.Text, cancel.Token);
                 if (!cancel.IsCancellationRequested)
                 {
                     plan = proposal;
@@ -108,13 +121,11 @@ internal sealed partial class TitleBar
                     dialog.IsPrimaryButtonEnabled = true;
                 }
             }
-            catch (Exception ex) when (ex is JsonException or HttpRequestException or OperationCanceledException)
+            catch (Exception ex) when (ex is JsonException or ModuleException or OperationCanceledException or IOException)
             {
                 if (!cancel.IsCancellationRequested)
                 {
-                    preview.Text = ex is JsonException
-                        ? (es ? "Propuesta no válida. Indica valores absolutos." : "Invalid proposal. Specify absolute values.")
-                        : (es ? "Comprueba Ollama y ejecuta ollama pull qwen2.5:3b." : "Check Ollama and run ollama pull qwen2.5:3b.");
+                    preview.Text = es ? "Comprueba el complemento, Ollama, el modelo y los valores absolutos." : "Check the add-on, Ollama, model and absolute values.";
                 }
             }
             finally
@@ -128,8 +139,13 @@ internal sealed partial class TitleBar
 
         var result = await DialogGate.ShowAsync(dialog);
         cancel.Cancel();
+        if (result == ContentDialogResult.Secondary)
+        {
+            await ShowAiEditorSettingsAsync(root, es);
+            return;
+        }
         if (result == ContentDialogResult.Primary && plan != null &&
-            (session.Sequence != sequence || session.EditPosition != position || AiTarget(session) != clip
+            (modules.Find(AiEditor.ModuleId) is not { } current || !current.Offers(AiEditor.Function) || session.Sequence != sequence || session.EditPosition != position || AiTarget(session) != clip
              || !session.Execute(plan.Command(sequence.Id, clip.Id, position))))
         {
             await DialogGate.ShowAsync(new ContentDialog
@@ -137,6 +153,26 @@ internal sealed partial class TitleBar
                 XamlRoot = root, Title = UiText.Current.Get("AiEditor.Title"), CloseButtonText = es ? "Cerrar" : "Close",
                 Content = es ? "No se aplicaron cambios. Comprueba la selección." : "No edits applied. Check the selection.",
             });
+        }
+    }
+    private async Task ShowAiEditorSettingsAsync(XamlRoot root, bool es)
+    {
+        if (_services is not { } services) return;
+        var model = new TextBox { Header = UiText.Current.Get("AiEditor.Settings.Model"), MaxLength = 128,
+            Text = services.Settings.Current.AiEditorModel ?? AiEditor.DefaultModel };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root, Title = es ? "Ajustes de AiEditor" : "AiEditor Settings",
+            PrimaryButtonText = es ? "Guardar" : "Save", CloseButtonText = es ? "Cancelar" : "Cancel",
+            IsPrimaryButtonEnabled = AiEditor.ValidModel(model.Text.Trim()),
+            Content = new StackPanel { Spacing = 8, Children = {
+                new TextBlock { Text = UiText.Current.Get("AiEditor.Settings.Endpoint"), TextWrapping = TextWrapping.Wrap }, model } },
+        };
+        model.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = AiEditor.ValidModel(model.Text.Trim());
+        if (await DialogGate.ShowAsync(dialog) == ContentDialogResult.Primary && AiEditor.ValidModel(model.Text.Trim()))
+        {
+            services.Settings.Current.AiEditorModel = model.Text.Trim();
+            services.Settings.Save();
         }
     }
 }

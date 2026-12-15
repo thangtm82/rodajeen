@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "id": "modulo-ai-editor",
+  "version": "1.0.0",
+  "kind": "module",
+  "name": "AiEditor",
+  "description": "Optional AI edit planning via local Ollama.",
+  "author": "RodajeEN contributors",
+  "license": "GPL-3.0-only",
+  "repository": "https://github.com/thangtm82/rodajeen",
+  "apps": [
+    "rodaje"
+  ],
+  "module": {
+    "entry": "Rodaje.Module.AiEditor.exe",
+    "protocol": 1,
+    "functions": [
+      "plan-edits"
+    ],
+    "runtime": "cpu",
+    "vramMb": 0
+  }
+}
